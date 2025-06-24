@@ -1,0 +1,2 @@
+"id","creator_id","title","description","latitude","longitude","address","category","subcategory","rating","rating_count","photo_urls","hashtags","is_verified","is_active","visibility","created_at","updated_at","metadata","views_count","likes_count","comments_count","subcategory_id"
+"09aca907-c066-4659-bd20-dcfdc717b104","5605d5f4-504b-4eb4-b43f-fae34a63586b","Test Marker",NULL,"55.75580000","37.61730000",NULL,"attraction",NULL,"0.00",0,"{}","{}",False,True,"public","2025-06-11 23:23:10.491183","2025-06-11 23:23:10.491183","{}",0,0,0,NULL
