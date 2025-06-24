@@ -9,7 +9,7 @@
 ## Основные функции
 
 ### Навигация
-- 🗺️ Интерактивная карта с метками
+- 🗺️ Интерактивная карта с метками (Leaflet + кластеризация)
 - 📍 Планировщик маршрутов
 - 📅 Календарь событий
 
@@ -28,36 +28,36 @@
 - **Адаптивный сайдбар**: Компактное меню с возможностью расширения при наведении
 - **Многооконный чат**: Возможность вести несколько диалогов одновременно
 - **Гибкий layout**: Возможность комбинировать различные компоненты (карта + чат, календарь + блоги и т.д.)
-- **Современный дизайн**: Использование Tailwind CSS для стильного и отзывчивого интерфейса
+- **Современный дизайн**: Использование Tailwind CSS и styled-components для стильного и отзывчивого интерфейса
 
 ## Технологии
 
-- React
-- TypeScript
-- Tailwind CSS
+- React + TypeScript
+- Tailwind CSS + styled-components
 - React Router
 - Font Awesome иконки
+- Leaflet + leaflet.markercluster
+- Vite
 
 ## Установка и запуск
 
 1. Клонируйте репозиторий:
-```bash
-git clone [url-репозитория]
-cd best_site
-```
+   ```bash
+   git clone [url-репозитория]
+   cd best_site
+   ```
 
 2. Установите зависимости:
-```bash
-npm install
-```
+   ```bash
+   npm install
+   ```
 
 3. Запустите проект в режиме разработки:
-```bash
-npm run dev
-```
+   ```bash
+   npm run dev
+   ```
 
 4. Откройте [http://localhost:5173](http://localhost:5173) в браузере
-
 
 ## Структура проекта
 
@@ -119,7 +119,6 @@ public/            # Публичные статические файлы
 └── vite.svg      # Иконка Vite
 ```
 
-
 ## Разработка
 
 ### Команды
@@ -131,11 +130,37 @@ public/            # Публичные статические файлы
 
 ### Стилизация
 
-Проект использует Tailwind CSS для стилизации. Основные цвета и настройки можно найти в `tailwind.config.js`.
+Проект использует Tailwind CSS и styled-components. Основные цвета и настройки — в `tailwind.config.js` и в styled-компонентах.
 
 ## Лицензия
 
 MIT
+
+## Работа с git
+
+1. Инициализация:
+   ```bash
+   git init
+   ```
+2. .gitignore:
+   ```
+   node_modules/
+   dist/
+   .env
+   .env.local
+   .DS_Store
+   *.log
+   ```
+3. Первый коммит:
+   ```bash
+   git add .
+   git commit -m "Инициализация проекта"
+   ```
+4. Привязка к удалённому репозиторию и пуш:
+   ```bash
+   git remote add origin https://github.com/username/repository.git
+   git push -u origin main
+   ```
 
 ## Установка и запуск
 
