@@ -1,6 +1,6 @@
 .custom-marker-popup .leaflet-popup-content-wrapper {
   padding: 0 !important;
-  border-radius: 12px !important; /* Увеличиваем скругление углов */
+  border-radius: 8px !important; /* Исправляем скругление углов */
   background: #fff; /* Возвращаем белый фон */
   box-shadow: 0 3px 14px rgba(0,0,0,0.4);
   pointer-events: auto;
@@ -28,6 +28,20 @@
   margin: 0;
   padding: 0;
   background-color: transparent; /* Убираем красный фон */
+  z-index: 3000 !important; /* Высокий z-index для перекрытия мини-попапов */
+}
+
+/* Увеличиваем z-index для всех Leaflet попапов */
+.leaflet-popup {
+  z-index: 3000 !important;
+}
+
+.leaflet-popup-content-wrapper {
+  z-index: 3000 !important;
+}
+
+.leaflet-popup-tip-container {
+  z-index: 3000 !important;
 }
 
 /* Popup content styles */
@@ -125,7 +139,7 @@
 /* Обновляем стили попапа для скругленных углов */
 .custom-marker-popup .leaflet-popup-content-wrapper {
   padding: 0 !important;
-  border-radius: 12px !important; /* Увеличиваем скругление углов */
+  border-radius: 8px !important; /* Исправляем скругление углов */
   background: #fff; /* Возвращаем белый фон */
   box-shadow: 0 3px 14px rgba(0,0,0,0.4);
   pointer-events: auto;
@@ -247,4 +261,22 @@
 /* Обновляем стили для хвостика попапа */
 .custom-marker-popup .leaflet-popup-tip-container {
   margin-top: -1px; /* Убираем зазор между хвостиком и контентом */
+}
+
+/* Исправляем скругление для выбранных попапов */
+.custom-marker-popup.selected .leaflet-popup-content-wrapper {
+  border-radius: 8px !important;
+}
+
+.custom-marker-popup.selected .leaflet-popup-content {
+  border-radius: 8px !important;
+}
+
+/* Исправляем скругление для всех Leaflet попапов */
+.leaflet-popup .leaflet-popup-content-wrapper {
+  border-radius: 8px !important;
+}
+
+.leaflet-popup .leaflet-popup-content {
+  border-radius: 8px !important;
 }

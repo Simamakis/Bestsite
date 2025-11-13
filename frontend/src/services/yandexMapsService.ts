@@ -1,26 +1,21 @@
-import { API_KEYS } from '../config/api';
-
 interface Place {
   name: string;
   coordinates: [number, number];
 }
 
-interface YandexMaps {
-  ready: (callback: () => void) => void;
-  geocode: (query: string, options: any) => Promise<any>;
-  route: (points: Array<[number, number]>, options: any) => Promise<any>;
-  Map: new (element: HTMLElement, options: any) => any;
-  Placemark: new (coordinates: [number, number], properties?: any, options?: any) => any;
-}
-
 class YandexMapsService {
-  private apiKey: string;
+  private apiKey: string | null = null;
   private isInitialized: boolean = false;
   private initPromise: Promise<void> | null = null;
   private scriptLoaded: boolean = false;
 
   constructor() {
-    this.apiKey = API_KEYS.YANDEX_MAPS;
+    const key = import.meta.env.VITE_YANDEX_MAPS_API_KEY;
+    if (!key) {
+      this.apiKey = null;
+    } else {
+      this.apiKey = key;
+      }
   }
 
   private loadScript(): Promise<void> {
@@ -53,7 +48,15 @@ class YandexMapsService {
       // Создаем элемент скрипта
       const script = document.createElement('script');
       script.type = 'text/javascript';
-      script.src = `https://api-maps.yandex.ru/2.1/?apikey=${this.apiKey}&lang=ru_RU`;
+      
+      // Используем API ключ или демо-режим
+      if (this.apiKey) {
+        script.src = `https://api-maps.yandex.ru/2.1/?apikey=${this.apiKey}&lang=ru_RU`;
+        } else {
+        // Демо-режим без API ключа (ограниченная функциональность)
+        script.src = 'https://api-maps.yandex.ru/2.1/?lang=ru_RU';
+        }
+      
       script.async = true;
 
       // Обработчики загрузки
@@ -62,12 +65,12 @@ class YandexMapsService {
         resolve();
       };
 
-      script.onerror = () => {
+      script.onerror = (error) => {
         this.scriptLoaded = false;
         reject(new Error('Failed to load Yandex Maps script'));
       };
 
-      // Добавляем скрипт в DOM
+      // Добавляем скрипт в head
       document.head.appendChild(script);
     });
   }
@@ -84,33 +87,23 @@ class YandexMapsService {
     this.initPromise = new Promise((resolve, reject) => {
       this.loadScript()
         .then(() => {
+          if (!window.ymaps || !window.ymaps.ready) {
+            reject(new Error('Yandex Maps not loaded properly'));
+            return;
+          }
+          
           window.ymaps.ready(() => {
             this.isInitialized = true;
             resolve();
           });
         })
-        .catch(reject);
+        .catch((error) => {
+          this.initPromise = null; // Сбрасываем промис при ошибке
+          reject(error);
+        });
     });
 
     return this.initPromise;
-  }
-
-  async searchPlaces(query: string): Promise<Place[]> {
-    if (!this.isInitialized) {
-      await this.init();
-    }
-
-    return new Promise((resolve, reject) => {
-      window.ymaps.geocode(query, {
-        results: 5
-      }).then((res: any) => {
-        const places = res.geoObjects.toArray().map((place: any) => ({
-          name: place.getAddressLine(),
-          coordinates: place.geometry.getCoordinates()
-        }));
-        resolve(places);
-      }).catch(reject);
-    });
   }
 
   async getRoute(points: Array<[number, number]>): Promise<Array<[number, number]>> {
@@ -129,79 +122,52 @@ class YandexMapsService {
   }
 
   async searchPlaces(query: string, bounds?: [[number, number], [number, number]]): Promise<Place[]> {
-    try {
-      await this.init();
-      console.log('[YandexMapsService] Поиск мест:', query);
-
-      return new Promise((resolve, reject) => {
-        const searchControl = new window.ymaps.control.SearchControl({
-          options: {
-            provider: 'yandex#search',
-            boundedBy: bounds,
-            strictBounds: true
-          }
-        });
-
-        searchControl.search(query)
-          .then((res: any) => {
-            const geoObjects = res.geoObjects;
-            const places: Place[] = [];
-
-            geoObjects.each((obj: any) => {
-              const place: Place = {
-                name: obj.properties.get('name'),
-                coordinates: obj.geometry.getCoordinates()
-              };
-              places.push(place);
-              console.log('[YandexMapsService] Найдено место:', place.name);
-            });
-
-            resolve(places);
-          })
-          .catch((error: any) => {
-            console.error('[YandexMapsService] Ошибка поиска мест:', error);
-            reject(error);
-          });
+    await this.init();
+    return new Promise((resolve, reject) => {
+      const searchControl = new (window as any).ymaps.control.SearchControl({
+        options: {
+          provider: 'yandex#search',
+          boundedBy: bounds,
+          strictBounds: !!bounds
+        }
       });
-    } catch (error) {
-      console.error('[YandexMapsService] Ошибка в searchPlaces:', error);
-      throw error;
-    }
+
+      searchControl.search(query)
+        .then((res: any) => {
+          const geoObjects = res.geoObjects;
+          const places: Place[] = [];
+          geoObjects.each((obj: any) => {
+            const place: Place = {
+              name: obj.properties.get('name'),
+              coordinates: obj.geometry.getCoordinates()
+            };
+            places.push(place);
+          });
+          resolve(places);
+        })
+        .catch(reject);
+    });
   }
 
   async getPlaceDetails(coordinates: [number, number]): Promise<Place | null> {
-    try {
-      await this.init();
-      console.log('[YandexMapsService] Получение деталей места:', coordinates);
-
-      return new Promise((resolve, reject) => {
-        window.ymaps.geocode(coordinates, {
-          results: 1,
-          kind: 'house'
-        }).then((res: any) => {
-          const firstGeoObject = res.geoObjects.get(0);
-          if (!firstGeoObject) {
-            console.warn('[YandexMapsService] Место не найдено');
-            reject(new Error('Место не найдено'));
-            return;
-          }
-
-          const details: Place = {
-            name: firstGeoObject.properties.get('name'),
-            coordinates: firstGeoObject.geometry.getCoordinates()
-          };
-
-          console.log('[YandexMapsService] Получены детали места:', details.name);
-          resolve(details);
-        }).catch((error: any) => {
-          console.error('[YandexMapsService] Ошибка получения деталей места:', error);
-          reject(error);
-        });
-      });
-    } catch (error) {
-      console.error('[YandexMapsService] Ошибка в getPlaceDetails:', error);
-      throw error;
-    }
+    await this.init();
+    return new Promise((resolve, reject) => {
+      (window as any).ymaps.geocode(`${coordinates[0]},${coordinates[1]}`, {
+        results: 1,
+        kind: 'house'
+      }).then((res: any) => {
+        const firstGeoObject = res.geoObjects.get(0);
+        if (!firstGeoObject) {
+          reject(new Error('Место не найдено'));
+          return;
+        }
+        const details: Place = {
+          name: firstGeoObject.properties.get('name'),
+          coordinates: firstGeoObject.geometry.getCoordinates() // Yandex Maps возвращает [долгота, широта]
+        };
+        resolve(details);
+      }).catch(reject);
+    });
   }
 
   async searchNearbyOrganizations(
@@ -211,8 +177,6 @@ class YandexMapsService {
   ): Promise<Place[]> {
     try {
       await this.init();
-      console.log('[YandexMapsService] Поиск организаций:', { coordinates, type, radius });
-
       return new Promise((resolve, reject) => {
         const searchControl = new window.ymaps.control.SearchControl({
           options: {
@@ -227,57 +191,33 @@ class YandexMapsService {
             res.geoObjects.each((org: any) => {
               const place: Place = {
                 name: org.properties.get('name'),
-                coordinates: org.geometry.getCoordinates()
+                coordinates: org.geometry.getCoordinates() // Yandex Maps возвращает [долгота, широта]
               };
               places.push(place);
-              console.log('[YandexMapsService] Найдена организация:', place.name);
-            });
+              });
             resolve(places);
           })
           .catch((error: any) => {
-            console.error('[YandexMapsService] Ошибка поиска организаций:', error);
             reject(error);
           });
       });
     } catch (error) {
-      console.error('[YandexMapsService] Ошибка в searchNearbyOrganizations:', error);
       throw error;
     }
   }
 
   private getBoundsFromPoint(coordinates: [number, number], radius: number): [[number, number], [number, number]] {
-    const [lat, lon] = coordinates;
-    const earthRadius = 6378137; // радиус Земли в метрах
-    
+    // coordinates приходят в формате [долгота, широта] от Yandex Maps
+    const [lon, lat] = coordinates; // Исправлено: [долгота, широта]
     const latRadian = (lat * Math.PI) / 180;
     const degLatKm = 111.32 * 1000; // длина градуса широты в метрах
     const degLonKm = (111.32 * Math.cos(latRadian)) * 1000; // длина градуса долготы в метрах
-    
     const deltaLat = radius / degLatKm;
     const deltaLon = radius / degLonKm;
-    
     return [
-      [lat - deltaLat, lon - deltaLon],
-      [lat + deltaLat, lon + deltaLon]
+      [lon - deltaLon, lat - deltaLat], // [долгота, широта]
+      [lon + deltaLon, lat + deltaLat]  // [долгота, широта]
     ];
-  }
-
-  private calculateDistance(point1: [number, number], point2: [number, number]): number {
-    const [lat1, lon1] = point1;
-    const [lat2, lon2] = point2;
-    
-    const R = 6371e3; // радиус Земли в метрах
-    const φ1 = (lat1 * Math.PI) / 180;
-    const φ2 = (lat2 * Math.PI) / 180;
-    const Δφ = ((lat2 - lat1) * Math.PI) / 180;
-    const Δλ = ((lon2 - lon1) * Math.PI) / 180;
-
-    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
-            Math.cos(φ1) * Math.cos(φ2) *
-            Math.sin(Δλ/2) * Math.sin(Δλ/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-
-    return R * c; // расстояние в метрах
   }
 }
 
@@ -286,6 +226,6 @@ export const yandexMapsService = new YandexMapsService();
 // Добавляем типы для глобального объекта ymaps
 declare global {
   interface Window {
-    ymaps: YandexMaps;
+    ymaps: any;
   }
 } 

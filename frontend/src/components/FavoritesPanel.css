@@ -1,0 +1,1112 @@
+/* Основной контейнер в стиле аккордеона */
+.favorites-accordion {
+  background: #fff;
+  border-radius: 0;
+  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
+  border: 2px solid #7c7b7b91;
+  width: 100%;
+  height: 100%;
+  min-height: 600px; /* Минимальная высота для комфортного использования */
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+  overflow: hidden;
+  animation: fadeIn 0.3s;
+  margin: 0;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 0;
+}
+
+/* Контейнер основного контента с прокруткой */
+.favorites-content {
+  flex: 1;
+  min-height: 0; /* критично для корректной прокрутки во flex-контейнере */
+  display: flex;
+  flex-direction: column;
+  overflow-y: hidden; /* внешняя прокрутка убрана, скролл только у списка */
+  overflow-x: hidden;
+  padding-bottom: 0; /* убираем отступ, чтобы максимально использовать пространство */
+}
+
+/* Убрано - дублирует section-fill */
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.95);}
+  to { opacity: 1; transform: scale(1);}
+}
+
+/* Заголовок панели */
+.favorites-header {
+  background: #dadada;
+  color: #222;
+  font-size: 1.1em;
+  font-weight: bold;
+  padding: 16px 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 20px;
+  padding-right: 20px;
+  margin: 0;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  border-radius: 0;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.favorites-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.favorites-close {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #666;
+  cursor: pointer;
+  padding: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: normal;
+  line-height: 1;
+  z-index: 10;
+}
+
+.favorites-close:nth-child(1) {
+  left: 16px;
+}
+
+.favorites-close:nth-child(2) {
+  right: 16px;
+}
+
+.favorites-close:hover {
+  background: rgba(0, 0, 0, 0.1);
+  color: #333;
+  transform: translateY(-50%) scale(1.1);
+}
+
+.favorites-close:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+.favorites-count {
+  background: #e74c3c;
+  color: #fff;
+  border-radius: 12px;
+  padding: 2px 8px;
+  font-size: 0.8em;
+  font-weight: bold;
+  min-width: 20px;
+  text-align: center;
+}
+
+/* Вкладки */
+.favorites-tabs {
+  display: flex;
+  background: #f5f5f5;
+  border-bottom: 1px solid #e3e3e3;
+  margin: 0;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+
+.favorites-tab {
+  flex: 1;
+  padding: 10px 0;
+  border: none;
+  background: transparent;
+  color: #666;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.favorites-tab:hover {
+  background: #e8e8e8;
+  color: #333;
+}
+
+.favorites-tab.active {
+  background: #fff;
+  color: #222;
+  border-bottom: 2px solid #22c55e;
+}
+
+/* Секции аккордеона */
+.accordion-section {
+  padding: 0 20px 8px 20px;
+  border-bottom: none;
+  margin: 0;
+  border-left: none;
+  border-right: none;
+  border-radius: 0;
+}
+
+/* Заполняющая секция имеет минимальные отступы */
+.accordion-section.section-fill {
+  padding: 0 20px 0 20px;
+}
+
+/* Заполняющая секция и контент, чтобы блок меток занимал оставшееся место */
+.favorites-content .accordion-section.section-fill { 
+  flex: 1 1 auto; 
+  display: flex; 
+  flex-direction: column; 
+  min-height: 0; 
+}
+
+/* Контент аккордеона в заполняющей секции тоже должен растягиваться */
+.section-fill > .accordion-content {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Внутренние элементы в section-fill не растягиваются */
+.section-fill > .accordion-content > .search-input-group,
+.section-fill > .accordion-content > .search-group { 
+  flex: 0 0 auto; 
+}
+
+.accordion-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+.accordion-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #222;
+  cursor: pointer;
+  padding: 8px 0;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background 0.2s;
+}
+
+.accordion-title:hover {
+  background: #f8f8f8;
+}
+
+.accordion-title.open,
+.accordion-title:hover {
+  background: #f4f4f4;
+}
+
+.chevron {
+  color: #888;
+  font-size: 0.9em;
+  transition: transform 0.2s;
+}
+
+.accordion-content {
+  padding: 8px 0 4px 0;
+  animation: slideDown 0.3s ease;
+}
+
+/* Контент в заполняющей секции имеет минимальные отступы */
+.section-fill .accordion-content {
+  padding: 8px 0 0 0;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Поиск и группировка */
+.search-group {
+  margin-bottom: 12px;
+}
+
+.search-label {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: #333;
+}
+
+.search-select {
+  margin-left: 8px;
+  padding: 6px 8px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.search-input-group {
+  display: flex;
+  align-items: center;
+  background: #f8f8f8;
+  border: 1px solid #e3e3e3;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.search-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: #333;
+  outline: none;
+}
+
+.search-input::placeholder {
+  color: #999;
+}
+
+/* Новая прямая структура для меток без аккордеона */
+.markers-section-direct {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 20px;
+}
+
+.search-controls {
+  flex: 0 0 auto;
+  padding-bottom: 10px;
+}
+
+.selection-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.selection-btn {
+  padding: 4px 8px;
+  border: 1px solid #ddd;
+  background: #fff;
+  color: #333;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.selection-btn:hover {
+  background: #f0f0f0;
+  border-color: #bbb;
+}
+
+.markers-list-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.markers-list-container .markers-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Заполнитель, чтобы список визуально занимал всю высоту даже при малом числе меток */
+.markers-list-container .markers-list::after {
+  content: '';
+  flex: 1 1 auto;
+}
+
+/* Старые стили для совместимости */
+.section-fill > .accordion-content > .markers-list {
+  flex: 1 1 auto;
+  min-height: 400px; /* Увеличиваем минимальную высоту для лучшего использования пространства */
+  max-height: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Заполнитель, чтобы список визуально занимал всю высоту даже при малом числе меток */
+.section-fill > .accordion-content > .markers-list::after {
+  content: '';
+  flex: 1 1 auto;
+}
+
+.markers-group {
+  margin-bottom: 12px;
+}
+
+.group-title {
+  font-weight: 600;
+  color: #666;
+  margin-bottom: 6px;
+  padding: 3px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.marker-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid #f0f0f0;
+  gap: 12px;
+}
+
+.marker-item:hover {
+  background: #f8f8f8;
+  border-radius: 6px;
+}
+
+/* Новое мягкое выделение выбранной метки */
+.marker-item.selected {
+  background: linear-gradient(0deg, rgba(255,178,102,0.18), rgba(255,178,102,0.18));
+  border-radius: 10px;
+}
+
+.marker-item.selected:hover {
+  background: linear-gradient(0deg, rgba(255,178,102,0.26), rgba(255,178,102,0.26));
+}
+
+.marker-helper {
+  font-size: 11px;
+  color: #64748b;
+}
+
+/* Кнопки под каждой меткой (локальные, без перегруза) */
+.marker-row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.marker-mini-btn {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #d7d7d7;
+  background: #fff;
+  color: #333;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.marker-mini-btn:hover { background: #f3f3f3; }
+
+/* События используют тот же визуальный паттерн выделения */
+.event-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid #f0f0f0;
+  gap: 12px;
+}
+
+.event-item:hover { background: #f8f8f8; border-radius: 6px; }
+.event-item.selected {
+  background: linear-gradient(0deg, rgba(102,178,255,0.18), rgba(102,178,255,0.18));
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(67, 159, 255, 0.22), inset 0 0 0 1px rgba(67, 159, 255, 0.30);
+}
+
+.marker-checkbox {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.marker-checkbox input[type="checkbox"] {
+  margin-right: 8px;
+}
+
+.marker-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.marker-title {
+  font-weight: 600;
+  color: #222;
+  margin-bottom: 3px;
+  font-size: 14px;
+}
+
+.marker-details {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  color: #666;
+}
+
+.marker-rating {
+  color: #f39c12;
+}
+
+.marker-category {
+  background: #e8f5e8;
+  color: #27ae60;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+/* Действия */
+.actions-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 12px;
+  gap: 6px;
+  width: calc(100% - 4px);
+  box-sizing: border-box;
+  margin: 0 2px;
+}
+
+.action-btn.primary {
+  background: #22c55e;
+  color: #fff;
+}
+
+.action-btn.primary:hover:not(:disabled) {
+  background: #16a34a;
+  transform: translateY(-1px);
+}
+
+.action-btn.secondary {
+  background: #f8f9fa;
+  color: #333;
+  border: 1px solid #dee2e6;
+}
+
+.action-btn.secondary:hover:not(:disabled) {
+  background: #e9ecef;
+  border-color: #adb5bd;
+}
+
+.action-btn.vip {
+  background: linear-gradient(135deg, #f39c12, #e67e22);
+  color: #fff;
+}
+
+.action-btn.vip:hover:not(:disabled) {
+  background: linear-gradient(135deg, #e67e22, #d35400);
+}
+
+.action-btn.small {
+  padding: 3px 6px;
+  font-size: 10px;
+  width: auto;
+  margin: 0;
+}
+
+.action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+/* Управление маршрутами */
+.route-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.control-group label {
+  font-weight: 600;
+  color: #333;
+  font-size: 13px;
+}
+
+/* Список маршрутов */
+.routes-list {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.route-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border: none !important;           /* убираем ВСЕ рамки вообще */
+  border-bottom: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  box-shadow: none !important;
+  outline: none !important;
+  margin-bottom: 8px;
+  background: #ffffff;
+  border-radius: 8px;
+  gap: 12px;
+}
+
+.route-item:hover {
+  background: #f7f9fb; /* как у меток */
+  border-radius: 8px;
+}
+
+.route-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.route-title {
+  font-weight: 600;
+  color: #222;
+  margin-bottom: 3px;
+  font-size: 14px;
+}
+
+.route-details {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  color: #666;
+}
+
+.route-points {
+  color: #22c55e;
+}
+
+.route-date {
+  color: #666;
+}
+
+.route-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* Никаких дополнительных рамок для состояний маршрутов - чистый список */
+.route-item.route-used-in-blogs,
+.route-item.route-user-modified,
+.route-item.route-favorite {
+  box-shadow: none !important;
+  border: none !important;
+  background: #ffffff;
+}
+
+.route-item.route-used-in-blogs:hover,
+.route-item.route-user-modified:hover,
+.route-item.route-favorite:hover {
+  background: #f7f9fb;
+}
+
+/* На всякий случай отключим декоративные псевдоэлементы */
+.route-item::before,
+.route-item::after {
+  content: none !important;
+}
+
+.remove-btn {
+  background: #fee2e2;
+  color: #dc2626;
+  border: none;
+  border-radius: 6px;
+  padding: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.remove-btn:hover {
+  background: #fecaca;
+  transform: scale(1.05);
+}
+
+/* VIP баннер */
+/* VIP стили удалены — секция больше не используется */
+
+/* Футер с статистикой - закрепляем внизу как в MapFilters */
+/* Новый компактный action-bar вместо счётчиков */
+.favorites-footer {
+  background: #f5f5f5;
+  border-top: 1px solid #e5e7eb;
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  width: 100%;
+  flex-shrink: 0; /* не даём футеру отбирать высоту у контента */
+}
+
+.selection-info {
+  padding: 12px 20px;
+  text-align: center;
+}
+
+.info-text {
+  font-size: 13px;
+  color: #666;
+  line-height: 1.4;
+}
+
+/* Старые стили action-bar оставляем для других компонентов */
+.favorites-actions-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 12px;
+}
+
+.fab-btn {
+  height: 34px;
+  border: 1px solid #cfcfcf;
+  background: #ffffff;
+  color: #222;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.05s ease;
+}
+
+.fab-btn:hover:not(:disabled) { background: #f0f0f0; }
+.fab-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Узкий вид на маленьких экранах */
+@media (max-width: 900px) {
+  .favorites-actions-bar {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+
+/* Состояния загрузки и пустые состояния */
+.loading-state,
+.empty-state {
+  text-align: center;
+  padding: 16px;
+  color: #666;
+}
+
+.spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #f3f3f3;
+  border-top: 2px solid #22c55e;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 8px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Адаптивные стили */
+@media (max-width: 1200px) {
+  .favorites-accordion {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    min-width: none;
+    border-radius: 0;
+  }
+  
+  .accordion-section {
+    padding: 0 20px 12px 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  .favorites-accordion {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    min-width: none;
+    border-radius: 0;
+  }
+  
+  .favorites-header {
+    padding: 10px 0;
+    font-size: 1em;
+  }
+  
+  .favorites-content {
+    overflow-y: auto;
+  }
+  
+  .accordion-section {
+    padding: 0 16px 10px 16px;
+  }
+
+  .favorites-footer {
+    padding: 18px 0 8px 0;
+  }
+
+  .favorites-stats {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .stats-group {
+    gap: 8px;
+  }
+
+  .stats-item {
+    font-size: 11px;
+    gap: 12px;
+  }
+
+  .stats-label {
+    min-width: 45px;
+  }
+
+  .stats-value {
+    padding: 1px 6px;
+    font-size: 10px;
+    min-width: 18px;
+  }
+  
+  /* Адаптивные стили для кнопок закрытия на мобильных */
+  .favorites-close {
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+    font-size: 12px;
+  }
+  
+  .favorites-close:nth-child(1) {
+    left: 12px;
+  }
+  
+  .favorites-close:nth-child(2) {
+    right: 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .favorites-header {
+    padding: 8px 0;
+    font-size: 0.9em;
+  }
+  
+  .favorites-close {
+    width: 22px;
+    height: 22px;
+    padding: 3px;
+    font-size: 11px;
+  }
+  
+  .favorites-close:nth-child(1) {
+    left: 8px;
+  }
+  
+  .favorites-close:nth-child(2) {
+    right: 8px;
+  }
+}
+
+/* Фокус и доступность */
+.favorites-accordion:focus-within,
+.accordion-title:focus {
+  outline: 2px solid #22c55e;
+  outline-offset: 2px;
+}
+
+/* Модальное окно */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  max-width: 500px;
+  width: 90%;
+  max-height: 80vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px;
+  border-bottom: 1px solid #eee;
+  background: #f8f9fa;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #333;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: #666;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: all 0.2s;
+}
+
+.modal-close:hover {
+  background: #e9ecef;
+  color: #333;
+}
+
+.modal-body {
+  padding: 20px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.modal-body p {
+  margin: 0 0 16px 0;
+  color: #666;
+  font-size: 14px;
+}
+
+.modal-footer {
+  display: flex;
+  gap: 12px;
+  padding: 20px;
+  border-top: 1px solid #eee;
+  background: #f8f9fa;
+  justify-content: flex-end;
+}
+
+/* Переупорядочивание */
+.reorder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reorder-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  background: #f8f9fa;
+  transition: all 0.2s;
+}
+
+.reorder-item:hover {
+  border-color: #007bff;
+  background: #f0f8ff;
+}
+
+.reorder-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.reorder-number {
+  background: #007bff;
+  color: white;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.reorder-details {
+  flex: 1;
+}
+
+.reorder-title {
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 4px;
+}
+
+.reorder-category {
+  font-size: 12px;
+  color: #666;
+}
+
+.reorder-info-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.reorder-rating {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+}
+
+.reorder-rating.has-rating {
+  color: #f39c12;
+  background: #fff3cd;
+  border-color: #ffeaa7;
+}
+
+.reorder-rating.no-rating {
+  color: #6c757d;
+  background: #f8f9fa;
+  border-color: #dee2e6;
+}
+
+.reorder-address {
+  font-size: 11px;
+  color: #888;
+  margin-top: 2px;
+  font-style: italic;
+}
+
+.reorder-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.reorder-btn {
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 14px;
+  color: #666;
+  transition: all 0.2s;
+}
+
+.reorder-btn:hover:not(:disabled) {
+  background: #007bff;
+  color: white;
+  border-color: #007bff;
+}
+
+.reorder-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Группа экспорта */
+.export-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.export-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.export-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #666;
+  font-weight: 500;
+}
+
+.export-select {
+  padding: 4px 8px;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  font-size: 12px;
+  background: white;
+}
+
+.export-select:focus {
+  outline: none;
+  border-color: #007bff;
+}
+
+
+

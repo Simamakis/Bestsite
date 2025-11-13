@@ -1,4 +1,5 @@
-import { MarkerVisibility } from '../database/entities/Marker.entity';
+// Убираем неиспользуемый импорт
+// import { MarkerVisibility } from '../database/entities/Marker.entity';
 
 export interface MarkerData {
   id: string;
@@ -17,11 +18,29 @@ export interface MarkerData {
   creator_id?: string;
   author_name: string;
   created_at: string;
+  updated_at: string; // ДОБАВЛЯЕМ ЭТО ПОЛЕ
   likes_count: number;
   comments_count: number;
   shares_count: number;
-  visibility?: MarkerVisibility;
+  visibility?: string;
   marker_type?: 'standard' | 'commercial' | 'promoted';
-  // Добавляем visibility, если вы планируете сохранять его в базе данных для метки
-  // visibility?: 'public' | 'private' | 'friends';
+  
+  // Дополнительные поля из БД:
+  is_active?: boolean;
+  metadata?: any;
+  views_count?: number;
+  subcategory_id?: string;
+  content_id?: string;
+  content_type?: string;
+  
+  // Новые поля для визуальных состояний:
+  used_in_blogs?: boolean; // Используется в блогах (золотистая рамка)
+  is_user_modified?: boolean; // Отредактировано пользователем (неоновая рамка)
+  
+  // Полнота заполнения (опционально, разн. наименования с бэка)
+  completeness_score?: number;
+  completenessScore?: number;
+  
+  // Гостевой черновик (создан без авторизации)
+  is_draft?: boolean;
 } 

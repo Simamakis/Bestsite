@@ -1,0 +1,1010 @@
+/* Глобальные стили для всех страниц с единым дизайном как в чате */
+
+/* Основной фон страницы - ВРЕМЕННО УБРАН ЗЕРКАЛЬНЫЙ ГРАДИЕНТ */
+.page-container {
+  min-height: 100vh;
+  /* Светло-светло-серый фон */
+  background: #e8e8e8;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: 32px; /* Отступ 2 см (32px) от хедера */
+  padding-bottom: 32px; /* Отступ 2 см (32px) от футера */
+}
+
+/* Специальные стили для page-container с классом chat-container */
+.page-container.chat-container {
+  padding: 32px 0 32px 0; /* Отступы 2 см сверху и снизу */
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  background: #e8e8e8; /* Светло-светло-серый фон */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Альтернативный зеркальный градиент для более выраженного эффекта */
+.page-container.mirror-gradient {
+  background: #e8e8e8; /* Светло-светло-серый фон */
+}
+
+/* Вертикальный зеркальный градиент */
+.page-container.vertical-mirror {
+  background: #e8e8e8; /* Светло-светло-серый фон */
+}
+
+/* Диагональный зеркальный градиент */
+.page-container.diagonal-mirror {
+  background: #e8e8e8; /* Светло-светло-серый фон */
+}
+
+/* Градиент с плавным переходом для двухоконного режима */
+.page-container.two-panel-mode {
+  background: #e8e8e8; /* Светло-светло-серый фон */
+}
+
+/* Градиент для трехоконного режима */
+.page-container.three-panel-mode {
+  background: #e8e8e8; /* Светло-светло-серый фон */
+}
+
+
+
+/* Заголовок страницы */
+.page-header {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Основная область контента */
+.page-main-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 100%;
+  margin: 0; /* Убираем отступы - они уже есть в page-container */
+  padding: 0; /* Убираем отступы - они уже есть в page-container */
+  overflow: hidden !important;
+}
+
+/* Обертка контента */
+.page-content-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 100%;
+  background: transparent !important; /* Убираем белый фон */
+  margin: 0; /* Убираем отступы */
+  padding: 0; /* Убираем отступы */
+  overflow: hidden !important;
+}
+
+/* НОВЫЙ КЛАСС: EMBOSSED ЭФФЕКТ БЕЗ ВЫДВИГАЮЩИХСЯ ПАНЕЛЕЙ */
+.embossed-container {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(10px) !important;
+  border-radius: 20px !important;
+  position: relative !important;
+  overflow: hidden !important;
+  overflow-y: auto !important;
+  
+  /* Основные тени как в чате */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.9),  /* Яркая белая линия */
+    0 0 0 2px rgba(255, 255, 255, 0.6),  /* Дополнительная белая линия */
+    0 2px 8px rgba(255, 255, 255, 0.4),   /* Усиленный светлый ореол */
+    0 8px 32px rgba(0, 0, 0, 0.15),       /* Усиленное глубокое затемнение */
+    0 16px 64px rgba(0, 0, 0, 0.08) !important;      /* Усиленная дополнительная глубина */
+  
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+}
+
+/* Стили для полной высоты контейнеров */
+.full-height-container {
+  height: 100% !important;
+  min-height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.full-height-content {
+  flex: 1 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  overflow-y: visible !important;
+}
+
+/* УДАЛЯЮ полностью фантомные боковые элементы для embossed-container */
+
+/* Дополнительные внутренние тени для усиления эффекта */
+.embossed-container {
+  /* Внутренние тени для создания эффекта "вдавленности" контента */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.9),  /* Яркая белая линия */
+    0 0 0 2px rgba(255, 255, 255, 0.6),  /* Дополнительная белая линия */
+    0 2px 8px rgba(255, 255, 255, 0.4),   /* Усиленный светлый ореол */
+    0 8px 32px rgba(0, 0, 0, 0.15),       /* Усиленное глубокое затемнение */
+    0 16px 64px rgba(0, 0, 0, 0.08),      /* Усиленная дополнительная глубина */
+    inset 0 1px 3px rgba(255, 255, 255, 0.3),  /* Внутренняя светлая тень */
+    inset 0 -1px 3px rgba(0, 0, 0, 0.1) !important; /* Внутренняя темная тень */
+}
+
+/* Специальные стили для двухоконного режима */
+.embossed-container.two-panel-mode {
+  margin: 0 !important;
+  border-radius: 20px !important;
+  height: 100% !important;
+  min-height: 100% !important;
+}
+
+/* ОСНОВНОЙ КОНТЕЙНЕР СТРАНИЦ СО СТИЛЯМИ ЧАТА */
+.page-main-container {
+  width: 100% !important;
+  height: 100% !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(10px) !important;
+  border-radius: 20px !important;
+  /* ТОЧНО КАК В ЧАТЕ - множественные тени для эффекта "белой линии" и глубокого затемнения */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.8),  /* "Белая линия" */
+    0 2px 8px rgba(255, 255, 255, 0.3),   /* Светлый ореол */
+    0 8px 32px rgba(0, 0, 0, 0.1),        /* Глубокое затемнение */
+    0 16px 64px rgba(0, 0, 0, 0.05) !important;      /* Дополнительная глубина */
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  position: relative !important;
+}
+/* Стили для чата - ВНЕШНИЙ КОНТЕЙНЕР С EMBOSSED ЭФФЕКТОМ */
+.chat-main-panel {
+  width: 100% !important;
+  height: 100% !important;
+  background: transparent !important; /* Убираем белый фон */
+  backdrop-filter: none !important; /* Убираем blur */
+  border-radius: 20px !important;
+  /* УСИЛЕННЫЙ EMBOSSED ЭФФЕКТ - более выраженные белые линии и глубокие тени */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.9),  /* Яркая белая линия */
+    0 0 0 2px rgba(255, 255, 255, 0.6),  /* Дополнительная белая линия */
+    0 2px 8px rgba(255, 255, 255, 0.4),   /* Усиленный светлый ореол */
+    0 8px 32px rgba(0, 0, 0, 0.15),       /* Усиленное глубокое затемнение */
+    0 16px 64px rgba(0, 0, 0, 0.08) !important;      /* Усиленная дополнительная глубина */
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  position: relative !important;
+}
+
+/* ОСНОВНЫЕ КОНТЕЙНЕРЫ СТРАНИЦ - ТОЛЬКО ВНЕШНИЕ КОНТЕЙНЕРЫ с "embossed" эффектом */
+.deep-container {
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(10px) !important;
+  border-radius: 20px !important;
+  /* ТОЧНО КАК В ЧАТЕ - множественные тени для эффекта "белой линии" и глубокого затемнения */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.8),  /* "Белая линия" */
+    0 2px 8px rgba(255, 255, 255, 0.3),   /* Светлый ореол */
+    0 8px 32px rgba(0, 0, 0, 0.1),        /* Глубокое затемнение */
+    0 16px 64px rgba(0, 0, 0, 0.05) !important;      /* Дополнительная глубина */
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  position: relative !important;
+}
+
+/* Специальные стили для карты - ВНЕШНИЙ КОНТЕЙНЕР С "EMBOSSED" ЭФФЕКТОМ */
+.map-container {
+  width: 100% !important;
+  height: 100% !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(10px) !important;
+  border-radius: 20px !important;
+  /* ТОЧНО КАК В ЧАТЕ - множественные тени для эффекта "белой линии" и глубокого затемнения */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.8),  /* "Белая линия" */
+    0 2px 8px rgba(255, 255, 255, 0.3),   /* Светлый ореол */
+    0 8px 32px rgba(0, 0, 0, 0.1),        /* Глубокое затемнение */
+    0 16px 64px rgba(0, 0, 0, 0.05) !important;      /* Дополнительная глубина */
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  position: relative !important;
+}
+
+/* Специальные стили для главной страницы - ВНЕШНИЙ КОНТЕЙНЕР С "EMBOSSED" ЭФФЕКТОМ */
+.home-container {
+  width: 100% !important;
+  height: 100% !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(10px) !important;
+  border-radius: 20px !important;
+  /* ТОЧНО КАК В ЧАТЕ - множественные тени для эффекта "белой линии" и глубокого затемнения */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.8),  /* "Белая линия" */
+    0 2px 8px rgba(255, 255, 255, 0.3),   /* Светлый ореол */
+    0 8px 32px rgba(0, 0, 0, 0.1),        /* Глубокое затемнение */
+    0 16px 64px rgba(0, 0, 0, 0.05) !important;      /* Дополнительная глубина */
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  position: relative !important;
+}
+
+/* Добавляем стили для других внешних контейнеров страниц */
+.planner-container,
+.activity-container,
+.blog-container,
+.calendar-container,
+.centrepage-container,
+.profile-container {
+  width: 100% !important;
+  height: 100% !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(10px) !important;
+  border-radius: 20px !important;
+  /* ТОЧНО КАК В ЧАТЕ - множественные тени для эффекта "белой линии" и глубокого затемнения */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.8),  /* "Белая линия" */
+    0 2px 8px rgba(255, 255, 255, 0.3),   /* Светлый ореол */
+    0 8px 32px rgba(0, 0, 0, 0.1),        /* Глубокое затемнение */
+    0 16px 64px rgba(0, 0, 0, 0.05) !important;      /* Дополнительная глубина */
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  position: relative !important;
+}
+
+/* ВНУТРЕННИЕ ЭЛЕМЕНТЫ - ПРОСТЫЕ СТИЛИ БЕЗ "EMBOSSED" ЭФФЕКТА */
+.deep-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.deep-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.deep-button {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  cursor: pointer;
+  padding: 0.75rem 1.5rem;
+  font-weight: 500;
+  color: #374151;
+}
+
+.deep-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+}
+
+.gradient-button {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+  transition: all 0.3s ease;
+  cursor: pointer;
+  padding: 0.75rem 1.5rem;
+  font-weight: 500;
+  color: white;
+}
+
+.gradient-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+/* ВНУТРЕННИЕ ПАНЕЛИ - ПРОСТЫЕ СТИЛИ */
+.deep-panel {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(20px);
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.deep-modal {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(20px);
+  border-radius: 20px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.deep-form {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.deep-input {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  padding: 0.75rem 1rem;
+}
+
+.deep-input:focus-within {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
+}
+
+.deep-table {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+.deep-nav {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.deep-sidebar {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* ВНУТРЕННИЕ ЭЛЕМЕНТЫ КАРТЫ - ПРОСТЫЕ СТИЛИ */
+.map-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.map-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.map-panel {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(20px);
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.map-button {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  cursor: pointer;
+  padding: 0.75rem 1.5rem;
+  font-weight: 500;
+  color: #374151;
+}
+
+.map-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+}
+
+.map-input {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  padding: 0.75rem 1rem;
+}
+
+.map-input:focus-within {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
+}
+
+/* ВНУТРЕННИЕ ЭЛЕМЕНТЫ ГЛАВНОЙ СТРАНИЦЫ - ПРОСТЫЕ СТИЛИ */
+.home-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.3s ease;
+}
+
+.home-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+  .deep-container {
+    border-radius: 15px;
+    /* Сохраняем глубокие тени на мобильных ТОЛЬКО ДЛЯ ВНЕШНИХ КОНТЕЙНЕРОВ */
+    box-shadow: 
+      0 0 0 1px rgba(255, 255, 255, 0.8),  /* "Белая линия" */
+      0 2px 8px rgba(255, 255, 255, 0.3),   /* Светлый ореол */
+      0 8px 32px rgba(0, 0, 0, 0.1),        /* Глубокое затемнение */
+      0 16px 64px rgba(0, 0, 0, 0.05);      /* Дополнительная глубина */
+  }
+  
+  .deep-card {
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  }
+}
+
+@media (max-width: 480px) {
+  .page-header {
+    padding: 0.75rem 1rem;
+  }
+  
+  .page-main-area {
+    padding: 1rem;
+  }
+  
+  .deep-container {
+    border-radius: 12px;
+    /* Сохраняем глубокие тени на мобильных ТОЛЬКО ДЛЯ ВНЕШНИХ КОНТЕЙНЕРОВ */
+    box-shadow: 
+      0 0 0 1px rgba(255, 255, 255, 0.8),  /* "Белая линия" */
+      0 2px 8px rgba(255, 255, 255, 0.3),   /* Светлый ореол */
+      0 8px 32px rgba(0, 0, 0, 0.1),        /* Глубокое затемнение */
+      0 16px 64px rgba(0, 0, 0, 0.05);      /* Дополнительная глубина */
+  }
+}
+
+/* Анимации */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.fade-in-up {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.slide-in-left {
+  animation: slideInLeft 0.6s ease-out;
+}
+
+.slide-in-right {
+  animation: slideInRight 0.6s ease-out;
+}
+
+/* Градиентный текст */
+.text-gradient {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Градиентная рамка */
+.border-gradient {
+  border: 2px solid;
+  border-image: linear-gradient(135deg, #667eea 0%, #764ba2 100%) 1;
+}
+
+/* Зеркальные градиенты для разных панелей */
+.mirror-bg {
+  background: #e8e8e8;
+}
+
+.mirror-bg-vertical {
+  background: #e8e8e8;
+}
+
+.mirror-bg-radial {
+  background: #e8e8e8;
+}
+
+.mirror-bg-2panels {
+  background: #e8e8e8;
+}
+
+.mirror-bg-3panels {
+  background: #e8e8e8;
+}
+
+.mirror-bg-4panels {
+  background: #e8e8e8;
+}
+
+/* Плавный градиент без видимых переходов */
+.seamless-gradient {
+  background: #e8e8e8;
+}
+
+/* Эффекты наведения ТОЧНО КАК В ЧАТЕ */
+.hover-lift {
+  transition: all 0.3s ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  /* Усиленные тени при наведении ТОЧНО КАК В ЧАТЕ */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.9),  /* Усиленная "белая линия" */
+    0 4px 16px rgba(255, 255, 255, 0.4),  /* Усиленный светлый ореол */
+    0 12px 40px rgba(0, 0, 0, 0.15),      /* Усиленное глубокое затемнение */
+    0 24px 80px rgba(0, 0, 0, 0.08);      /* Усиленная дополнительная глубина */
+}
+
+.hover-scale {
+  transition: all 0.3s ease;
+}
+
+.hover-scale:hover {
+  transform: scale(1.02);
+  /* Усиленные тени при наведении ТОЧНО КАК В ЧАТЕ */
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.9),  /* Усиленная "белая линия" */
+    0 4px 16px rgba(255, 255, 255, 0.4),  /* Усиленный светлый ореол */
+    0 12px 40px rgba(0, 0, 0, 0.15),      /* Усиленное глубокое затемнение */
+    0 24px 80px rgba(0, 0, 0, 0.08);      /* Усиленная дополнительная глубина */
+}
+
+/* Градиентная тень ТОЧНО КАК В ЧАТЕ */
+.gradient-shadow {
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.8),  /* "Белая линия" */
+    0 2px 8px rgba(255, 255, 255, 0.3),   /* Светлый ореол */
+    0 8px 32px rgba(102, 126, 234, 0.2),  /* Глубокое затемнение с цветом */
+    0 16px 64px rgba(102, 126, 234, 0.05); /* Дополнительная глубина с цветом */
+  transition: all 0.3s ease;
+}
+
+.gradient-shadow:hover {
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.9),  /* Усиленная "белая линия" */
+    0 4px 16px rgba(255, 255, 255, 0.4),  /* Усиленный светлый ореол */
+    0 12px 40px rgba(102, 126, 234, 0.3), /* Усиленное глубокое затемнение с цветом */
+    0 24px 80px rgba(102, 126, 234, 0.1); /* Усиленная дополнительная глубина с цветом */
+} 
+
+/* Дополнительные стили для тестирования embossed эффектов */
+.embossed-strong {
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(15px) !important;
+  border-radius: 25px !important;
+  /* МАКСИМАЛЬНО ВЫРАЖЕННЫЙ EMBOSSED ЭФФЕКТ */
+  box-shadow: 
+    0 0 0 2px rgba(255, 255, 255, 0.95),  /* Очень яркая белая линия */
+    0 0 0 4px rgba(255, 255, 255, 0.7),   /* Дополнительная яркая линия */
+    0 4px 12px rgba(255, 255, 255, 0.5),   /* Усиленный светлый ореол */
+    0 12px 40px rgba(0, 0, 0, 0.2),        /* Очень глубокое затемнение */
+    0 24px 80px rgba(0, 0, 0, 0.1) !important; /* Максимальная глубина */
+  border: 2px solid rgba(255, 255, 255, 0.5) !important;
+  position: relative !important;
+}
+
+/* Эффект выдавливания с inset тенями */
+.embossed-inset {
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(12px) !important;
+  border-radius: 20px !important;
+  /* ЭФФЕКТ ВЫДАВЛИВАНИЯ С INSET ТЕНЯМИ */
+  box-shadow: 
+    inset 0 1px 3px rgba(0, 0, 0, 0.1),    /* Внутренняя тень сверху */
+    inset 0 -1px 3px rgba(255, 255, 255, 0.8), /* Внутренняя тень снизу */
+    inset 1px 0 3px rgba(0, 0, 0, 0.1),    /* Внутренняя тень слева */
+    inset -1px 0 3px rgba(255, 255, 255, 0.8), /* Внутренняя тень справа */
+    0 0 0 1px rgba(255, 255, 255, 0.9),    /* Внешняя белая линия */
+    0 2px 8px rgba(255, 255, 255, 0.4),    /* Внешний светлый ореол */
+    0 8px 32px rgba(0, 0, 0, 0.15),        /* Внешнее глубокое затемнение */
+    0 16px 64px rgba(0, 0, 0, 0.08) !important; /* Внешняя дополнительная глубина */
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  position: relative !important;
+}
+
+.test-embossed-strong {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(15px);
+  border-radius: 25px;
+  box-shadow: 
+    0 0 0 2px rgba(255, 255, 255, 0.9),
+    0 4px 12px rgba(255, 255, 255, 0.4),
+    0 12px 40px rgba(0, 0, 0, 0.15),
+    0 24px 80px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  position: relative;
+}
+
+.test-embossed-soft {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(8px);
+  border-radius: 15px;
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 1px 4px rgba(255, 255, 255, 0.2),
+    0 4px 16px rgba(0, 0, 0, 0.08),
+    0 8px 32px rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  position: relative;
+}
+
+.test-embossed-colorful {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.8),
+    0 2px 8px rgba(255, 255, 255, 0.3),
+    0 8px 32px rgba(102, 126, 234, 0.2),
+    0 16px 64px rgba(102, 126, 234, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  position: relative;
+}
+
+.test-embossed-glow {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  border-radius: 20px;
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.8),
+    0 2px 8px rgba(255, 255, 255, 0.3),
+    0 8px 32px rgba(0, 0, 0, 0.1),
+    0 16px 64px rgba(0, 0, 0, 0.05),
+    0 0 20px rgba(102, 126, 234, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  position: relative;
+}
+
+/* Стили для боковой панели контента */
+.side-content-panel {
+  position: fixed;
+  right: 0;
+  top: 70px;
+  width: 350px;
+  height: calc(100vh - 70px);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-left: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 
+    0 0 0 1px rgba(255, 255, 255, 0.8),
+    0 2px 8px rgba(255, 255, 255, 0.3),
+    0 8px 32px rgba(0, 0, 0, 0.1),
+    0 16px 64px rgba(0, 0, 0, 0.05);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.side-content-header {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.side-content-body {
+  flex: 1;
+  padding: 1.5rem;
+  overflow-y: auto;
+} 
+
+/* Альтернативный зеркальный градиент для чата */
+.chat-container.mirror-gradient {
+  background: #e8e8e8;
+}
+
+/* Градиент для чата с панелями */
+.chat-container.with-panels {
+  background: #e8e8e8;
+}
+
+.chat-header {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Стили для чата в двухоконном режиме */
+.chat-main-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  margin-top: 32px; /* Добавляем отступ 2 см (32px) от хедера */
+  padding-top: 16px; /* Дополнительный отступ сверху */
+  margin-bottom: 32px; /* Добавляем отступ 2 см (32px) от футера */
+  padding-bottom: 16px; /* Дополнительный отступ снизу */
+  background: transparent !important; /* Убираем белый фон */
+}
+
+.chat-main-panel {
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  flex: 1;
+  margin: 0; /* Убираем отступы */
+  padding: 0; /* Убираем отступы */
+}
+
+/* Специальные стили для чата в page-container */
+.page-container .chat-main-area {
+  margin: 32px 0 32px 0 !important; /* Отступы 2 см сверху и снизу */
+  padding: 16px 0 16px 0 !important; /* Дополнительные отступы */
+} 
+
+/* Специальные стили для карты в page-container */
+.page-container .chat-container .chat-main-area {
+  margin: 32px 0 32px 0 !important; /* Отступы 2 см сверху и снизу */
+  padding: 16px 0 16px 0 !important; /* Дополнительные отступы */
+} 
+
+
+
+/* Главная панель - обеспечиваем полную высоту */
+.page-main-panel {
+  flex: 1 !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  background: #e8e8e8 !important;
+}
+
+/* Стили для двухоконного режима - обеспечиваем одинаковую высоту */
+.page-layout-container {
+  height: calc(100vh - 64px) !important; /* Вычитаем отступы сверху и снизу (32px + 32px) */
+  min-height: calc(100vh - 64px) !important;
+  max-height: calc(100vh - 64px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  background: #e8e8e8 !important;
+}
+
+/* Стили для кнопок управления картой */
+.map-control-button {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  z-index: 30;
+}
+
+.map-control-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+}
+
+
+
+/* Стили для контента карты */
+.map-content-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #e8e8e8 !important;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.map-content-header {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  padding: 0.75rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  position: relative;
+  border-radius: 20px 20px 0 0;
+}
+
+.map-content-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.1), transparent);
+}
+
+.map-search-container {
+  position: relative;
+  width: 50%;
+}
+
+.map-search-input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  outline: none;
+  transition: all 0.3s ease;
+}
+
+.map-search-input:focus {
+  border-color: rgba(59, 130, 246, 0.5);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.map-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: #e8e8e8 !important;
+  height: 100%;
+  min-height: 400px;
+  width: 100%;
+  border-radius: 0 0 20px 20px;
+}
+
+/* Стили для чата */
+.chat-content-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #e8e8e8 !important;
+}
+
+.chat-header {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Стили для контента блогов */
+.blog-content-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #e8e8e8 !important;
+}
+
+.blog-content-header {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  padding: 0.75rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  position: relative;
+}
+
+.blog-content-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.1), transparent);
+}
+
+.blog-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: #e8e8e8 !important;
+}
+
+.chat-main-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.chat-main-panel {
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  flex: 1;
+}
+
+/* Кастомный цвет для bg-gray-100 - светло-серый */
+.bg-gray-100 {
+  background-color: #f0f0f0 !important;
+} 

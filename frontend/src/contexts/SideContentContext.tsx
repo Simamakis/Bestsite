@@ -24,7 +24,13 @@ export const SideContentProvider: React.FC<{ children: ReactNode }> = ({ childre
 export const useSideContent = () => {
   const context = useContext(SideContentContext);
   if (context === undefined) {
-    throw new Error('useSideContent must be used within a SideContentProvider');
+    // Возвращаем заглушку вместо undefined для предотвращения блокировки рендеринга
+    return {
+      content: null,
+      setContent: () => {},
+      title: 'Дополнительно',
+      setTitle: () => {},
+    };
   }
   return context;
 }; 

@@ -1,46 +1,88 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import pool from './db.js'; // Импортируем настроенный пул соединений с БД
+import pool from './db.js';
 import { fileURLToPath } from 'url';
 import path from 'path';
-
-// --- НАЧАЛО: НОВЫЕ ИМПОРТЫ ДЛЯ ЗАГРУЗКИ ФАЙЛОВ ---
 import multer from 'multer';
 import fs from 'fs';
-// --- КОНЕЦ: НОВЫЕ ИМПОРТЫ ---
+import { createServer } from 'http';
+import fetch from 'node-fetch';
+import { authenticateToken } from './src/middleware/auth.js';
 
-dotenv.config(); // Загружаем переменные окружения из .env
+// ОТЛАДОЧНЫЙ ЛОГ - проверяем, что сервер запускается из правильного файла
+// Импорт маршрутов
+import userRoutes from './src/routes/userRoutes.js';
+import eventRoutes from './src/routes/eventRoutes.js';
+import markerRoutes from './src/routes/marker.js';
+import logger from './logger.js';
+import routesRouter from './src/routes/routes.js';
+import placesRoutes from './src/routes/places.js';
+import HashtagChatServer from './hashtag-chat-server-integrated.js';
+
+// Импорт роутов друзей
+import friendsRoutes from './src/routes/friends.js';
+// Импорт роутов блогов
+import blogRoutes from './src/routes/blogRoutes.js';
+// Импорт роутов книг
+import bookRoutes from './src/routes/bookRoutes.js';
+// Импорт роутов активности
+import activityRoutes from './src/routes/activityRoutes.js';
+import zonesRoutes from './src/routes/zones.js';
+import ratingsRoutes from './src/routes/ratings.js';
+import routeRatingsRoutes from './src/routes/routeRatings.js';
+import markerCompletenessRoutes from './src/routes/markerCompleteness.js';
+import markerDuplicationRoutes from './src/routes/markerDuplication.js';
+import eventGamificationRoutes from './src/routes/eventGamification.js';
+import postsRoutes from './src/routes/posts.js';
+import smsStatsRoutes from './src/routes/smsStats.js';
+import gamificationRoutes from './src/routes/gamificationRoutes.js';
+import globalGoalsRoutes from './src/routes/globalGoalsRoutes.js';
+
+dotenv.config();
 
 const app = express();
-const PORT = process.env.SERVER_PORT || 3000; // Берем порт из .env или используем 3000
+const server = createServer(app);
+const PORT = Number(process.env.SERVER_PORT) || 3002;
+
+logger.info(`Старт инициализации сервера. Порт: ${PORT}`);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Middleware (промежуточное ПО)
-app.use(cors()); // Включаем CORS, чтобы фронтенд мог отправлять запросы
-app.use(express.json()); // Позволяет Express понимать JSON-данные, которые отправляет фронтенд
+// CORS middleware для разрешения запросов с frontend
+app.use(cors({
+  origin: ['http://localhost:5173', 'http://localhost:5174', 'http://127.0.0.1:5173', 'http://127.0.0.1:5174'],
+  credentials: true
+}));
 
-// --- НАЧАЛО: НАСТРОЙКА ДЛЯ ОБСЛУЖИВАНИЯ СТАТИЧЕСКИХ ФАЙЛОВ ---
-// Эта строчка делает папку 'public' доступной из браузера.
-// То есть, файл public/uploads/image.jpg будет доступен по URL /uploads/image.jpg
+// Middleware
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+logger.info('Базовые middleware подключены');
+
+// Логирование всех HTTP-запросов
+app.use((req, res, next) => {
+  logger.info(`${req.method} ${req.url} from ${req.ip}`);
+  next();
+});
+
+// Статические файлы
 app.use(express.static('public'));
+logger.info('Отдача статики настроена (папка public)');
 
-// --- НАЧАЛО: НАСТРОЙКА MULTER ДЛЯ СОХРАНЕНИЯ ФАЙЛОВ ---
+// Настройка Multer для загрузки файлов
 const uploadDir = 'public/uploads';
-// Проверяем, существует ли директория, и создаем ее, если нет
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-// Настраиваем, куда и под каким именем сохранять файлы
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
     cb(null, path.join(__dirname, 'public', 'uploads'));
   },
   filename: function (req, file, cb) {
-    // Генерируем уникальное имя файла
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
     const ext = path.extname(file.originalname);
     cb(null, 'image-' + uniqueSuffix + ext);
@@ -48,137 +90,257 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({ storage: storage });
-// --- КОНЕЦ: НАСТРОЙКА MULTER ---
+logger.info('Хранилище для загрузок (multer) инициализировано');
 
-// --- Тестовый маршрут (для проверки, что сервер работает) ---
+// Тестовый маршрут
 app.get('/', (req, res) => {
   res.send('Бэкенд Horizon Explorer запущен!');
 });
 
-// --- API для маркеров ---
-
-// GET /api/markers: Получить все маркеры из базы данных
-app.get('/api/markers', async (req, res) => {
+// Health-check маршрут для проверки живости сервера и БД
+app.get('/api/health', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM map_markers'); // Выбираем все из таблицы map_markers
-    res.json(result.rows); // Отправляем результат (строки таблицы) в формате JSON
-  } catch (err) {
-    console.error('Ошибка при получении маркеров:', err);
-    res.status(500).json({ message: 'Ошибка сервера при получении маркеров.' });
+    // Лёгкий запрос к БД, чтобы проверить доступность
+    await pool.query('SELECT 1');
+    res.json({ status: 'ok', port: PORT, db: 'ok', uptime: process.uptime() });
+  } catch (e) {
+    logger.error('Health-check: ошибка соединения с БД', { error: e?.message });
+    res.status(500).json({ status: 'error', port: PORT, db: 'error', message: e?.message });
   }
 });
 
-// POST /api/markers: Создать новый маркер в базе данных
-app.post('/api/markers', async (req, res) => {
-  const {
-    title,
-    description,
-    latitude,
-    longitude,
-    address,
-    category,
-    subcategory,
-    photo_urls,
-    hashtags,
-    visibility,
-  } = req.body; // Получаем данные маркера из тела запроса фронтенда
+// Отладочный маршрут для проверки middleware
+app.get('/api/test', (req, res) => {
+  res.json({ message: 'Test route works', headers: req.headers });
+});
 
-  // !!! ВАЖНО: Эти значения должны браться из сессии реального пользователя !!!
-  // Пока что используем заглушки для демонстрации
-  const creator_id = '5605d5f4-504b-4eb4-b43f-fae34a63586b'; // ИСХОДИТ ИЗ ВАШЕЙ ТАБЛИЦЫ USERS
-  const author_name = 'Тестовый Автор'; // Замените на имя пользователя
+// API маршруты
+app.use('/api/users', userRoutes);
+app.use('/api/events', eventRoutes);
+
+// Chat роуты будут загружены асинхронно
+let chatRoutesLoaded = false;
+
+// Общий endpoint для загрузки фото (без привязки к маркеру) - для использования в форме создания
+// Этот endpoint должен быть ДО app.use('/api', markerRoutes), чтобы не конфликтовать
+app.post('/api/upload/image', authenticateToken, upload.single('image'), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ message: 'Файл не был загружен.' });
+  }
+
+  const photoUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
 
   try {
-    const result = await pool.query(
-      `INSERT INTO map_markers (
-        creator_id, title, description, latitude, longitude, address, category, subcategory,
-        photo_urls, hashtags, visibility, author_name, created_at, updated_at,
-        rating, rating_count, is_verified, likes_count, comments_count, shares_count
-      ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW(),
-        0, 0, FALSE, 0, 0, 0
-      ) RETURNING *`, // RETURNING * очень важно! Он возвращает созданную запись с её ID из БД
-      [
-        creator_id, title, description, latitude, longitude, address, category, subcategory,
-        photo_urls, hashtags, visibility, author_name
-      ]
-    );
-    res.status(201).json(result.rows[0]); // Отправляем фронтенду созданный маркер (первую строку)
-  } catch (err) {
-    console.error('Ошибка при создании маркера:', err);
-    res.status(500).json({ message: 'Ошибка сервера при создании маркера.' });
+    res.json({
+      message: 'Фото успешно загружено',
+      photoUrl: photoUrl
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Ошибка сервера при загрузке фото.', error: error.message });
   }
 });
 
-// --- НАЧАЛО: НОВЫЙ МАРШРУТ ДЛЯ ЗАГРУЗКИ ФОТО К МЕТКЕ ---
-// upload.single('image') - это middleware от multer. Он ищет в запросе файл с именем 'image'.
+// Загрузка фото к маркеру
 app.post('/api/markers/:id/photos', upload.single('image'), async (req, res) => {
-  const { id } = req.params; // Получаем ID метки из URL
+  const { id } = req.params;
 
   if (!req.file) {
     return res.status(400).json({ message: 'Файл не был загружен.' });
   }
 
-  // Формируем ПОЛНЫЙ публичный URL для сохраненного файла
   const photoUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
 
   try {
-    // Выполняем SQL-запрос, чтобы добавить новый URL в массив photo_urls
-    // array_append - это функция PostgreSQL для добавления элемента в массив
     const result = await pool.query(
       'UPDATE map_markers SET photo_urls = array_append(photo_urls, $1) WHERE id = $2 RETURNING *',
       [photoUrl, id]
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Метка с таким ID не найдена.' });
+      return res.status(404).json({ message: 'Маркер не найден.' });
     }
 
-    // Отправляем обновленные данные метки обратно на фронтенд
-    res.status(200).json(result.rows[0]);
-
-  } catch (err) {
-    console.error('Ошибка при добавлении фото к метке:', err);
-    res.status(500).json({ message: 'Ошибка сервера при добавлении фото.' });
+    res.json({
+      message: 'Фото успешно загружено',
+      marker: result.rows[0],
+      photoUrl: photoUrl
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Ошибка сервера при загрузке фото.' });
   }
 });
-// --- КОНЕЦ: НОВЫЙ МАРШРУТ ДЛЯ ЗАГРУЗКИ ФОТО ---
 
-app.post('/api/marker/photo', upload.single('photo'), async (req, res) => {
+// API для маркеров
+// Удаляем дублирующий обработчик - теперь используется markerRoutes
+// app.get('/api/markers', async (req, res) => {
+//   try {
+//     const result = await pool.query('SELECT * FROM map_markers ORDER BY created_at DESC');
+//     res.json(result.rows);
+//   } catch (error) {
+//     //     res.status(500).json({ error: 'Ошибка сервера' });
+//   }
+// });
+
+// API для событий
+app.get('/api/events', async (req, res) => {
   try {
-    // req.file содержит информацию о загруженном файле
-    // req.body.markerId — id маркера, если нужно
-
-    if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' });
-    }
-
-    // Формируем путь для фронта (например, /uploads/image-12345.jpg)
-    const photoUrl = '/uploads/' + req.file.filename;
-
-    // Здесь можно обновить запись маркера в базе, если нужно
-
-    // Возвращаем ссылку на фото
-    res.json({ photoUrl });
-  } catch (err) {
-    console.error('Ошибка при загрузке фото:', err);
-    res.status(500).json({ error: 'Ошибка сервера при загрузке фото' });
+    const result = await pool.query('SELECT *, is_user_modified, used_in_blogs FROM events ORDER BY date DESC');
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: 'Ошибка сервера' });
   }
 });
 
-// --- Запуск сервера ---
-app.listen(PORT, () => {
-  console.log(`Сервер бэкенда запущен на порту ${PORT}`);
-  console.log(`Проверить можно здесь: http://localhost:${PORT}`);
-  console.log(`API для маркеров: http://localhost:${PORT}/api/markers`);
+// API для пользователей
+app.get('/api/users', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT id, username, email, created_at FROM users ORDER BY created_at DESC');
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
 });
 
-app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads')));
+// Preflight для ORS
+app.options('/ors/*', (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.sendStatus(200);
+});
 
-app.use((req, res, next) => {
-  res.setHeader(
-    "Content-Security-Policy",
-    "img-src 'self' http://localhost:3000 https://via.placeholder.com data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://unpkg.com"
-  );
-  next();
+// Прокси для OpenRouteService API
+app.post('/ors/v2/directions/:profile/geojson', async (req, res) => {
+  try {
+    const { profile } = req.params;
+    const { coordinates, radiuses } = req.body || {};
+    logger.info('ORS proxy request', { profile, coordinatesCount: Array.isArray(coordinates) ? coordinates.length : 0 });
+
+    if (!Array.isArray(coordinates) || coordinates.length < 2) {
+      return res.status(400).json({ error: 'Invalid coordinates: need at least 2 points [lon,lat]' });
+    }
+    
+    // Проверяем API ключ
+    const apiKey = process.env.OPENROUTE_SERVICE_API_KEY || 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjYwOGRiYTc1N2I2MzBlM2Q0NmY3NzAzOThlM2M1YjEwODQxNGU5ZmZiYTEwY2Q4YjRlZWU4YzRlIiwiaCI6Im11cm11cjY0In0=';
+    
+    const response = await fetch(`https://api.openrouteservice.org/v2/directions/${profile}/geojson`, {
+      method: 'POST',
+      headers: {
+        'Authorization': apiKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ 
+        coordinates,
+        radiuses: radiuses || coordinates.map(() => 500)
+      })
+    });
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      // Если 429 (Rate Limit) — более понятное сообщение
+      if (response.status === 429) {
+        logger.warn('OpenRouteService API: Rate Limit Exceeded (429)');
+        return res.status(429).json({ 
+          error: 'Rate Limit Exceeded', 
+          message: 'Превышен лимит запросов к OpenRouteService API. Попробуйте позже.',
+          details: errorText 
+        });
+      }
+      logger.error('OpenRouteService API error:', { status: response.status, error: errorText });
+      // ORS иногда возвращает 404 при некорректном пути/профиле — нормализуем до 400 для фронта
+      const status = response.status === 404 ? 400 : response.status;
+      return res.status(status).json({ error: 'OpenRouteService API error', details: errorText });
+    }
+    
+    const data = await response.json();
+    res.json(data);
+  } catch (error) {
+    logger.error('Proxy error:', error);
+    res.status(500).json({ error: 'Proxy error', details: error.message });
+  }
+});
+
+// API для маршрутов - теперь обрабатывается через routesRouter
+
+app.use('/api', markerRoutes);
+app.use('/api', routesRouter);
+app.use('/api', placesRoutes);
+app.use('/api', friendsRoutes);
+app.use('/api', zonesRoutes);
+app.use('/api', ratingsRoutes);
+app.use('/api', routeRatingsRoutes);
+app.use('/api', markerCompletenessRoutes);
+app.use('/api', markerDuplicationRoutes);
+app.use('/api', eventGamificationRoutes);
+app.use('/api/blogs', blogRoutes);
+app.use('/api/books', bookRoutes);
+app.use('/api/activity', activityRoutes);
+app.use('/api', postsRoutes);
+app.use('/api/sms', smsStatsRoutes);
+app.use('/api/gamification', gamificationRoutes);
+app.use('/api/gamification', globalGoalsRoutes);
+
+// Асинхронная функция для загрузки chat роутов
+async function loadChatRoutes() {
+  try {
+    const chatModule = await import('./src/routes/chat.js');
+    const chatRoutes = chatModule.default;
+    app.use('/api/chat', chatRoutes);
+    chatRoutesLoaded = true;
+    logger.info('Маршруты чата успешно загружены');
+    return true;
+  } catch (error) {
+    logger.error('Не удалось загрузить маршруты чата', { error: error?.message });
+    return false;
+  }
+}
+
+// Загружаем chat роуты и запускаем сервер
+async function startServer() {
+  try {
+    logger.info('Запускаю сервер...');
+
+    // Пробуем заранее пингнуть БД, чтобы выявить проблемы на старте
+    try {
+      await pool.query('SELECT 1');
+      logger.info('Соединение с БД успешно проверено');
+    } catch (dbErr) {
+      logger.error('Ошибка подключения к БД на старте', { error: dbErr?.message });
+      // Не выходим, сервер всё равно поднимем, но health покажет проблему
+    }
+
+    // Загружаем chat роуты (не критично для старта)
+    // await loadChatRoutes();
+
+    // Запускаем HTTP сервер
+    server.listen(PORT, () => {
+      logger.info(`✅ Сервер запущен и слушает порт ${PORT}`);
+      // Интегрируем WebSocket сервер
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const chatWSS = new HashtagChatServer(server);
+        logger.info('WebSocket сервер чата по хэштегам инициализирован');
+      } catch (wsErr) {
+        logger.error('Ошибка инициализации WebSocket сервера', { error: wsErr?.message });
+      }
+    });
+
+    server.on('error', (err) => {
+      logger.error('Ошибка HTTP сервера', { error: err?.message });
+    });
+  } catch (error) {
+    logger.error('Критическая ошибка старта сервера', { error: error?.message });
+    process.exit(1);
+  }
+}
+
+// Запускаем сервер
+startServer();
+
+// Глобальные ловушки ошибок, чтобы процесс не «умирал» молча
+process.on('unhandledRejection', (reason) => {
+  logger.error('unhandledRejection', { reason });
+});
+process.on('uncaughtException', (err) => {
+  logger.error('uncaughtException', { error: err?.message, stack: err?.stack });
 });

@@ -7,12 +7,16 @@
   "database": "bestsite",
   "synchronize": false,
   "logging": true,
-  "entities": ["src/database/entities/**/*.ts"],
-  "migrations": ["src/database/migrations/**/*.ts"],
+  "entities": ["dist/src/database/entities/**/*.js"],
+  "migrations": ["dist/src/database/migrations/**/*.js"],
   "subscribers": ["src/database/subscribers/**/*.ts"],
   "cli": {
     "entitiesDir": "src/database/entities",
     "migrationsDir": "src/database/migrations",
     "subscribersDir": "src/database/subscribers"
+  },
+  "scripts": {
+    "migration:run": "node ./node_modules/typeorm/cli.js migration:run -d ./dist/src/database/config/database.config.js",
+    "postbuild": "ren dist\\database\\config\\database.config.js database.config.cjs"
   }
 }

@@ -1,51 +1,212 @@
-import { BrowserRouter as Router } from 'react-router-dom';
+import React, { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
+import { AuthProvider } from './contexts/AuthContext';
+import { GuestProvider } from './contexts/GuestContext';
 import { LayoutProvider } from './contexts/LayoutContext';
-import AppRoutes from './routes';
-import ChatWindows from './components/ChatWindows';
-import { GlobalMarkerStyles } from './components/Map/Map.styles';
-// import Map from './components/Map/Map'; // Удаляем импорт Map из App.tsx
-import './App.css';
-// import { MarkerData } from './types/marker'; // Этот импорт тоже можно удалить, если MarkerData нигде больше не используется в App.tsx
+import { FavoritesProvider } from './contexts/FavoritesContext';
+import { GamificationProvider } from './contexts/GamificationContext';
+import MainLayout from './layouts/MainLayout';
+import MobileLayout from './layouts/MobileLayout';
+import { useAuth } from './contexts/AuthContext';
+import { useIsMobile } from './hooks/use-mobile';
+import WelcomeModalWrapper from './components/Gamification/WelcomeModalWrapper';
+import ErrorBoundary from './components/ErrorBoundary';
+import ConditionalPage from './components/Mobile/ConditionalPage';
 
-// Временные компоненты для страниц (позже заменим на реальные)
+// Ленивая загрузка тяжёлых компонентов
+const HomePage = lazy(() => import('./pages/HomePage'));
+const Home = lazy(() => import('./pages/Home'));
+// Map и Planner загружаются через PersistentMaps для сохранения состояния
+const PersistentMaps = lazy(() => import('./pages/PersistentMaps'));
+const Calendar = lazy(() => import('./pages/Calendar'));
+// Блоги объединены с постами в единую ленту
+// const Blog = lazy(() => import('./pages/Blog'));
+// Posts - загружаем сразу (не lazy) для главной страницы, чтобы он монтировался немедленно
+// Это критично для автоматической загрузки данных
+import Posts from './pages/Posts';
+const Activity = lazy(() => import('./pages/Activity'));
+const Chat = lazy(() => import('./pages/Chat'));
+const Friends = lazy(() => import('./pages/Friends'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const CentrePage = lazy(() => import('./pages/CentrePage'));
 
-function App() {
-  // УДАЛЯЕМ этот блок, так как initialMarkers больше не используется в App.tsx
-  // const initialMarkers: MarkerData[] = [
-  //   {
-  //     id: '1',
-  //     latitude: 55.75,
-  //     longitude: 37.61,
-  //     title: 'Тестовая метка 1',
-  //     description: 'Описание тестовой метки 1',
-  //     category: 'attraction',
-  //     rating: 4.5,
-  //     rating_count: 10,
-  //     photo_urls: ['https://via.placeholder.com/150'],
-  //     hashtags: ['#тест', '#метка'],
-  //     is_verified: true,
-  //     creator_id: 'user1',
-  //     author_name: 'Пользователь 1',
-  //     created_at: '2023-01-01T10:00:00Z',
-  //     likes_count: 5,
-  //     comments_count: 2,
-  //     shares_count: 1,
-  //   },
-  // ];
+// Мобильные версии страниц
+// IndexPage загружаем сразу (не lazy) - это главная страница, должна загружаться быстро
+import MobileIndexPage from './pages/Mobile/IndexPage';
+const MobilePostsPage = lazy(() => import('./pages/Mobile/PostsPage'));
+const MobileMapPage = lazy(() => import('./pages/Mobile/MapPage'));
+const MobilePlannerPage = lazy(() => import('./pages/Mobile/PlannerPage'));
+const MobileActivityPage = lazy(() => import('./pages/Mobile/ActivityPage'));
+const MobileProfilePage = lazy(() => import('./pages/Mobile/ProfilePage'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const ModerationPage = lazy(() => import('./pages/ModerationPage'));
+const AdminPaid = lazy(() => import('./pages/AdminPaid'));
+const AdminVip = lazy(() => import('./pages/AdminVip'));
 
+// Компонент загрузки
+const LoadingSpinner = () => (
+  <div className="min-h-screen flex items-center justify-center">
+    <div className="text-center">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+      <p className="text-gray-600">Загрузка...</p>
+    </div>
+  </div>
+);
+
+// Компонент для гостевого режима с полным функционалом
+function GuestLayout() {
+  const isMobile = useIsMobile();
+  
+  if (isMobile) {
+    return <MobileLayout />;
+  }
+  
   return (
-    <Router>
-      <LayoutProvider>
-        <GlobalMarkerStyles />
-        <AppRoutes />
-        <ChatWindows />
-        {/* Удаляем блок с Map из App.tsx */}
-        {/* <div style={{ height: '100vh', width: '100vw' }}>
-          <Map center={[55.75, 37.61]} zoom={10} markers={initialMarkers} />
-        </div> */}
-      </LayoutProvider>
-    </Router>
+    <MainLayout>
+      <Outlet />
+    </MainLayout>
   );
 }
 
-export default App;
+// Компонент для защищённых маршрутов с Layout (только для авторизованных)
+function ProtectedLayout() {
+  const { user } = useAuth();
+  const isMobile = useIsMobile();
+  
+  if (!user) {
+    return <HomePage />;
+  }
+  
+  if (isMobile) {
+    return <MobileLayout />;
+  }
+  
+  return (
+    <MainLayout>
+      <Outlet />
+    </MainLayout>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+    <BrowserRouter>
+      <AuthProvider>
+        <GamificationProvider>
+          <GuestProvider>
+            <LayoutProvider>
+              <FavoritesProvider>
+                <Routes>
+              {/* Страница авторизации */}
+              <Route path="/login" element={
+                <Suspense fallback={<LoadingSpinner />}>
+                  <HomePage />
+                </Suspense>
+              } />
+              
+              {/* Основное приложение - доступно всем (гостевой режим + авторизованные) */}
+              <Route path="/" element={<GuestLayout />}>
+                {/* Главная страница - мобильная версия с лентой активности */}
+                {/* Posts загружается сразу для главной страницы, чтобы данные начали загружаться немедленно */}
+                <Route index element={
+                  <ConditionalPage 
+                    mobile={MobileIndexPage} 
+                    desktop={Posts} 
+                  />
+                } />
+                {/* Старая приветственная страница доступна по /home */}
+                <Route path="home" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <Home />
+                  </Suspense>
+                } />
+                {/* Map и Planner используют PersistentMaps для сохранения состояния карты */}
+                <Route path="map" element={
+                  <ConditionalPage 
+                    mobile={MobileMapPage} 
+                    desktop={PersistentMaps} 
+                  />
+                } />
+                <Route path="planner" element={
+                  <ConditionalPage 
+                    mobile={MobilePlannerPage} 
+                    desktop={PersistentMaps} 
+                  />
+                } />
+                <Route path="calendar" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <Calendar />
+                  </Suspense>
+                } />
+                {/* Посты доступны также по /posts для обратной совместимости */}
+                <Route path="posts" element={
+                  <ConditionalPage 
+                    mobile={MobilePostsPage} 
+                    desktop={Posts} 
+                  />
+                } />
+                <Route path="activity" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <ConditionalPage 
+                      mobile={MobileActivityPage} 
+                      desktop={Activity} 
+                    />
+                  </Suspense>
+                } />
+                <Route path="chat" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <Chat />
+                  </Suspense>
+                } />
+                <Route path="friends" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <Friends />
+                  </Suspense>
+                } />
+                <Route path="profile" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <ConditionalPage 
+                      mobile={MobileProfilePage} 
+                      desktop={ProfilePage} 
+                    />
+                  </Suspense>
+                } />
+                <Route path="centre" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <CentrePage />
+                  </Suspense>
+                } />
+                <Route path="admin" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <AdminDashboard />
+                  </Suspense>
+                } />
+                {/* Администрирование */}
+                <Route path="admin/moderation" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <ModerationPage />
+                  </Suspense>
+                } />
+                <Route path="admin/paid" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <AdminPaid />
+                  </Suspense>
+                } />
+                <Route path="admin/vip" element={
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <AdminVip />
+                  </Suspense>
+                } />
+              </Route>
+                </Routes>
+              </FavoritesProvider>
+            </LayoutProvider>
+          </GuestProvider>
+          <WelcomeModalWrapper />
+        </GamificationProvider>
+      </AuthProvider>
+    </BrowserRouter>
+    </ErrorBoundary>
+  );
+}

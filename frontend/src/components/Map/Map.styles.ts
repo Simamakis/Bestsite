@@ -9,7 +9,9 @@ export const MapContainer = styled.div`
   transform: translateZ(0); /* Аппаратное ускорение */
 `;
 
-export const MapWrapper = styled.div`
+export const MapWrapper = styled.div.attrs(() => ({
+  // Убеждаемся, что элемент имеет правильные атрибуты
+}))`
   width: 100%;
   height: 100%;
   min-height: 400px;
@@ -145,7 +147,7 @@ export const CustomPopupStyles = styled.div`
   &.custom-marker-popup {
     .leaflet-popup-content-wrapper {
       padding: 0 !important; /* Убираем стандартный отступ Leaflet */
-      border-radius: 8px; /* Применяем скругление к обертке */
+      border-radius: 8px !important; /* Применяем скругление ко всем углам */
       background: #fff; /* Белый фон */
       box-shadow: 0 3px 14px rgba(0,0,0,0.4);
       pointer-events: auto; /* Позволяем взаимодействовать с содержимым */
@@ -154,6 +156,23 @@ export const CustomPopupStyles = styled.div`
       overflow: visible !important;
       transform: translateZ(0); /* Аппаратное ускорение */
       will-change: transform; /* Оптимизация для анимаций */
+      transition: all 0.3s ease;
+    }
+
+    &.selected .leaflet-popup-content-wrapper {
+      border: 2px solid #ff9800;
+      box-shadow: 0 0 12px 2px #ff9800, 0 0 20px 4px rgba(255, 152, 0, 0.3);
+      animation: popupGlowing 2s ease-in-out infinite alternate;
+      border-radius: 8px !important; /* Сохраняем скругление для выбранных попапов */
+    }
+
+    @keyframes popupGlowing {
+      from {
+        box-shadow: 0 0 12px 2px #ff9800, 0 0 20px 4px rgba(255, 152, 0, 0.3);
+      }
+      to {
+        box-shadow: 0 0 16px 3px #ff9800, 0 0 30px 6px rgba(255, 152, 0, 0.5);
+      }
     }
 
     .leaflet-popup-content {
@@ -173,22 +192,33 @@ export const CustomPopupStyles = styled.div`
       overflow-y: visible !important;
       overflow-x: hidden !important;
     }
+    
+    /* Дополнительно убеждаемся, что все углы попапа скруглены */
+    .leaflet-popup-tip {
+      border-radius: 2px;
+    }
   }
+`;
+
+// Стили для обычных div попапов (не Leaflet)
+export const CustomPopupStylesSelected = styled.div`
+  // Базовые стили без дублирования
 `;
 
 
 export const PopupContainer = styled.div`
-  width: 100%;
-  height: auto;
+  width: 205px;
+  height: 285px;
   display: flex;
   flex-direction: column;
-  background-color: transparent;
-  border-radius: 0;
-  position: static;
-  padding: 0;
+  background-color: white;
+  position: relative;
+  padding: 12px;
   box-sizing: border-box;
-  max-height: none !important;
-  overflow: visible !important;
+  overflow: auto;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  border: 2px solid #ffffff; /* Белая рамка для стандартного попапа */
+  border-radius: 8px;
 `;
 
 export const CloseButton = styled.button`
@@ -226,8 +256,8 @@ export const PhotoBlock = styled.div`
 `;
 
 export const Photo = styled.img`
-  width: 80px; // Размер миниатюры фото
-  height: 80px;
+  width: 60px; // Уменьшаем размер миниатюры фото
+  height: 60px;
   object-fit: cover; // Обрезка фото, чтобы оно поместилось в квадрат
   border-radius: 4px;
   cursor: pointer;
@@ -240,7 +270,7 @@ export const TitleRatingBlock = styled.div`
 
 export const Title = styled.h3`
   margin: 0 0 4px 0;
-  font-size: 1.1em;
+  font-size: 1em;
   font-weight: bold;
   line-height: 1.1;
   word-break: break-word; /* Добавляем перенос слов */
@@ -262,7 +292,7 @@ export const Rating = styled.div`
 `;
 
 export const Description = styled.div<{ $isExpanded?: boolean }>`
-  font-size: 0.9em;
+  font-size: 0.85em;
   line-height: 1.2;
   color: #555;
   word-break: break-word; /* Добавляем перенос слов */
@@ -311,7 +341,7 @@ export const ActionButton = styled.button<{ buttonColor?: string }>`
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 14px;
   padding: 4px 8px;
   border-radius: 4px;
   transition: background-color 0.2s ease;
@@ -349,24 +379,34 @@ export const Hashtag = styled.span`
 
 export const LegendButton = styled.button`
   position: absolute;
-  bottom: 20px;
-  left: 20px;
-  background: #fff;
-  color: #3498db;
-  border: none;
+  bottom: -300px;
+  left: -33px;
+  /* Themeable via CSS variables; falls back to right-button vars, then hardcoded */
+  background: #2980B9;
+  color: var(--legend-icon-color, #3498db);
+  border: var(
+      --legend-border-width,
+      var(--right-button-border-width, 2px)
+    )
+    solid var(
+      --legend-border-color,
+      var(--right-button-border-color, #8E9093)
+    );
   border-radius: 50%;
-  width: 48px;
-  height: 48px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  width: var(--legend-size, var(--right-button-size, 47px));
+  height: var(--legend-size, var(--right-button-size, 47px));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   font-size: 1.7em;
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1200;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: all 0.3s ease;
   &:hover {
-    background: #f0f0f0;
+    background: #E2751B;
+    transform: scale(1.1);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
   }
 `;
 
@@ -480,5 +520,29 @@ export const MapTypeButton = styled.button`
   transition: background 0.2s;
   &:hover {
     background: #f0f0f0;
+  }
+`;
+
+// Добавляем стили для слоев пробок и велодорожек как styled-components
+export const TrafficLayer = styled.div`
+  .traffic-layer {
+    mix-blend-mode: multiply;
+  }
+`;
+
+export const BikeLanesLayer = styled.div`
+  .bike-lanes-layer {
+    mix-blend-mode: overlay;
+  }
+`;
+
+/* Глобальные стили для всех Leaflet попапов */
+export const GlobalLeafletPopupStyles = styled.div`
+  .leaflet-popup-content-wrapper {
+    border-radius: 8px !important;
+  }
+  
+  .leaflet-popup-tip {
+    border-radius: 2px;
   }
 `;

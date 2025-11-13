@@ -1,0 +1,671 @@
+/* Модульная система стилей для всех страниц */
+
+/* ===== БАЗОВЫЕ КОНТЕЙНЕРЫ ===== */
+
+/* Основной контейнер страницы */
+.page-layout-container {
+  height: calc(100vh - 100px);
+  padding: 7mm;
+  padding-top: 15mm;
+  margin-left: 3rem;
+  margin-top: 70px; /* Убираем отступ - он уже есть в page-container */
+  /* Светло-светло-серый фон */
+  background: #e8e8e8;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden !important;
+}
+
+
+
+/* Заголовок страницы */
+.page-header {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Основная область контента */
+.page-main-area {
+  flex: 1;
+  position: relative;
+  overflow: visible !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+/* Обертка контента */
+.page-content-wrapper {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  position: relative;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: visible !important;
+}
+
+/* Главная панель */
+.page-main-panel {
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  flex: 1;
+}
+
+/* ===== КНОПКИ УПРАВЛЕНИЯ ===== */
+
+/* Кнопки по бокам */
+.page-side-button {
+  position: absolute;
+  top: calc(47% + 10px);
+  transform: translateY(-50%);
+  z-index: 250;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  opacity: 1;
+  visibility: visible;
+}
+
+.page-side-button:hover {
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.page-side-button.left {
+  left: 16px;
+  z-index: 250;
+}
+
+/* Контейнер правых кнопок с поддержкой CSS-переменных для позиционирования */
+.page-side-buttons.right {
+  position: absolute;
+  right: var(--right-offset, 14px);
+  top: var(--right-top, 50%);
+  transform: translateY(var(--right-translateY, -50%));
+  display: flex;
+  flex-direction: column;
+  gap: var(--right-gap, 14px);
+  z-index: 1200;
+}
+
+/* Кнопки внутри правого контейнера — без абсолютного позиционирования */
+.page-side-buttons.right .page-side-button {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  transform: none;
+  width: var(--right-button-size, 47px);
+  height: var(--right-button-size, 47px);
+  border: var(--right-button-border-width, 2px) solid var(--right-button-border-color, #8E9093);
+  background: var(--right-button-bg, #ffffff);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  margin: 0;
+}
+
+.page-side-buttons.right .page-side-button:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* Правые кнопки по умолчанию: якорим справа по центру (standalone вариант) */
+.page-side-button.right {
+  position: absolute;
+  right: 17px;
+  top: 48%;
+  transform: translateY(-50%);
+  width: var(--right-button-size, 47px);
+  height: var(--right-button-size, 47px);
+  z-index: 41;
+  border: var(--right-button-border-width, 1px) solid var(--right-button-border-color, #e5e7eb);
+  background: var(--right-button-bg, rgba(255, 255, 255, 0.9));
+}
+
+/* Группа кнопок слева */
+.page-side-buttons.left {
+  position: absolute;
+  left: var(--left-offset, 16px);
+  top: var(--left-top, 50%);
+  transform: var(--left-translateY, translateY(-50%));
+  z-index: 250;
+  display: flex;
+  flex-direction: column;
+  gap: var(--left-gap, 5px); /* расстояние между кнопками */
+  opacity: 1;
+  visibility: visible;
+}
+
+.page-side-buttons.left .page-side-button {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: var(--left-button-size, 47px);
+  height: var(--left-button-size, 47px);
+  border: var(--left-button-border-width, 2px) solid var(--left-button-border-color, #8E9093);
+  background: var(--left-button-bg, #ffffff);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  margin: 0;
+  opacity: 1;
+  visibility: visible;
+  z-index: 250;
+}
+
+.page-side-buttons.left .page-side-button:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* Стили для кнопок на карте - теперь используем общие стили page-side-buttons */
+.map-side-buttons {
+  position: absolute;
+  left: 16px;
+  top: 45%;
+  transform: translateY(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 5px; /* 5мм между кнопками */
+}
+
+.map-side-buttons .page-side-button {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+}
+
+/* Специальные стили для кнопок карты */
+.page-side-buttons.left .page-side-button {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  margin: 0;
+  width: var(--left-button-size, 47px);
+  height: var(--left-button-size, 47px);
+  border: var(--left-button-border-width, 2px) solid var(--left-button-border-color, #8E9093);
+  background: var(--left-button-bg, #ffffff);
+}
+
+/* Стили для кнопок в правом контейнере карты */
+.page-side-buttons.right .page-side-button {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  transform: none;
+  margin: 0;
+  width: var(--right-button-size, 47px);
+  height: var(--right-button-size, 47px);
+  border: var(--right-button-border-width, 2px) solid var(--right-button-border-color, #8E9093);
+  background: var(--right-button-bg, #ffffff);
+}
+
+/* Специфичные позиции для кнопок в Planner */
+.page-side-buttons.left .page-side-button:nth-child(1) {
+  /* AI Гид - выше центра на 5мм */
+  margin-top: -5px;
+}
+
+.page-side-buttons.left .page-side-button:nth-child(2) {
+  /* Перестроение маршрута - по центру */
+  margin-top: 0;
+}
+
+.page-side-buttons.left .page-side-button:nth-child(3) {
+  /* Порядок меток - ниже центра на 5мм */
+  margin-top: 5px;
+  top: auto;
+  transform: none;
+}
+
+
+
+/* ===== ВЫДВИГАЮЩИЕСЯ ПАНЕЛИ (СТАРЫЕ СТИЛИ - ОСТАВЛЯЕМ ДЛЯ ОБРАТНОЙ СОВМЕСТИМОСТИ) ===== */
+
+/* Выдвигающиеся панели */
+.page-slide-panel {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 95%; /* Увеличиваем высоту с 80% до 95% */
+  width: 300px;
+  background: white;
+  backdrop-filter: blur(10px);
+  border-radius: 0;
+  box-shadow: none;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 100;
+  display: none;
+  flex-direction: column;
+  opacity: 0;
+  pointer-events: none;
+  border: 1px solid #e2e8f0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* Сайдбар открывается ТОЛЬКО при клике - убираем hover */
+.page-slide-panel:hover {
+  /* Явно не открываем при hover */
+  cursor: pointer;
+}
+
+.page-slide-panel.left {
+  left: -300px;
+  transform: translateY(-50%) translateX(0);
+}
+
+.page-slide-panel.left.open {
+  display: flex;
+  left: 3mm;
+  transform: translateY(-50%);
+  opacity: 1;
+  pointer-events: auto;
+  border-top-right-radius: 20px;
+  border-bottom-right-radius: 20px;
+  box-shadow: 8px 0 25px rgba(0, 0, 0, 0.15);
+}
+
+/* AI Guide панель - открывается поверх настроек */
+.page-slide-panel.left.ai-guide.open {
+  z-index: 101;
+  left: 6mm;
+}
+
+.page-slide-panel.right {
+  right: -300px;
+  transform: translateY(-50%) translateX(0);
+}
+
+.page-slide-panel.right.open {
+  display: flex;
+  right: 3mm;
+  transform: translateY(-50%);
+  opacity: 1;
+  pointer-events: auto;
+  border-top-left-radius: 20px;
+  border-bottom-left-radius: 20px;
+  box-shadow: -8px 0 25px rgba(0, 0, 0, 0.15);
+}
+
+.page-slide-panel-content {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  animation: slideInContent 0.5s ease-out 0.2s both;
+  box-sizing: border-box;
+  flex: 1; /* Добавляем flex: 1 для растяжения */
+  min-height: 0; /* Важно для корректной работы flex */
+}
+
+@keyframes slideInContent {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.page-slide-panel.right .page-slide-panel-content {
+  animation: slideInContentRight 0.5s ease-out 0.2s both;
+}
+
+@keyframes slideInContentRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Показываем заголовки панелей */
+.page-slide-panel-header {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  background: #e8e8e8;
+  flex-shrink: 0;
+}
+
+.page-slide-panel-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #1e293b;
+  text-align: center;
+  flex: 1;
+}
+
+/* Кнопка закрытия */
+.page-slide-panel-close {
+  background: none;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8em;
+  min-width: 20px;
+  min-height: 20px;
+}
+
+.page-slide-panel-close:hover {
+  background: #e8e8e8;
+  color: #475569;
+}
+
+/* ===== ЗАТЕМНЕНИЕ ===== */
+
+/* Затемнение при открытых панелях - ОТКЛЮЧЕНО */
+.page-overlay {
+  display: none;
+}
+
+.page-overlay.active {
+  display: none;
+}
+
+/* ===== СПЕЦИАЛЬНЫЕ МОДИФИКАТОРЫ ===== */
+
+/* Для карты - убираем ограничения */
+.page-container.map-mode {
+  padding: 7mm;
+  padding-top: 15mm;
+  margin-left: 3rem;
+}
+
+.page-container.map-mode .page-main-area {
+  height: 100%;
+}
+
+.page-container.map-mode .page-main-panel {
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+/* Для чата - стандартные ограничения */
+/* .page-container.chat-mode {
+  Использует стандартные стили
+} */
+
+/* Для календаря - компактный режим */
+.page-container.calendar-mode {
+  padding: 7mm;
+  padding-top: 15mm;
+  margin-left: 3rem;
+}
+
+.page-container.calendar-mode .page-header {
+  padding: 0.5rem 1rem;
+}
+
+.page-container.calendar-mode .page-main-panel {
+  border-radius: 20px;
+}
+
+/* Для планировщика - округлые края */
+.page-container.planner-mode {
+  padding: 7mm;
+  padding-top: 15mm;
+  margin-left: 3rem;
+}
+
+.page-container.planner-mode .page-main-panel {
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+/* ===== СПЕЦИАЛЬНЫЙ РЕЖИМ ДЛЯ BLOGPAGE ===== */
+.blog-page .page-slide-panel.left {
+  width: 80% !important;
+  max-width: none !important;
+}
+
+/* ===== АДАПТИВНОСТЬ ===== */
+
+@media (max-width: 768px) {
+  .page-slide-panel {
+    width: 80%;
+  }
+  
+  .page-accordion-panel {
+    max-width: 300px;
+    left: 70px;
+    right: 70px;
+  }
+  
+  .page-side-button {
+    width: 45px;
+    height: 45px;
+    top: calc(50% + 8px);
+  }
+  
+  .page-side-button.left {
+    left: 1rem;
+  }
+  
+  .page-side-button.right {
+    right: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-slide-panel {
+    width: 90%;
+  }
+  
+  .page-accordion-panel {
+    max-width: 300px;
+    left: 60px;
+    right: 60px;
+  }
+  
+  .page-side-button {
+    width: 40px;
+    height: 40px;
+    top: calc(50% + 6px);
+  }
+}
+
+/* ===== АНИМАЦИИ ===== */
+
+@keyframes slideIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-slide-panel.left.open {
+  animation: slideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.page-slide-panel.right.open {
+  animation: slideInRight 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.page-overlay.active {
+  animation: fadeIn 0.3s ease;
+}
+
+/* Стили для posts-mode */
+.page-container.posts-mode {
+  padding: 7mm;
+  padding-top: 15mm;
+  margin-left: 3rem;
+}
+
+.page-container.posts-mode .page-main-panel {
+  border-radius: 20px;
+  background: #ffffff !important;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+/* Дополнительная специфичность для posts-mode */
+.page-container.posts-mode .page-main-area .page-content-wrapper .page-main-panel {
+  background: #ffffff !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+.page-container.posts-mode .page-main-area {
+  height: 100%;
+  overflow: visible !important;
+}
+
+.page-container.posts-mode .page-content-wrapper {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+/* Стили для кнопок постов */
+.page-container.posts-mode .page-side-button.right {
+  position: absolute;
+  top: 50%;
+  right: 20px;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #e5e7eb;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.page-container.posts-mode .page-side-button.right:hover {
+  background: rgba(255, 255, 255, 1);
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* Стили для выдвигающихся панелей постов */
+.page-slide-panel.right {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 350px;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-left: 1px solid rgba(255, 255, 255, 0.3);
+  transform: translateX(100%);
+  transition: transform 0.3s ease;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-slide-panel.right.open {
+  transform: translateX(0);
+}
+
+/* Дублирующий стиль удален - используется основной выше */
+
+/* Затемнение при открытых панелях */
+.page-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+  z-index: 15;
+}
+
+.page-overlay.active {
+  opacity: 1;
+  visibility: visible;
+} 

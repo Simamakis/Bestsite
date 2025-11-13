@@ -5,8 +5,5 @@ export type ContentSource = {
   creatorId: string;
   title: string;
   description: string;
-  // Добавьте другие поля, которые реально используются в вашем коде
-  // Например:
-  // latitude?: number;
-  // longitude?: number;
+  // ...другие поля
 };

@@ -1,13 +1,93 @@
 @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Lato:wght@300;400;700&display=swap');
-@import "leaflet/dist/leaflet.css";
-@import "leaflet.markercluster/dist/MarkerCluster.css";
-@import "leaflet.markercluster/dist/MarkerCluster.Default.css";
+/* Стили Leaflet загружаются динамически через loadLeafletStyles() только когда нужны */
+@import "./styles/GlobalStyles.css";
+@import "./pages/ChatNew.css";
+@import "./styles/EmbossedStyles.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Анимации для интерактивной карты */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes markerPulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes routeDraw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.5s ease-out;
+}
+
+.animate-markerPulse {
+  animation: markerPulse 2s ease-in-out infinite;
+}
+
+.animate-routeDraw {
+  animation: routeDraw 2s ease-out;
+}
+
 @layer base {
+  /* CSS переменные для мобильной версии */
+  :root {
+    /* Высота навигации */
+    --nav-height: 64px;
+    --bottom-nav-height: 72px;
+    
+    /* Градиенты */
+    --gradient-primary: linear-gradient(135deg, hsl(210 85% 55%), hsl(195 90% 65%));
+    --gradient-secondary: linear-gradient(135deg, hsl(155 65% 50%), hsl(170 70% 55%));
+    --gradient-accent: linear-gradient(135deg, hsl(35 95% 60%), hsl(45 95% 65%));
+    --gradient-hero: linear-gradient(135deg, hsl(210 85% 55%) 0%, hsl(155 65% 50%) 100%);
+    
+    /* Тени */
+    --shadow-sm: 0 1px 2px 0 hsl(210 30% 15% / 0.05);
+    --shadow-md: 0 4px 6px -1px hsl(210 30% 15% / 0.1), 0 2px 4px -2px hsl(210 30% 15% / 0.1);
+    --shadow-lg: 0 10px 15px -3px hsl(210 30% 15% / 0.1), 0 4px 6px -4px hsl(210 30% 15% / 0.1);
+    --shadow-elevated: 0 20px 25px -5px hsl(210 30% 15% / 0.1), 0 8px 10px -6px hsl(210 30% 15% / 0.1);
+    
+    /* Цвета для мобильной версии (HSL формат) */
+    --mobile-background: 210 40% 98%;
+    --mobile-foreground: 215 25% 15%;
+    --mobile-card: 0 0% 100%;
+    --mobile-card-foreground: 215 25% 15%;
+    --mobile-primary: 210 85% 55%;
+    --mobile-primary-foreground: 0 0% 100%;
+    --mobile-secondary: 155 65% 50%;
+    --mobile-secondary-foreground: 0 0% 100%;
+    --mobile-muted: 210 40% 96%;
+    --mobile-muted-foreground: 215 15% 45%;
+    --mobile-accent: 35 95% 60%;
+    --mobile-accent-foreground: 0 0% 100%;
+    --mobile-border: 210 30% 88%;
+    --mobile-input: 210 30% 92%;
+    --mobile-ring: 210 85% 55%;
+    --mobile-radius: 1rem;
+  }
+
   body {
     @apply m-0 min-h-screen bg-background text-text font-lato;
     -webkit-font-smoothing: antialiased;
@@ -21,38 +101,55 @@
 
 @layer components {
   .header {
-    @apply fixed top-0 left-0 right-0 h-[70px] bg-primary text-white flex items-center justify-between px-8 z-50;
-    box-shadow: theme('boxShadow.soft');
+    @apply fixed top-0 left-0 right-0 h-[70px] text-gray-800 flex items-center justify-between px-8 z-50;
+    background: #ffffff;
+    box-shadow: theme('boxShadow.sm');
   }
 
+  /* ПРОСТЫЕ СТИЛИ ДЛЯ САЙДБАРА - БЕЗ КОНФЛИКТОВ */
   .sidebar {
-    @apply fixed left-0 top-0 h-screen bg-gradient-to-br from-primary to-secondary text-white w-sidebar transition-all duration-300 ease-in-out z-40;
-    box-shadow: theme('boxShadow.soft');
+    position: fixed;
+    left: 0;
+    top: 0;
+    height: 100vh;
+    width: 4rem;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    z-index: 70;
+    transition: width 0.3s ease;
   }
 
-  .sidebar.collapsed {
-    @apply w-sidebar;
+  /* Скрываем сайдбар на мобильных устройствах */
+  @media (max-width: 767px) {
+    .sidebar {
+      display: none !important;
+    }
   }
 
-  .sidebar-item {
-    @apply flex items-center px-4 py-3 text-white/90 hover:bg-white/10 transition-colors duration-200 overflow-hidden;
+  .sidebar.w-sidebar-expanded {
+    width: 16rem;
   }
 
-  .sidebar-item-icon {
-    @apply w-6 h-6 mr-3;
+  .sidebar.w-sidebar-expanded .sidebar-text {
+    opacity: 1;
   }
 
-  .sidebar-item-text {
-    @apply transition-opacity duration-200;
+  /* ИКОНКИ ВСЕГДА ВИДНЫ */
+  .sidebar i {
+    opacity: 1 !important;
+    color: #374151 !important;
+    display: inline-block !important;
+    visibility: visible !important;
   }
 
-  .collapsed .sidebar-item-text {
-    @apply opacity-0;
+  /* ТЕКСТ СКРЫТ В ЗАКРЫТОМ СОСТОЯНИИ */
+  .sidebar:not(.w-sidebar-expanded) .sidebar-text {
+    opacity: 0;
   }
 
   .content-block {
     @apply bg-white rounded-xl p-5 mb-5;
-    box-shadow: theme('boxShadow.soft');
+    box-shadow: theme('boxShadow.sm');
   }
   
   .btn-primary {
@@ -61,7 +158,7 @@
   
   .stat-card {
     @apply bg-white p-6 rounded-xl flex flex-col items-center transition-transform duration-200 hover:-translate-y-1;
-    box-shadow: theme('boxShadow.soft');
+    box-shadow: theme('boxShadow.sm');
   }
 
   .search-bar input {

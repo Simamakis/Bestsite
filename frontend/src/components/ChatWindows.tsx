@@ -2,13 +2,20 @@ import React from 'react';
 import { useLayoutState } from '../contexts/LayoutContext';
 
 const ChatWindows: React.FC = () => {
-  const { chatWindows, removeChatWindow } = useLayoutState();
+  const layoutContext = useLayoutState();
+
+  // Проверяем, что контекст загружен
+  if (!layoutContext) {
+    return null;
+  }
+
+  const { chatWindows, removeChatWindow } = layoutContext;
 
   if (chatWindows.length === 0) return null;
 
   return (
     <div className="fixed bottom-0 right-0 flex items-end space-x-2 p-4 z-50">
-      {chatWindows.map((chat) => (
+      {chatWindows.map((chat: any) => (
         <div
           key={chat.id}
           className="w-80 bg-white rounded-t-lg shadow-lg flex flex-col"

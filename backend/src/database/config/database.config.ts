@@ -1,21 +1,23 @@
-import { DataSource } from "typeorm"
-import { MapMarker } from "../../entities/MapMarker"
-import { AddAuthorNameToMapMarkers1749846027280 } from "../migrations/1749846027280-AddAuthorNameToMapMarkers"
-import { AddSharesCountToMapMarkers1749973898264 } from "../migrations/1749973898264-AddSharesCountToMapMarkers"
+import 'dotenv/config';
+import { DataSource } from 'typeorm';
 
-export const AppDataSource = new DataSource({
-    type: "postgres",
-    host: "localhost",
-    port: 5432,
-    username: "bestuser_temp", 
-    password: "55555", 
-    database: "bestsite",
-    synchronize: false,
-    logging: true,
-    entities: [MapMarker],
-    migrations: [
-        AddAuthorNameToMapMarkers1749846027280,
-        AddSharesCountToMapMarkers1749973898264
-    ],
-    subscribers: [],
-})
+const AppDataSource = new DataSource({
+  type: 'postgres',
+  host: process.env.DB_HOST || 'localhost',
+  port: parseInt(process.env.DB_PORT || '5432', 10),
+  username: process.env.DB_USER || 'bestuser_temp',
+  password: process.env.DB_PASSWORD || '55555',
+  database: process.env.DB_DATABASE || 'bestsite',
+  synchronize: false,
+  logging: true,
+  entities: ["database/entities/**/*.js"],
+  migrations: ["database/migrations/**/*.js"],
+  subscribers: [],
+  extra: {
+    charset: "utf8",
+    client_encoding: "utf8"
+  }
+});
+
+// Замените export default на module.exports:
+module.exports = AppDataSource;

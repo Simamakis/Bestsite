@@ -1,40 +1,63 @@
-import React from 'react';
+import './TopPanel.css';
+import { Search, Settings, MessageCircle, Bell, MapPin } from 'lucide-react';
+import { useActivityStats } from '../hooks/useActivityStats';
+import { useNavigate } from 'react-router-dom';
 
-const Header: React.FC = () => {
+const Header = ({
+  avatar = "https://via.placeholder.com/40/29BFB5/FFFFFF?text=A",
+  hasNewMessages = true,
+  openSearch = () => {},
+  openSettings = () => {},
+  openChat = () => {},
+  quickAddMarker = () => {},
+  goToProfile = () => {},
+  showUserTooltip = () => {}
+}) => {
+  const { stats } = useActivityStats();
+  const navigate = useNavigate();
+  
+  const handleNotificationsClick = () => {
+    navigate('/activity');
+  };
   return (
-    <header className="header">
-      <div className="logo">
-        <i className="fas fa-globe-americas"></i>
-        <span className="ml-3 text-xl font-montserrat font-bold">Horizon Explorer</span>
-      </div>
-      
-      <div className="search-bar relative">
-        <input 
-          type="text" 
-          placeholder="Искать места, людей, #хэштеги..." 
-          className="w-full"
-        />
-        <button className="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition-colors">
-          <i className="fas fa-search"></i>
-        </button>
-      </div>
-      
-      <div className="nav-icons">
-        <button className="icon-btn relative">
-          <i className="fas fa-bell text-xl"></i>
-          <span className="badge">3</span>
-        </button>
-        <button className="icon-btn relative">
-          <i className="fas fa-comments text-xl"></i>
-          <span className="badge">5</span>
-        </button>
-        <div 
-          className="user-avatar"
-          style={{backgroundImage: 'url("https://via.placeholder.com/40/29BFB5/FFFFFF?text=A")'}}
-        ></div>
+    <header className="top-controls">
+      <button className="icon-button" onClick={openSearch} aria-label="Поиск (/)">
+        <Search size={20} strokeWidth={2.5} />
+      </button>
+
+      <button className="icon-button" onClick={openSettings} aria-label="Настройки">
+        <Settings size={20} strokeWidth={2.5} />
+      </button>
+
+      <button className="icon-button" onClick={openChat} aria-label="Новые сообщения">
+        <MessageCircle size={20} strokeWidth={2.5} />
+        {hasNewMessages && <span className="pulse-badge" />}
+      </button>
+
+      <button className="icon-button" onClick={handleNotificationsClick} aria-label="Уведомления">
+        <Bell size={20} strokeWidth={2.5} />
+        {stats && stats.unread_activities > 0 && (
+          <span className="alert-dot" title={`${stats.unread_activities} непрочитанных активностей`}>
+            {stats.unread_activities > 99 ? '99+' : stats.unread_activities}
+          </span>
+        )}
+      </button>
+
+      <button className="icon-button highlight" onClick={quickAddMarker} aria-label="Добавить метку">
+        <MapPin size={20} strokeWidth={2.5} />
+      </button>
+
+      <div
+        className="user-avatar"
+        onClick={goToProfile}
+        onMouseEnter={showUserTooltip}
+        aria-label="Профиль"
+      >
+        <img src={avatar} alt="Профиль" className="avatar-image" />
+        <div className="level-badge" title="До следующего уровня: 15 очков">🌟12</div>
       </div>
     </header>
   );
 };
 
-export default Header; 
+export default Header;

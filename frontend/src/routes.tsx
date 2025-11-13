@@ -1,38 +1,44 @@
 import { Routes, Route } from 'react-router-dom';
-import MainLayout from './layouts/MainLayout';
-import Home from './pages/Home';
-import Profile from './pages/Profile';
-import MapPage from './pages/Map';
-import Planner from './pages/Planner';
-import Chat from './components/Chat';
-
-// Временный компонент для страниц в разработке
-const TempPage: React.FC<{ title: string }> = ({ title }) => (
-  <div className="h-full flex items-center justify-center">
-    <div className="text-center">
-      <h1 className="text-2xl font-bold text-primary mb-4">{title}</h1>
-      <p className="text-gray-600">Страница в разработке...</p>
-    </div>
-  </div>
-);
+import { Suspense } from 'react';
+import {
+  LazyHomePage, LazyHome, LazyCalendar, LazyChat,
+  LazyActivity, LazyCentrePage, LazyFriends, LazyModerationPage,
+  LazyUserAgreement, LazyPrivacyPolicy, LazyAdminPaid, LazyAdminVip
+} from './components/LazyComponents';
+// Posts теперь загружается статически (не лениво)
+import Posts from './pages/Posts';
+import { FEATURES } from './config/features';
+import {
+  PageLoadingFallback, MapLoadingFallback, BlogLoadingFallback, ModerationLoadingFallback
+} from './components/LoadingFallback';
+import PersistentMaps from './pages/PersistentMaps';
 
 const AppRoutes = () => {
   return (
     <Routes>
-      <Route path="/" element={<MainLayout />}>
-        <Route index element={<Home />} />
-        <Route path="profile" element={<Profile />} />
-        <Route path="map" element={<MapPage />} />
-        <Route path="planner" element={<Planner />} />
-        <Route path="feed" element={<TempPage title="Лента" />} />
-        <Route path="chat" element={<Chat />} />
-        <Route path="blogs" element={<TempPage title="Блоги" />} />
-        <Route path="calendar" element={<TempPage title="Календарь" />} />
-        <Route path="pro" element={<TempPage title="PRO" />} />
-        <Route path="partners" element={<TempPage title="Партнёры" />} />
-      </Route>
+      <Route path="/" element={<Suspense fallback={<PageLoadingFallback />}><LazyHomePage /></Suspense>} />
+      <Route path="/home" element={<Suspense fallback={<PageLoadingFallback />}><LazyHome /></Suspense>} />
+      {/* Оба пути ведут в контейнер, который не размонтирует карты */}
+      <Route path="/map" element={<PersistentMaps />} />
+      <Route path="/planner" element={<PersistentMaps />} />
+      <Route path="/calendar" element={<Suspense fallback={<PageLoadingFallback />}><LazyCalendar /></Suspense>} />
+      {/* Posts загружается статически (не лениво), поэтому Suspense не нужен */}
+      <Route path="/posts" element={<Posts />} />
+      {/* Блоги отключены - используем только posts */}
+      {FEATURES.CHAT_ENABLED && (
+        <Route path="/chat" element={<Suspense fallback={<PageLoadingFallback />}><LazyChat /></Suspense>} />
+      )}
+      <Route path="/activity" element={<Suspense fallback={<PageLoadingFallback />}><LazyActivity /></Suspense>} />
+      <Route path="/centre" element={<Suspense fallback={<PageLoadingFallback />}><LazyCentrePage /></Suspense>} />
+      <Route path="/friends" element={<Suspense fallback={<PageLoadingFallback />}><LazyFriends /></Suspense>} />
+      {/* Удалён статический профиль. Профиль открывается как модалка через Sidebar/ProfilePanel */}
+      <Route path="/admin/moderation" element={<Suspense fallback={<ModerationLoadingFallback />}><LazyModerationPage /></Suspense>} />
+      <Route path="/admin/paid" element={<Suspense fallback={<ModerationLoadingFallback />}><LazyAdminPaid /></Suspense>} />
+      <Route path="/admin/vip" element={<Suspense fallback={<ModerationLoadingFallback />}><LazyAdminVip /></Suspense>} />
+      <Route path="/legal/user-agreement" element={<Suspense fallback={<PageLoadingFallback />}><LazyUserAgreement /></Suspense>} />
+      <Route path="/legal/privacy-policy" element={<Suspense fallback={<PageLoadingFallback />}><LazyPrivacyPolicy /></Suspense>} />
     </Routes>
   );
 };
 
-export default AppRoutes; 
+export default AppRoutes;
