@@ -32,17 +32,14 @@ const IndexPage: React.FC = () => {
 
     const loadPosts = async () => {
       try {
-        console.log('📥 IndexPage: Начинаем загрузку постов (приоритет)...');
         setPostsLoading(true);
         const response = await listPosts({ limit: 10 });
         
         if (!cancelled) {
-          console.log('✅ IndexPage: Посты загружены:', response.data?.length || 0);
           setPosts(response.data || []);
           setPostsLoading(false);
         }
       } catch (error) {
-        console.error('❌ IndexPage: Ошибка загрузки постов:', error);
         if (!cancelled) {
           setPosts([]);
           setPostsLoading(false);
@@ -63,26 +60,22 @@ const IndexPage: React.FC = () => {
 
     const loadActivities = async () => {
       try {
-        console.log('📥 IndexPage: Начинаем загрузку активности (второстепенно)...');
         setActivitiesLoading(true);
         
         // Загружаем активность параллельно с постами, но не блокируем отображение постов
         const response = await activityService.getActivityFeed({ limit: 10 }).catch(err => {
           // Игнорируем 401 ошибки для activity - это нормально для гостевого режима
           if (err?.response?.status === 401) {
-            console.log('Activity feed requires authentication, skipping...');
             return { data: [], pagination: { limit: 10, offset: 0, hasMore: false } };
           }
           throw err;
         });
 
         if (!cancelled) {
-          console.log('✅ IndexPage: Активность загружена:', response.data?.length || 0);
           setActivities(response.data || []);
           setActivitiesLoading(false);
         }
       } catch (error) {
-        console.error('❌ IndexPage: Ошибка загрузки активности:', error);
         if (!cancelled) {
           setActivities([]);
           setActivitiesLoading(false);

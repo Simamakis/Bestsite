@@ -5,6 +5,8 @@ import { GuestProvider } from './contexts/GuestContext';
 import { LayoutProvider } from './contexts/LayoutContext';
 import { FavoritesProvider } from './contexts/FavoritesContext';
 import { GamificationProvider } from './contexts/GamificationContext';
+import { NotificationProvider } from './components/Notifications/NotificationProvider';
+import { AnalyticsProvider } from './components/AnalyticsProvider';
 import MainLayout from './layouts/MainLayout';
 import MobileLayout from './layouts/MobileLayout';
 import { useAuth } from './contexts/AuthContext';
@@ -40,8 +42,6 @@ const MobileActivityPage = lazy(() => import('./pages/Mobile/ActivityPage'));
 const MobileProfilePage = lazy(() => import('./pages/Mobile/ProfilePage'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const ModerationPage = lazy(() => import('./pages/ModerationPage'));
-const AdminPaid = lazy(() => import('./pages/AdminPaid'));
-const AdminVip = lazy(() => import('./pages/AdminVip'));
 
 // Компонент загрузки
 const LoadingSpinner = () => (
@@ -94,6 +94,8 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <GamificationProvider>
+          <NotificationProvider>
+            <AnalyticsProvider>
           <GuestProvider>
             <LayoutProvider>
               <FavoritesProvider>
@@ -188,21 +190,13 @@ export default function App() {
                     <ModerationPage />
                   </Suspense>
                 } />
-                <Route path="admin/paid" element={
-                  <Suspense fallback={<LoadingSpinner />}>
-                    <AdminPaid />
-                  </Suspense>
-                } />
-                <Route path="admin/vip" element={
-                  <Suspense fallback={<LoadingSpinner />}>
-                    <AdminVip />
-                  </Suspense>
-                } />
               </Route>
                 </Routes>
               </FavoritesProvider>
             </LayoutProvider>
           </GuestProvider>
+          </AnalyticsProvider>
+          </NotificationProvider>
           <WelcomeModalWrapper />
         </GamificationProvider>
       </AuthProvider>

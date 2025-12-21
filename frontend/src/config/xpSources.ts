@@ -85,6 +85,93 @@ export const XP_SOURCES: Record<XPSource, XPSourceConfig> = {
     requiresModeration: true,
   },
   
+  // === СОЗДАНИЕ СОБЫТИЙ ===
+  event_created: {
+    id: 'event_created',
+    name: 'Создание события',
+    description: 'За создание нового события',
+    baseAmount: 50,
+    category: 'content',
+    requiresModeration: true,
+    cooldown: 60,
+    dailyLimit: 10,
+  },
+  
+  event_with_photo: {
+    id: 'event_with_photo',
+    name: 'Событие с фото',
+    description: 'Бонус за событие с фотографией',
+    baseAmount: 25,
+    category: 'content',
+    requiresModeration: true,
+  },
+  
+  // === СОЗДАНИЕ МАРШРУТОВ ===
+  route_created: {
+    id: 'route_created',
+    name: 'Создание маршрута',
+    description: 'За создание нового маршрута',
+    baseAmount: 100,
+    category: 'content',
+    requiresModeration: true,
+    cooldown: 300, // 5 минут между маршрутами
+    dailyLimit: 5,
+  },
+  
+  route_with_waypoints: {
+    id: 'route_with_waypoints',
+    name: 'Маршрут с точками',
+    description: 'Бонус за маршрут с несколькими точками',
+    baseAmount: 30,
+    category: 'content',
+    requiresModeration: true,
+  },
+  
+  // === СОЗДАНИЕ БЛОГОВ ===
+  blog_created: {
+    id: 'blog_created',
+    name: 'Создание блога',
+    description: 'За создание нового блога',
+    baseAmount: 75,
+    category: 'content',
+    requiresModeration: true,
+    cooldown: 120,
+    dailyLimit: 5,
+  },
+  
+  blog_with_photos: {
+    id: 'blog_with_photos',
+    name: 'Блог с фото',
+    description: 'Бонус за блог с фотографиями',
+    baseAmount: 25,
+    category: 'content',
+    requiresModeration: true,
+  },
+  
+  // === СОЗДАНИЕ КОММЕНТАРИЕВ ===
+  comment_created: {
+    id: 'comment_created',
+    name: 'Создание комментария',
+    description: 'За создание комментария',
+    baseAmount: 10,
+    category: 'content',
+    requiresModeration: true,
+    cooldown: 10,
+    dailyLimit: 50,
+  },
+  
+  // === СОЗДАНИЕ ЧАТОВ ===
+  chat_created: {
+    id: 'chat_created',
+    name: 'Создание чата',
+    description: 'За создание чата',
+    baseAmount: 5,
+    category: 'content',
+    requiresModeration: true,
+    cooldown: 30,
+    dailyLimit: 20,
+  },
+  
   // === МОДЕРАЦИЯ ===
   content_approved: {
     id: 'content_approved',

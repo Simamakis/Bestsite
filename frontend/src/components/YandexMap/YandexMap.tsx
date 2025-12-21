@@ -18,7 +18,7 @@ interface YandexMapProps {
   onRemoveMarker?: (markerId: string) => void;
   routeLine?: [number, number][];
   displayedRoutePolylines?: Array<{id: string, polyline: [number, number][], color: string}>;
-  onMapReady?: () => void;
+  onMapReady?: (mapInstance?: any) => void;
   autoFitBounds?: boolean; // Добавляем пропс для автоматического масштабирования
   mapLayer?: string; // Добавляем пропс для слоя карты
   zones?: Array<{ severity?: string; polygons: number[][][]; name?: string; type?: string }>;
@@ -146,34 +146,54 @@ const YandexMap: React.FC<YandexMapProps> = ({
         }
 
         // Проверяем, не загружается ли уже
-        if (document.querySelector('script[src*="api-maps.yandex.ru"]')) {
+        const existingScript = document.querySelector('script[src*="api-maps.yandex.ru"]');
+        if (existingScript) {
+          let checkAttempts = 0;
+          const maxCheckAttempts = 50;
           const checkLoaded = () => {
             if (window.ymaps) {
               resolve();
-            } else {
+            } else if (checkAttempts < maxCheckAttempts) {
+              checkAttempts++;
               setTimeout(checkLoaded, 100);
+            } else {
+              reject(new Error('Таймаут ожидания загрузки Yandex Maps'));
             }
           };
           checkLoaded();
           return;
         }
-
         // Загружаем скрипт
         const script = document.createElement('script');
         script.src = 'https://api-maps.yandex.ru/2.1/?apikey=36b83eab-e2fd-41bd-979d-b9044cfffeab&lang=ru_RU';
         script.async = true;
         
+        let resolved = false;
+        
         script.onload = () => {
-          if (window.ymaps) {
-            resolve();
-          } else {
-            reject(new Error('Yandex Maps не загрузился'));
-          }
+          if (resolved) return;
+          resolved = true;
+          setTimeout(() => {
+            if (window.ymaps) {
+              resolve();
+            } else {
+              reject(new Error('Yandex Maps не загрузился'));
+            }
+          }, 100);
         };
         
         script.onerror = () => {
-          reject(new Error('Ошибка загрузки Yandex Maps'));
+          if (resolved) return;
+          resolved = true;
+          reject(new Error('Ошибка загрузки Yandex Maps скрипта'));
         };
+        
+        setTimeout(() => {
+          if (!resolved) {
+            resolved = true;
+            reject(new Error('Таймаут загрузки Yandex Maps'));
+          }
+        }, 8000);
         
         document.head.appendChild(script);
       });
@@ -184,13 +204,47 @@ const YandexMap: React.FC<YandexMapProps> = ({
         setIsLoading(true);
         setError(null);
 
+        // КРИТИЧНО: Ждем, пока mapRef.current появится в DOM
+        let attempts = 0;
+        const maxAttempts = 50; // 5 секунд максимум
+        while (!mapRef.current && attempts < maxAttempts && !destroyed) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          attempts++;
+        }
+
+        if (destroyed) return;
+
+        if (!mapRef.current) {
+          setError('Контейнер карты не найден');
+          setIsLoading(false);
+          return;
+        }
+
+        if (mapRef.current.offsetWidth === 0 || mapRef.current.offsetHeight === 0) {
+          let sizeAttempts = 0;
+          const maxSizeAttempts = 50;
+          while ((mapRef.current.offsetWidth === 0 || mapRef.current.offsetHeight === 0) && 
+                 sizeAttempts < maxSizeAttempts && !destroyed) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            sizeAttempts++;
+          }
+          
+          if (destroyed) return;
+          
+          if (mapRef.current.offsetWidth === 0 || mapRef.current.offsetHeight === 0) {
+            setError('Контейнер карты не имеет размеров');
+            setIsLoading(false);
+            return;
+          }
+        }
+
         // Загружаем Yandex Maps
         await loadYandexMaps();
 
         if (destroyed) return;
 
         if (!mapRef.current) {
-          throw new Error('mapRef.current не найден');
+          throw new Error('mapRef.current потерян после загрузки Yandex Maps');
         }
 
         // Уничтожаем предыдущий экземпляр карты
@@ -203,9 +257,20 @@ const YandexMap: React.FC<YandexMapProps> = ({
           mapInstanceRef.current = null;
         }
 
-        // Инициализируем Yandex Maps
-        await new Promise<void>((resolve) => {
-          window.ymaps.ready(() => resolve());
+        await new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            reject(new Error('Таймаут ожидания ymaps.ready'));
+          }, 5000);
+          
+          try {
+            window.ymaps.ready(() => {
+              clearTimeout(timeout);
+              resolve();
+            });
+          } catch (e) {
+            clearTimeout(timeout);
+            reject(e);
+          }
         });
 
         // Создание карты
@@ -227,8 +292,8 @@ const YandexMap: React.FC<YandexMapProps> = ({
                 if (validateCoordinates(ourCoords[0], ourCoords[1])) {
                   onMapClickRef.current(ourCoords);
                 }
-              } catch (error) {
-                console.error('❌ Ошибка при обработке клика:', error);
+              } catch {
+                // Игнорируем ошибки
               }
             }
           });
@@ -236,11 +301,12 @@ const YandexMap: React.FC<YandexMapProps> = ({
 
         if (!destroyed) {
           setIsLoading(false);
-          if (onMapReady) onMapReady();
+          if (onMapReady) onMapReady(mapInstanceRef.current);
         }
       } catch (err) {
         if (!destroyed) {
-          setError('Не удалось загрузить карту. Пожалуйста, обновите страницу.');
+          const errorMessage = err instanceof Error ? err.message : 'Неизвестная ошибка';
+          setError(`Не удалось загрузить карту: ${errorMessage}. Пожалуйста, обновите страницу.`);
           setIsLoading(false);
         }
       }
@@ -346,6 +412,7 @@ const YandexMap: React.FC<YandexMapProps> = ({
             // markerData.coordinates уже в правильном формате [latitude, longitude]
             // Yandex Maps Placemark ожидает [longitude, latitude], поэтому переворачиваем
             const yandexCoords = [markerData.coordinates[1], markerData.coordinates[0]];
+            
             const marker = new window.ymaps.Placemark(
               yandexCoords,
               {
@@ -430,7 +497,7 @@ const YandexMap: React.FC<YandexMapProps> = ({
       }
     };
 
-    // Проверяем готовность карты и обновляем маркеры
+    // Вызываем updateMarkers сразу, если карта готова
     if (mapInstanceRef.current && mapInstanceRef.current.geoObjects) {
       updateMarkers();
     } else {
@@ -442,8 +509,8 @@ const YandexMap: React.FC<YandexMapProps> = ({
       }, 100);
 
       return () => {
-        destroyed = true;
         clearTimeout(timeoutId);
+        destroyed = true;
       };
     }
 
@@ -513,8 +580,9 @@ const YandexMap: React.FC<YandexMapProps> = ({
         if (routeLine && routeLine.length > 1) {
           try {
             const ymaps: any = window.ymaps;
-            // Конвертируем координаты из [lat, lng] в [lng, lat] для Yandex Maps
-            const yandexRouteLine = routeLine.map(([lat, lng]) => [lng, lat]);
+            // routeLine приходит в формате [lat, lng] (наш стандарт)
+            // Yandex Maps Polyline ожидает [lng, lat] - используем toYandexFormat
+            const yandexRouteLine = routeLine.map(p => toYandexFormat(p));
             const polyline = new ymaps.Polyline(yandexRouteLine, {}, {
               strokeColor: '#3B82F6',
               strokeWidth: 5,

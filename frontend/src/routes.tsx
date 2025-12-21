@@ -3,9 +3,9 @@ import { Suspense } from 'react';
 import {
   LazyHomePage, LazyHome, LazyCalendar, LazyChat,
   LazyActivity, LazyCentrePage, LazyFriends, LazyModerationPage,
-  LazyUserAgreement, LazyPrivacyPolicy, LazyAdminPaid, LazyAdminVip
+  LazyUserAgreement, LazyPrivacyPolicy
 } from './components/LazyComponents';
-// Posts теперь загружается статически (не лениво)
+// Posts загружается статически для быстрой загрузки проекта с фокусом на контенте
 import Posts from './pages/Posts';
 import { FEATURES } from './config/features';
 import {
@@ -22,7 +22,7 @@ const AppRoutes = () => {
       <Route path="/map" element={<PersistentMaps />} />
       <Route path="/planner" element={<PersistentMaps />} />
       <Route path="/calendar" element={<Suspense fallback={<PageLoadingFallback />}><LazyCalendar /></Suspense>} />
-      {/* Posts загружается статически (не лениво), поэтому Suspense не нужен */}
+      {/* Posts загружается статически для быстрой загрузки проекта с фокусом на контенте */}
       <Route path="/posts" element={<Posts />} />
       {/* Блоги отключены - используем только posts */}
       {FEATURES.CHAT_ENABLED && (
@@ -33,8 +33,6 @@ const AppRoutes = () => {
       <Route path="/friends" element={<Suspense fallback={<PageLoadingFallback />}><LazyFriends /></Suspense>} />
       {/* Удалён статический профиль. Профиль открывается как модалка через Sidebar/ProfilePanel */}
       <Route path="/admin/moderation" element={<Suspense fallback={<ModerationLoadingFallback />}><LazyModerationPage /></Suspense>} />
-      <Route path="/admin/paid" element={<Suspense fallback={<ModerationLoadingFallback />}><LazyAdminPaid /></Suspense>} />
-      <Route path="/admin/vip" element={<Suspense fallback={<ModerationLoadingFallback />}><LazyAdminVip /></Suspense>} />
       <Route path="/legal/user-agreement" element={<Suspense fallback={<PageLoadingFallback />}><LazyUserAgreement /></Suspense>} />
       <Route path="/legal/privacy-policy" element={<Suspense fallback={<PageLoadingFallback />}><LazyPrivacyPolicy /></Suspense>} />
     </Routes>

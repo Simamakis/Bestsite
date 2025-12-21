@@ -38,6 +38,11 @@ import postsRoutes from './src/routes/posts.js';
 import smsStatsRoutes from './src/routes/smsStats.js';
 import gamificationRoutes from './src/routes/gamificationRoutes.js';
 import globalGoalsRoutes from './src/routes/globalGoalsRoutes.js';
+import uploadRoutes from './src/routes/uploadRoutes.js';
+import moderationRoutes from './src/routes/moderationRoutes.js';
+import adminStatsRoutes from './src/routes/adminStatsRoutes.js';
+import analyticsRoutes from './src/routes/analyticsRoutes.js';
+import offlinePostsRoutes from './src/routes/offlinePostsRoutes.js';
 
 dotenv.config();
 
@@ -72,6 +77,17 @@ app.use((req, res, next) => {
 app.use(express.static('public'));
 logger.info('Отдача статики настроена (папка public)');
 
+// Статическая раздача для офлайн постов (без листинга директорий)
+const offlinePostsUploadsDir = path.join(__dirname, 'uploads', 'offline-posts');
+if (!fs.existsSync(offlinePostsUploadsDir)) {
+  fs.mkdirSync(offlinePostsUploadsDir, { recursive: true });
+}
+app.use('/uploads/offline-posts', express.static(offlinePostsUploadsDir, {
+  index: false,
+  redirect: false
+}));
+logger.info('Отдача статики для офлайн постов настроена');
+
 // Настройка Multer для загрузки файлов
 const uploadDir = 'public/uploads';
 if (!fs.existsSync(uploadDir)) {
@@ -89,7 +105,20 @@ const storage = multer.diskStorage({
   }
 });
 
-const upload = multer({ storage: storage });
+const upload = multer({ 
+  storage: storage,
+  limits: {
+    fileSize: 10 * 1024 * 1024 // 10MB
+  },
+  fileFilter: (req, file, cb) => {
+    // Разрешаем только изображения
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Разрешена загрузка только изображений'), false);
+    }
+  }
+});
 logger.info('Хранилище для загрузок (multer) инициализировано');
 
 // Тестовый маршрут
@@ -123,20 +152,111 @@ let chatRoutesLoaded = false;
 
 // Общий endpoint для загрузки фото (без привязки к маркеру) - для использования в форме создания
 // Этот endpoint должен быть ДО app.use('/api', markerRoutes), чтобы не конфликтовать
-app.post('/api/upload/image', authenticateToken, upload.single('image'), async (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ message: 'Файл не был загружен.' });
+// Разрешаем загрузку без авторизации для гостевых пользователей (отложенная модерация)
+app.post('/api/upload/image', (req, res, next) => {
+  // Проверяем авторизацию опционально
+  const authHeader = req.headers['authorization'];
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    // Если есть токен, проверяем его
+    authenticateToken(req, res, (authErr) => {
+      // Если токен невалидный, все равно разрешаем загрузку (гостевой режим)
+      if (authErr) {
+        req.user = null;
+      }
+      upload.single('image')(req, res, (err) => {
+    if (err) {
+      // Обработка ошибок multer
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({ 
+            message: 'Размер файла превышает 10MB.',
+            error: 'File too large'
+          });
+        }
+        return res.status(400).json({ 
+          message: `Ошибка загрузки: ${err.message}`,
+          error: err.code
+        });
+      }
+      // Ошибка фильтра файлов
+      if (err.message === 'Разрешена загрузка только изображений') {
+        return res.status(400).json({ 
+          message: 'Разрешена загрузка только изображений.',
+          error: 'Invalid file type'
+        });
+      }
+      return next(err);
+    }
+    next();
+  });
+    });
+  } else {
+    // Если токена нет, разрешаем загрузку для гостя
+    req.user = null;
+    upload.single('image')(req, res, (err) => {
+      if (err) {
+        // Обработка ошибок multer
+        if (err instanceof multer.MulterError) {
+          if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({ 
+              message: 'Размер файла превышает 10MB.',
+              error: 'File too large'
+            });
+          }
+          return res.status(400).json({ 
+            message: `Ошибка загрузки: ${err.message}`,
+            error: err.code
+          });
+        }
+        // Ошибка фильтра файлов
+        if (err.message === 'Разрешена загрузка только изображений') {
+          return res.status(400).json({ 
+            message: 'Разрешена загрузка только изображений.',
+            error: 'Invalid file type'
+          });
+        }
+        return res.status(400).json({ 
+          message: `Ошибка загрузки: ${err.message}`,
+          error: 'Upload error'
+        });
+      }
+      next();
+    });
   }
-
-  const photoUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
-
+}, async (req, res) => {
   try {
+    if (!req.file) {
+      return res.status(400).json({ 
+        message: 'Файл не был загружен.',
+        error: 'No file uploaded'
+      });
+    }
+
+    const photoUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+
+    logger.info(`Фото загружено: ${req.file.filename}, размер: ${req.file.size} bytes`);
+
     res.json({
       message: 'Фото успешно загружено',
-      photoUrl: photoUrl
+      photoUrl: photoUrl,
+      filename: req.file.filename,
+      size: req.file.size,
+      mimetype: req.file.mimetype
     });
   } catch (error) {
-    res.status(500).json({ message: 'Ошибка сервера при загрузке фото.', error: error.message });
+    logger.error('Ошибка загрузки фото:', error);
+    // Удаляем файл при ошибке, если он был загружен
+    if (req.file && fs.existsSync(req.file.path)) {
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch (unlinkError) {
+        logger.error('Ошибка удаления файла:', unlinkError);
+      }
+    }
+    res.status(500).json({ 
+      message: 'Ошибка сервера при загрузке фото.',
+      error: error.message 
+    });
   }
 });
 
@@ -276,9 +396,13 @@ app.use('/api/blogs', blogRoutes);
 app.use('/api/books', bookRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api', postsRoutes);
+app.use('/api', offlinePostsRoutes);
 app.use('/api/sms', smsStatsRoutes);
 app.use('/api/gamification', gamificationRoutes);
 app.use('/api/gamification', globalGoalsRoutes);
+app.use('/api/moderation', moderationRoutes);
+app.use('/api/admin', adminStatsRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // Асинхронная функция для загрузки chat роутов
 async function loadChatRoutes() {

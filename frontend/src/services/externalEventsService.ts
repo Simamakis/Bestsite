@@ -35,178 +35,25 @@ export interface EventSearchParams {
 class ExternalEventsService {
 
   // Поиск событий из всех источников
+  // УДАЛЕНО: Внешние API больше не используются
   async searchEvents(params: EventSearchParams): Promise<ExternalEvent[]> {
-    const promises = [
-      this.searchTimepadEvents(params),
-      this.searchVkEvents(params),
-      this.searchDgisPlaces(params)
-    ];
-
-    try {
-      const results = await Promise.allSettled(promises);
-      const events: ExternalEvent[] = [];
-
-      results.forEach((result, index) => {
-        if (result.status === 'fulfilled') {
-          events.push(...result.value);
-        } else {
-          }
-      });
-
-      const deduplicated = this.deduplicateEvents(events);
-      return deduplicated;
-    } catch (error) {
+    // Возвращаем пустой массив - внешние события отключены
       return [];
-    }
   }
 
-  // Поиск событий в TimePad (без аутентификации)
+  // УДАЛЕНО: Поиск событий в TimePad
   private async searchTimepadEvents(params: EventSearchParams): Promise<ExternalEvent[]> {
-    try {
-      const queryParams = new URLSearchParams({
-        limit: (params.limit || 20).toString(),
-        skip: '0',
-        fields: 'name,description_short,starts_at,ends_at,location,poster_image,price_min,price_max,organization,registration_count'
-      });
-
-      // Поиск по ключевым словам
-      if (params.query) {
-        queryParams.append('keywords', params.query);
-      }
-
-      // Поиск по городам
-      if (params.location) {
-        queryParams.append('cities', params.location);
-      }
-
-      // Фильтр по дате (события в ближайшие 30 дней)
-      const futureDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-      queryParams.append('starts_at_min', new Date().toISOString());
-      queryParams.append('starts_at_max', futureDate.toISOString());
-
-      // Только публичные события
-      queryParams.append('access_statuses', 'public');
-      queryParams.append('moderation_statuses', 'featured,shown');
-
-      const response = await fetch(
-        `https://api.timepad.ru/v1/events?${queryParams}`
-      );
-
-      if (!response.ok) {
-        throw new Error(`TimePad API error: ${response.status}`);
-      }
-
-      const data = await response.json();
-      return data.values?.map((event: any) => ({
-        id: `timepad_${event.id}`,
-        title: event.name,
-        description: event.description_short,
-        start_date: event.starts_at,
-        end_date: event.ends_at,
-        location: event.location ? { 
-          address: event.location.address,
-          city: event.location.city,
-          latitude: event.location.coordinates?.lat,
-          longitude: event.location.coordinates?.lon
-        } : undefined,
-        source: 'timepad' as const,
-        url: `https://timepad.ru/event/${event.id}`,
-        image_url: event.poster_image?.default_url,
-        price: event.price_min ? `${event.price_min} - ${event.price_max} ₽` : 'Бесплатно',
-        organizer: event.organization?.name,
-        attendees_count: event.registration_count
-      })) || [];
-    } catch (error) {
       return [];
-    }
   }
 
-  // Поиск событий ВКонтакте (публичный доступ)
+  // УДАЛЕНО: Поиск событий ВКонтакте
   private async searchVkEvents(params: EventSearchParams): Promise<ExternalEvent[]> {
-    try {
-      // Используем публичный поиск по группам событий
-      const queryParams = new URLSearchParams({
-        v: '5.131',
-        q: params.query || 'мероприятия события',
-        type: 'group',
-        count: (params.limit || 20).toString()
-      });
-
-      if (params.location) {
-        queryParams.append('city', params.location);
-      }
-
-      const response = await fetch(
-        `https://api.vk.com/method/groups.search?${queryParams}`
-      );
-
-      if (!response.ok) throw new Error(`VK API error: ${response.status}`);
-
-      const data = await response.json();
-      return data.response?.items?.map((group: any) => ({
-        id: `vk_${group.id}`,
-        title: group.name,
-        description: group.description || `Группа: ${group.name}`,
-        start_date: new Date().toISOString(),
-        source: 'vk' as const,
-        url: `https://vk.com/${group.screen_name}`,
-        image_url: group.photo?.photo_100,
-        organizer: group.name
-      })) || [];
-    } catch (error) {
       return [];
-    }
   }
 
-  // Поиск мест в 2GIS (публичный доступ)
+  // УДАЛЕНО: Поиск мест в 2GIS
   private async searchDgisPlaces(params: EventSearchParams): Promise<ExternalEvent[]> {
-    try {
-      // Используем поиск по категориям, связанным с событиями
-      const eventCategories = ['культурные центры', 'театры', 'кинотеатры', 'музеи', 'концертные залы'];
-      
-      const results: ExternalEvent[] = [];
-      
-      for (const category of eventCategories) {
-        try {
-          const queryParams = new URLSearchParams({
-            q: `${category} ${params.location || 'Москва'}`,
-            type: 'branch',
-            fields: 'items.point,items.name,items.address,items.rubrics'
-          });
-
-          const response = await fetch(
-            `https://catalog.api.2gis.com/3.0/items?${queryParams}`
-          );
-
-          if (response.ok) {
-            const data = await response.json();
-            
-            const places = data.result?.items?.slice(0, 5)?.map((place: any) => ({
-              id: `dgis_${place.id}`,
-              title: place.name,
-              description: `Место проведения: ${place.address_name}`,
-              start_date: new Date().toISOString(),
-              location: {
-                address: place.address_name,
-                city: place.address_name?.split(',')[0],
-                latitude: place.point?.lat,
-                longitude: place.point?.lon
-              },
-              source: 'dgis' as const,
-              url: `https://2gis.ru/search/${encodeURIComponent(place.name)}`,
-              organizer: place.rubrics?.[0]?.name
-            })) || [];
-            
-            results.push(...places);
-          }
-        } catch (error) {
-          }
-      }
-      
-      return results.slice(0, params.limit || 20);
-    } catch (error) {
       return [];
-    }
   }
 
   // Удаление дубликатов событий

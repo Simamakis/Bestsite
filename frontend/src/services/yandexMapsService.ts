@@ -112,12 +112,66 @@ class YandexMapsService {
     }
 
     return new Promise((resolve, reject) => {
-      window.ymaps.route(points, {
-        mapStateAutoApply: false
-      }).then((route: any) => {
-        const coordinates = route.getPaths().get(0).getCoordinates();
-        resolve(coordinates);
-      }).catch(reject);
+      if (!window.ymaps || !window.ymaps.multiRouter) {
+        reject(new Error('Yandex Maps API не загружен или MultiRoute недоступен'));
+        return;
+      }
+
+      const referencePoints = points.map(p => [p[0], p[1]] as [number, number]);
+      const multiRoute = new window.ymaps.multiRouter.MultiRoute(
+        { referencePoints },
+        {
+          routingMode: 'auto',
+          boundsAutoApply: false,
+          wayPointDraggable: false,
+          viaPointDraggable: false
+        }
+      );
+
+      const timeout = setTimeout(() => {
+        reject(new Error('Timeout waiting for route'));
+      }, 10000);
+
+      multiRoute.model.events.add('requestsuccess', () => {
+        clearTimeout(timeout);
+        try {
+          const active = multiRoute.getActiveRoute();
+          const paths = active.getPaths();
+          if (paths.getLength() > 0) {
+            const path = paths.get(0);
+            const segments = path.getSegments() || [];
+            const allCoords: Array<[number, number]> = [];
+            
+            segments.forEach((seg: any) => {
+              const coords: number[][] = seg?.geometry?.getCoordinates?.() || [];
+              coords.forEach((c: number[]) => {
+                if (Array.isArray(c) && c.length >= 2) {
+                  const lon = c[0];
+                  const lat = c[1];
+                  if (Number.isFinite(lon) && Number.isFinite(lat)) {
+                    allCoords.push([lon, lat]);
+                  }
+                }
+              });
+            });
+            
+            if (allCoords.length > 1) {
+              resolve(allCoords);
+            } else {
+              reject(new Error('Недостаточно точек в маршруте'));
+            }
+          } else {
+            reject(new Error('Маршрут не найден'));
+          }
+        } catch (err) {
+          reject(err);
+        }
+      });
+
+      multiRoute.model.events.add('requestfail', () => {
+        clearTimeout(timeout);
+        reject(new Error('Route request failed'));
+      });
     });
   }
 

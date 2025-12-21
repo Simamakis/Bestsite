@@ -1,16 +1,23 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom';
 import { useLayoutState } from '../contexts/LayoutContext';
 import { MirrorGradientContainer, usePanelRegistration } from '../components/MirrorGradientProvider';
 import PageLayout from '../components/PageLayout';
 import { listPosts, createPost, PostDTO, toggleReaction } from '../services/postsService';
-import { FaPlus, FaCog, FaEdit, FaFileAlt } from 'react-icons/fa';
+import { FaPlus, FaCog, FaEdit, FaFileAlt, FaCloud } from 'react-icons/fa';
 import AdsIcon from '../../Только промты!!!!/icons8-реклама-64.png';
 import '../styles/GlobalStyles.css';
 import '../styles/PageLayout.css';
 import CreatePostModal from '../components/Posts/CreatePostModal';
 import PostCard from '../components/Posts/PostCard';
 import { loadMapsGL } from '../services/mapsGLLoader';
+import { useAuth } from '../contexts/AuthContext';
+import AdminModerationModal from '../components/Moderation/AdminModerationModal';
+import { getPendingContentCounts } from '../services/localModerationStorage';
+import OfflineDraftsPanel from '../components/Posts/OfflineDraftsPanel';
+import { offlinePostsStorage } from '../services/offlinePostsStorage';
+import { offlineContentStorage } from '../services/offlineContentStorage';
+import { moderationNotifications } from '../services/moderationNotifications';
 
 // Ленивая загрузка тяжелых компонентов
 const LazyPostConstructor = lazy(() => import('../components/Posts/PostConstructor'));
@@ -18,9 +25,11 @@ const LazyInteractivePostView = lazy(() => import('../components/Posts/Interacti
 const LazyPostDetail = lazy(() => import('./Posts/PostDetail'));
 
 type ContentFilter = 'all' | 'post' | 'guide';
+type StatusFilter = 'all' | 'pending' | 'active';
 
 const PostsPage: React.FC = () => {
-  console.log('🚀 PostsPage: Компонент смонтирован!');
+  const { user } = useAuth() || { user: null } as any;
+  const isAdmin = user?.role === 'admin';
   const layout = useLayoutState();
   const { registerPanel, unregisterPanel } = usePanelRegistration();
   const [posts, setPosts] = useState<PostDTO[]>([]);
@@ -32,6 +41,11 @@ const PostsPage: React.FC = () => {
   const [expandedPosts, setExpandedPosts] = useState<Record<string, boolean>>({});
   const [showAdsPanel, setShowAdsPanel] = useState(false);
   const [contentFilter, setContentFilter] = useState<ContentFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [showModerationModal, setShowModerationModal] = useState(false);
+  const [moderationCount, setModerationCount] = useState(0);
+  const [showDraftsPanel, setShowDraftsPanel] = useState(false);
+  const [draftsCount, setDraftsCount] = useState(0);
 
   useEffect(() => {
     registerPanel();
@@ -40,65 +54,75 @@ const PostsPage: React.FC = () => {
     };
   }, [registerPanel, unregisterPanel]);
 
-  // Предзагружаем MapsGL при загрузке страницы постов для быстрой работы карт в постах
   useEffect(() => {
-    loadMapsGL().catch(err => {
-      console.warn('Не удалось предзагрузить MapsGL:', err);
+    loadMapsGL().catch(() => {
+      // Игнорируем ошибки предзагрузки
     });
   }, []);
 
-  // Глобальный обработчик ошибок message channel
+  // Примечание: Обработка ошибок расширений браузера теперь централизована в main.tsx
+
   useEffect(() => {
-    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-      // Игнорируем ошибки message channel (обычно от расширений браузера)
-      if (event.reason && event.reason.message && 
-          event.reason.message.includes('message channel closed')) {
-        event.preventDefault();
-        return;
-      }
-    };
-
-    const handleError = (event: ErrorEvent) => {
-      // Игнорируем ошибки message channel
-      if (event.message && event.message.includes('message channel closed')) {
-        event.preventDefault();
-        return;
-      }
-    };
-
-    window.addEventListener('unhandledrejection', handleUnhandledRejection);
-    window.addEventListener('error', handleError);
-
-    return () => {
-      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
-      window.removeEventListener('error', handleError);
-    };
-  }, []);
-
-  // Загружаем посты и путеводители
-  // Загружаем СРАЗУ при монтировании компонента, независимо от состояния панелей
-  useEffect(() => {
-    console.log('⚡ Posts: useEffect запущен! contentFilter:', contentFilter);
     let cancelled = false;
     
     const loadPosts = async () => {
       try {
-        console.log('📥 Posts: Начинаем загрузку данных...');
         setLoading(true);
-        const response = await listPosts({ 
-          limit: 50,
+        const params: any = {
+          limit: 100, // Увеличиваем лимит, чтобы получить больше постов для фильтрации
           content_type: contentFilter === 'all' ? 'all' : contentFilter
-        });
-        console.log('📦 Posts: Ответ от API получен:', response);
-        if (!cancelled) {
-          console.log('✅ Posts: Данные загружены:', response.data?.length || 0, 'постов');
-          setPosts(response.data || []);
-          setLoading(false);
+        };
+        
+        // Для админа: показываем ВСЕ посты (включая pending) для визуального предпросмотра
+        // Посты со статусом pending должны отображаться сразу после создания
+        if (isAdmin) {
+          // Если админ выбрал конкретный статус - фильтруем по нему
+          if (statusFilter && statusFilter !== 'all') {
+            params.status = statusFilter;
+          }
+          // Если админ выбрал 'all' - НЕ устанавливаем статус, чтобы показать ВСЕ посты (pending, active, rejected и т.д.)
+          // Это позволяет админу видеть посты сразу после создания, до модерации
         } else {
-          console.log('⚠️ Posts: Компонент размонтирован, данные не устанавливаем');
+          // Для обычных пользователей: НЕ устанавливаем статус, чтобы получить все посты
+          // Затем отфильтруем на фронтенде: покажем активные посты всех пользователей + свои посты на модерации
         }
-      } catch (error) {
-        console.error('❌ Posts: Ошибка загрузки контента:', error);
+        
+        const response = await listPosts(params);
+        if (!cancelled) {
+          let postsData = response.data || [];
+          
+          // Для обычных пользователей фильтруем посты:
+          // - Показываем активные посты всех пользователей
+          // - Показываем свои посты со статусом 'pending' (на модерации)
+          if (!isAdmin && user?.id) {
+            postsData = postsData.filter((post: PostDTO) => {
+              // Показываем активные посты всех пользователей
+              if (post.status === 'active') {
+                return true;
+              }
+              // Показываем свои посты на модерации
+              if (post.status === 'pending' && post.author_id === user.id) {
+                return true;
+              }
+              // Остальные посты не показываем
+              return false;
+            });
+          }
+          
+          setPosts(postsData);
+          console.log('✅ Посты загружены:', postsData.length, 'постов');
+          if (postsData.length > 0) {
+            console.log('📝 Первые 3 поста:', postsData.slice(0, 3).map(p => ({
+              id: p.id,
+              title: p.title?.substring(0, 30),
+              status: p.status,
+              author: p.author_name,
+              isMyPost: p.author_id === user?.id
+            })));
+          }
+          setLoading(false);
+        }
+      } catch {
         if (!cancelled) {
           setPosts([]);
           setLoading(false);
@@ -106,15 +130,273 @@ const PostsPage: React.FC = () => {
       }
     };
 
-    // Загружаем данные сразу, не ждём активации панели
-    console.log('🚀 Posts: Вызываем loadPosts()...');
     loadPosts();
 
     return () => {
-      console.log('🧹 Posts: Очистка useEffect');
       cancelled = true;
     };
-  }, [contentFilter]);
+  }, [contentFilter, statusFilter, isAdmin, user?.id]);
+
+  // Загружаем счётчик модерации
+  useEffect(() => {
+    if (isAdmin) {
+      const counts = getPendingContentCounts();
+      setModerationCount(counts.post);
+    }
+  }, [isAdmin]);
+
+  // Загружаем счётчик черновиков
+  useEffect(() => {
+    const loadDraftsCount = async () => {
+      try {
+        await offlineContentStorage.init();
+        const count = await offlineContentStorage.getDraftsCount();
+        setDraftsCount(count);
+      } catch (error) {
+        console.error('Ошибка загрузки счётчика черновиков:', error);
+      }
+    };
+
+    loadDraftsCount();
+    
+    // Обновляем счётчик каждые 5 секунд
+    const interval = setInterval(loadDraftsCount, 5000);
+    
+    return () => clearInterval(interval);
+  }, []);
+
+  // Функция для перезагрузки постов
+  const reloadPosts = useCallback(async () => {
+    try {
+      const params: any = {
+        limit: 50,
+        content_type: contentFilter === 'all' ? 'all' : contentFilter
+      };
+      
+      // Для админа добавляем фильтр по статусу
+      if (isAdmin) {
+        // Если админ выбрал конкретный статус - фильтруем по нему
+        if (statusFilter && statusFilter !== 'all') {
+          params.status = statusFilter;
+        }
+        // Если админ выбрал 'all' или статус не указан - НЕ устанавливаем статус, чтобы показать все посты
+      } else {
+        // Для обычных пользователей показываем активные посты И свои посты на модерации
+        // Не устанавливаем params.status, чтобы получить все посты, затем отфильтруем на фронтенде
+        // Это позволит пользователю видеть свои посты со статусом 'pending'
+      }
+      
+      console.log('📥 Загружаем посты с параметрами:', params);
+      const response = await listPosts(params);
+      if (response.data) {
+        setPosts(response.data);
+        console.log('✅ Посты обновлены:', response.data.length, 'постов');
+        console.log('📝 Обновленные посты:', response.data.map(p => ({
+          id: p.id,
+          title: p.title?.substring(0, 30),
+          status: p.status,
+          author: p.author_name
+        })));
+      } else {
+        console.warn('⚠️ Ответ не содержит data:', response);
+      }
+    } catch (error) {
+      console.error('❌ Ошибка обновления постов:', error);
+    }
+  }, [contentFilter, statusFilter, isAdmin]);
+
+  // Слушаем событие одобрения контента для обновления постов
+  useEffect(() => {
+    const handleContentApproved = async (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const { contentType, contentId, authorId } = customEvent.detail || {};
+      
+      console.log('📨 Получено событие content-approved:', { contentType, contentId, authorId });
+      
+      // Если это пост, обновляем список для ВСЕХ пользователей
+      if (contentType === 'post') {
+        console.log('🔄 Событие одобрения поста получено:', contentId, 'автор:', authorId);
+        
+        // ПРИНУДИТЕЛЬНО загружаем активные посты несколько раз для надежности
+        const forceReloadActivePosts = async (attempt: number = 1) => {
+          try {
+            const params: any = {
+              limit: 50,
+              content_type: contentFilter === 'all' ? 'all' : contentFilter
+            };
+            
+            // ВАЖНО: После одобрения показываем активные посты для ВСЕХ (включая админа)
+            // Если админ выбрал 'all', временно переключаемся на 'active' для обновления
+            if (isAdmin && statusFilter === 'all') {
+              // Для админа при 'all' показываем все посты, но после одобрения - активные
+              params.status = 'active';
+            } else if (isAdmin && statusFilter !== 'all') {
+              params.status = statusFilter;
+            } else {
+              params.status = 'active';
+            }
+            
+            console.log(`🔄 Попытка ${attempt}: Принудительная загрузка постов:`, params);
+            const response = await listPosts(params);
+            if (response.data) {
+              setPosts(response.data);
+              console.log(`✅ Посты загружены (попытка ${attempt}):`, response.data.length, 'постов');
+              console.log('📝 Загруженные посты:', response.data.map(p => ({
+                id: p.id,
+                title: p.title?.substring(0, 30),
+                status: p.status,
+                author: p.author_name
+              })));
+              
+              // Проверяем, есть ли одобренный пост в списке
+              const approvedPost = response.data.find(p => 
+                p.id === contentId || 
+                p.id?.toString() === contentId?.toString() ||
+                p.id === `post:${contentId}` ||
+                p.id === contentId?.toString()
+              );
+              
+              if (approvedPost) {
+                console.log('✅ Одобренный пост найден в списке!', approvedPost.id);
+                // Если админ выбрал 'all', перезагружаем все посты
+                if (isAdmin && statusFilter === 'all') {
+                  setTimeout(() => reloadPosts(), 500);
+                }
+              } else if (attempt < 5) {
+                console.warn(`⚠️ Пост не найден, повторная попытка ${attempt + 1}...`);
+                setTimeout(() => forceReloadActivePosts(attempt + 1), 1000);
+              } else {
+                console.warn('⚠️ Пост не найден после 5 попыток, перезагружаем все посты');
+                // Последняя попытка - загружаем все посты (для админа)
+                if (isAdmin && statusFilter === 'all') {
+                  reloadPosts();
+                }
+              }
+            }
+          } catch (error) {
+            console.error(`❌ Ошибка при попытке ${attempt}:`, error);
+            if (attempt < 5) {
+              setTimeout(() => forceReloadActivePosts(attempt + 1), 1000);
+            }
+          }
+        };
+        
+        // Множественные попытки с разными задержками
+        setTimeout(() => forceReloadActivePosts(1), 500);
+        setTimeout(() => forceReloadActivePosts(2), 1200);
+        setTimeout(() => forceReloadActivePosts(3), 2000);
+        setTimeout(() => forceReloadActivePosts(4), 3000);
+        setTimeout(() => forceReloadActivePosts(5), 4500);
+        
+        // Также обновляем через reloadPosts для надежности
+        setTimeout(() => {
+          console.log('🔄 Дополнительное обновление через reloadPosts');
+          reloadPosts();
+        }, 2000);
+      } else {
+        console.log('⚠️ Событие не для поста, пропускаем:', contentType);
+      }
+    };
+
+    // Обработчик изменения localStorage (для обновления между вкладками)
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'last-approved-content' && e.newValue) {
+        try {
+          const data = JSON.parse(e.newValue);
+          console.log('📦 Обновление из localStorage:', data);
+          if (data.contentType === 'post') {
+            console.log('🔄 Обновляем посты из localStorage:', data);
+            setTimeout(() => {
+              reloadPosts();
+            }, 1000);
+          }
+        } catch (err) {
+          console.error('Ошибка парсинга данных из localStorage:', err);
+        }
+      }
+    };
+
+    console.log('👂 Регистрируем обработчики событий для обновления постов');
+    window.addEventListener('content-approved', handleContentApproved);
+    window.addEventListener('storage', handleStorageChange);
+
+    // Подписываемся на уведомления о модерации
+    const unsubscribe = moderationNotifications.onNotification((notification) => {
+      // Показываем уведомление только для текущего пользователя
+      if (user && notification.status === 'approved') {
+        // Создаём визуальное уведомление
+        const notificationElement = document.createElement('div');
+        notificationElement.className = 'fixed top-4 right-4 bg-green-500 text-white px-6 py-4 rounded-lg shadow-lg z-50 flex items-center gap-3';
+        notificationElement.style.animation = 'slideInRight 0.3s ease-out';
+        notificationElement.innerHTML = `
+          <div class="flex items-center gap-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <div>
+              <div class="font-semibold">Контент одобрен!</div>
+              <div class="text-sm">${notification.message || 'Ваш контент был опубликован'}</div>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(notificationElement);
+
+        // Удаляем через 5 секунд
+        setTimeout(() => {
+          notificationElement.style.opacity = '0';
+          notificationElement.style.transition = 'opacity 0.3s';
+          setTimeout(() => {
+            if (document.body.contains(notificationElement)) {
+              document.body.removeChild(notificationElement);
+            }
+          }, 300);
+        }, 5000);
+      } else if (user && (notification.status === 'rejected' || notification.status === 'revision')) {
+        // Уведомление об отклонении или доработке
+        const notificationElement = document.createElement('div');
+        notificationElement.className = `fixed top-4 right-4 ${notification.status === 'rejected' ? 'bg-red-500' : 'bg-yellow-500'} text-white px-6 py-4 rounded-lg shadow-lg z-50 flex items-center gap-3`;
+        notificationElement.style.animation = 'slideInRight 0.3s ease-out';
+        notificationElement.innerHTML = `
+          <div class="flex items-center gap-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              ${notification.status === 'rejected' 
+                ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path>'
+                : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>'
+              }
+            </svg>
+            <div>
+              <div class="font-semibold">${notification.status === 'rejected' ? 'Контент отклонён' : 'Требуется доработка'}</div>
+              <div class="text-sm">${notification.message || 'Проверьте комментарии модератора'}</div>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(notificationElement);
+
+        // Удаляем через 7 секунд (дольше для важных уведомлений)
+        setTimeout(() => {
+          notificationElement.style.opacity = '0';
+          notificationElement.style.transition = 'opacity 0.3s';
+          setTimeout(() => {
+            if (document.body.contains(notificationElement)) {
+              document.body.removeChild(notificationElement);
+            }
+          }, 300);
+        }, 7000);
+      }
+    });
+
+    return () => {
+      window.removeEventListener('content-approved', handleContentApproved);
+      window.removeEventListener('storage', handleStorageChange);
+      unsubscribe();
+    };
+    
+    return () => {
+      console.log('🔇 Удаляем обработчики событий');
+      window.removeEventListener('content-approved', handleContentApproved);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [reloadPosts]);
 
   const handlePostCreated = (newPost: PostDTO) => {
     // Добавляем пост в начало списка
@@ -289,19 +571,15 @@ const PostsPage: React.FC = () => {
             await toggleReaction(postId, emoji);
             // Обновляем локально после успешного ответа
           } catch (error) {
-            console.error('Ошибка при добавлении реакции:', error);
           }
         }}
         onLike={(postId) => {
-          console.log('Лайк поста:', postId);
           // TODO: Реализовать лайк
         }}
         onComment={(postId) => {
-          console.log('Комментарий к посту:', postId);
           // TODO: Реализовать комментарии
         }}
         onShare={(postId) => {
-          console.log('Поделиться постом:', postId);
           // TODO: Реализовать поделиться
         }}
         />
@@ -331,41 +609,41 @@ const PostsPage: React.FC = () => {
       <div className="page-main-area">
         <div className="page-content-wrapper">
           <div className="page-main-panel relative">
-            {/* Фиксированные кнопки через портал, чтобы не прокручивались с контентом */}
-            {typeof document !== 'undefined' && ReactDOM.createPortal(
-              <>
-                <div style={{ position: 'fixed', left: 88, top: '50%', transform: 'translateY(-50%)', zIndex: 1200 }}>
-                  <button
-                    className="page-side-button left"
-                    onClick={() => setShowCreateModal(true)}
-                    title="Создать пост"
-                    style={{ width: 47, height: 47, borderRadius: 9999, background: '#ffffff', border: '2px solid #8E9093' }}
-                  >
-                    <FaPlus className="text-gray-600" size={20} />
-                  </button>
-                </div>
-                <div style={{ position: 'fixed', right: 17, top: '50%', transform: 'translateY(-50%)', zIndex: 1200 }}>
-                  <button
-                    className="page-side-button right"
-                    onClick={() => setShowAdsPanel(true)}
-                    title="Реклама для бизнеса"
-                    style={{ width: 47, height: 47, borderRadius: 9999, background: '#ffffff', border: '2px solid #0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <img src={AdsIcon} alt="Реклама" style={{ width: 24, height: 24 }} />
-                  </button>
-                </div>
-              </>,
-              document.body
-            )}
+            {/* Кнопки управления - позиционируются относительно контейнера, а не viewport */}
+            <div
+              className="page-side-buttons right"
+              style={{
+                '--right-top': '50%',
+                '--right-translateY': '-50%',
+                '--right-offset': '16px',
+                '--right-gap': '15px',
+                '--right-button-size': '47px',
+                '--right-button-border-width': '2px',
+                '--right-button-border-color': '#0f172a',
+                '--right-button-bg': '#ffffff',
+              } as React.CSSProperties}
+            >
+              <button
+                className="page-side-button right"
+                onClick={() => setShowAdsPanel(true)}
+                title="Реклама для бизнеса"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <img src={AdsIcon} alt="Реклама" style={{ width: 24, height: 24 }} />
+              </button>
+            </div>
 
             {/* Основной контент */}
             <div className="p-6" style={{ minHeight: '100%' }}>
               <div className="mx-auto w-full max-w-4xl">
               <div className="mb-6">
-                <h1 className="text-2xl font-bold text-gray-900 mb-4">Лента контента</h1>
+                <div className="flex items-center justify-between mb-4">
+                  <h1 className="text-2xl font-bold text-gray-900">Лента контента</h1>
+                </div>
                 
-                {/* Фильтры по типу контента */}
-                <div className="flex gap-2 mb-4">
+                {/* Фильтры по типу контента и кнопка создания */}
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="flex gap-2 flex-1">
                   <button
                     onClick={() => setContentFilter('all')}
                     className={`px-4 py-2 rounded-lg font-medium transition-all ${
@@ -395,7 +673,33 @@ const PostsPage: React.FC = () => {
                     }`}
                   >
                     Путеводители
-                  </button>
+                    </button>
+                  </div>
+                  
+                  {/* Кнопки создания поста и черновиков */}
+                  <div className="flex items-center gap-2">
+                    {draftsCount > 0 && (
+                      <button
+                        onClick={() => setShowDraftsPanel(true)}
+                        className="flex items-center gap-2 px-4 py-2.5 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg hover:bg-gray-700 transition-all duration-200 relative"
+                        title="Офлайн черновики"
+                      >
+                        <FaCloud className="w-4 h-4" />
+                        <span>Черновики</span>
+                        <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                          {draftsCount}
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setShowCreateModal(true)}
+                      className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-lg shadow-md hover:shadow-lg hover:from-blue-700 hover:to-blue-800 transition-all duration-200 transform hover:scale-105 active:scale-95"
+                      title="Создать новый пост"
+                    >
+                      <FaPlus className="w-4 h-4" />
+                      <span>Создать пост</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -425,7 +729,6 @@ const PostsPage: React.FC = () => {
                               : p
                           ));
                         } catch (error) {
-                          console.error('Ошибка при добавлении реакции:', error);
                         }
                       }}
                       onLike={(postId: string) => {
@@ -460,6 +763,16 @@ const PostsPage: React.FC = () => {
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onPostCreated={handlePostCreated}
+      />
+
+      {/* Панель офлайн черновиков */}
+      <OfflineDraftsPanel
+        isOpen={showDraftsPanel}
+        onClose={() => {
+          setShowDraftsPanel(false);
+          // Обновляем счётчик после закрытия
+          offlinePostsStorage.getDraftsCount().then(setDraftsCount);
+        }}
       />
 
       {/* Модальное окно конструктора постов */}
@@ -572,6 +885,104 @@ const PostsPage: React.FC = () => {
             </div>
           </div>
         </>
+      )}
+
+      {/* Кнопка модерации для админа */}
+      {isAdmin && !showModerationModal && (
+        <button
+          onClick={() => setShowModerationModal(true)}
+          className="fixed right-4 top-20 z-40 bg-orange-500 text-white px-4 py-2 rounded-lg shadow-lg hover:bg-orange-600 transition-colors flex items-center gap-2"
+          title="Модерация постов"
+        >
+          <span>📋</span>
+          <span>Модерация</span>
+          {moderationCount > 0 && (
+            <span className="ml-1 px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">
+              {moderationCount}
+            </span>
+          )}
+        </button>
+      )}
+
+      {/* Модальное окно модерации */}
+      {isAdmin && (
+        <AdminModerationModal
+          isOpen={showModerationModal}
+          onClose={() => setShowModerationModal(false)}
+          contentType="post"
+          onContentApproved={async (contentId) => {
+            console.log('✅ Контент одобрен через onContentApproved, ПРИНУДИТЕЛЬНО обновляем посты...', contentId);
+            
+            // ПРИНУДИТЕЛЬНО перезагружаем посты СРАЗУ и несколько раз для надежности
+            const forceReloadPosts = async (attempt: number = 1) => {
+              try {
+                const params: any = {
+                  limit: 50,
+                  content_type: contentFilter === 'all' ? 'all' : contentFilter,
+                  status: 'active' // ВСЕГДА показываем активные посты после одобрения
+                };
+                
+                console.log(`🔄 Попытка ${attempt}: Принудительная перезагрузка активных постов:`, params);
+                const response = await listPosts(params);
+                if (response.data) {
+                  setPosts(response.data);
+                  console.log(`✅ Посты обновлены (попытка ${attempt}):`, response.data.length, 'постов');
+                  console.log('📝 Обновленные посты:', response.data.map(p => ({
+                    id: p.id,
+                    title: p.title?.substring(0, 30),
+                    status: p.status,
+                    author: p.author_name
+                  })));
+                  
+                  // Проверяем, есть ли одобренный пост в списке
+                  const foundPost = response.data.find(p => 
+                    p.id === contentId || 
+                    p.id?.toString() === contentId?.toString() ||
+                    p.id === `post:${contentId}` ||
+                    p.id === contentId?.toString()
+                  );
+                  
+                  if (foundPost) {
+                    console.log('✅ Одобренный пост найден в списке!', foundPost.id);
+                  } else if (attempt < 5) {
+                    // Если пост не найден, повторяем попытку
+                    console.log(`⚠️ Пост не найден, повторная попытка ${attempt + 1}...`);
+                    setTimeout(() => forceReloadPosts(attempt + 1), 1000);
+                } else {
+                    console.warn('⚠️ Пост не найден после 5 попыток');
+                  }
+                }
+              } catch (error) {
+                console.error(`❌ Ошибка при попытке ${attempt}:`, error);
+                if (attempt < 5) {
+                  setTimeout(() => forceReloadPosts(attempt + 1), 1000);
+                }
+              }
+            };
+            
+            // Первая попытка сразу
+            forceReloadPosts(1);
+            
+            // Дополнительные попытки с задержками
+            setTimeout(() => forceReloadPosts(2), 800);
+            setTimeout(() => forceReloadPosts(3), 1500);
+            setTimeout(() => forceReloadPosts(4), 2500);
+            setTimeout(() => forceReloadPosts(5), 4000);
+            
+            // Обновляем счётчик
+            const counts = getPendingContentCounts();
+            setModerationCount(counts.post);
+          }}
+          onContentRejected={(contentId) => {
+            // Обновляем счётчик после отклонения
+            const counts = getPendingContentCounts();
+            setModerationCount(counts.post);
+          }}
+          onTaskClick={(content) => {
+            // Можно открыть пост для просмотра
+            // setSelectedPost(content.data);
+          }}
+        />
       )}
     </MirrorGradientContainer>
   );

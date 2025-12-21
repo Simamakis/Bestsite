@@ -36,16 +36,24 @@ const transformApiDataToRoute = (apiData: RouteApiData): Route => {
 
 export const getRouteById = async (routeId: string): Promise<Route | null> => {
   try {
-    console.log('🔍 routeService.getRouteById: Запрос маршрута с ID:', routeId);
+    // Проверяем наличие токена перед запросом
+    const token = localStorage.getItem('token');
+    if (!token) {
+      // Для гостей возвращаем null
+      return null;
+    }
+    
     const response = await apiClient.get(`/routes/${routeId}`);
-    console.log('🔍 routeService.getRouteById: Ответ сервера:', response.data);
     
     if (response.data) {
       return transformApiDataToRoute(response.data);
     }
     return null;
-  } catch (error) {
-    console.error('🔍 routeService.getRouteById: Ошибка загрузки маршрута по ID:', error);
+  } catch (error: any) {
+    // Если 401 (Unauthorized) - это нормально для гостей, возвращаем null
+    if (error.response?.status === 401) {
+      return null;
+    }
     return null;
   }
 };
@@ -53,16 +61,24 @@ export const getRouteById = async (routeId: string): Promise<Route | null> => {
 // Функция для получения всех маршрутов
 export const getAllRoutes = async (): Promise<Route[]> => {
   try {
-    console.log('🔍 routeService.getAllRoutes: Запрос всех маршрутов');
+    // Проверяем наличие токена перед запросом
+    const token = localStorage.getItem('token');
+    if (!token) {
+      // Для гостей возвращаем пустой массив
+      return [];
+    }
+    
     const response = await apiClient.get('/routes');
-    console.log('🔍 routeService.getAllRoutes: Ответ сервера:', response.data);
     
     if (response.data && Array.isArray(response.data)) {
       return response.data.map(transformApiDataToRoute);
     }
     return [];
-  } catch (error) {
-    console.error('🔍 routeService.getAllRoutes: Ошибка загрузки маршрутов:', error);
+  } catch (error: any) {
+    // Если 401 (Unauthorized) - это нормально для гостей, возвращаем пустой массив
+    if (error.response?.status === 401) {
+      return [];
+    }
     return [];
   }
 };

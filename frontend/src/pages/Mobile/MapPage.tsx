@@ -1,31 +1,48 @@
-import React, { useEffect, useRef, useState, useCallback, Suspense, lazy } from 'react';
-import FilterTabs from '../../components/Mobile/FilterTabs';
+import React, { useEffect, useState, useCallback } from 'react';
 import MobileMapSettings from '../../components/Mobile/MobileMapSettings';
 import MobileFavoritesPanel from '../../components/Mobile/MobileFavoritesPanel';
-import { MapPin, Star, Compass } from 'lucide-react';
+import { Settings, Search } from 'lucide-react';
 import { markerService } from '../../services/markerService';
 import { MarkerData } from '../../types/marker';
 import { useFavorites } from '../../contexts/FavoritesContext';
 import { useLocation } from 'react-router-dom';
 
-// Lazy load тяжелого компонента карты
-const MapComponent = lazy(() => import('../../components/Map/Map'));
+// Прямой импорт MapComponent (как в десктопной версии) - убираем двойную lazy загрузку
+import MapComponent from '../../components/Map/Map';
 
 const MapPage: React.FC = () => {
   const location = useLocation();
   const [markers, setMarkers] = useState<MarkerData[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedMarkerIdForPopup, setSelectedMarkerIdForPopup] = useState<string | null>(null);
-  const [activeFilter, setActiveFilter] = useState<string>('all');
+  const [flyToCoordinates, setFlyToCoordinates] = useState<[number, number] | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const favorites = useFavorites();
 
-  const tabs = [
-    { id: 'all', label: 'Все', icon: <MapPin className="w-4 h-4" /> },
-    { id: 'favorites', label: 'Избранное', icon: <Star className="w-4 h-4" /> },
-    { id: 'nearby', label: 'Рядом', icon: <Compass className="w-4 h-4" /> },
-  ];
+  // Фильтры и настройки карты (как в десктопной версии)
+  const [draftFilters, setDraftFilters] = useState({
+    categories: [] as string[],
+    radiusOn: false,
+    radius: 10,
+    preset: null as string | null,
+  });
+  const [draftMapSettings, setDraftMapSettings] = useState({
+    mapType: 'light',
+    showTraffic: false,
+    showBikeLanes: false,
+    showHints: true,
+    themeColor: 'green',
+  });
+
+  // Применённые (applied) — то, что реально отображается на карте
+  const [appliedFilters, setAppliedFilters] = useState(draftFilters);
+  const [appliedMapSettings, setAppliedMapSettings] = useState(draftMapSettings);
+
+  useEffect(() => {
+    // Инициализация компонента
+  }, [location.pathname]);
 
   // Загружаем метки
   useEffect(() => {
@@ -39,7 +56,6 @@ const MapPage: React.FC = () => {
           setMarkers(response || []);
         }
       } catch (error) {
-        console.error('Ошибка загрузки меток:', error);
         if (!cancelled) {
           setMarkers([]);
         }
@@ -97,19 +113,52 @@ const MapPage: React.FC = () => {
     // Обработка клика по карте
   }, []);
 
-  // Фильтруем метки в зависимости от активного фильтра
+  // Фильтруем метки в зависимости от применённых фильтров
   const filteredMarkers = React.useMemo(() => {
-    if (activeFilter === 'favorites') {
-      return allMarkers.filter(marker => 
-        favorites?.favoritePlaces?.some(p => p.id === marker.id)
+    let filtered = allMarkers;
+
+    // Фильтр по категориям
+    if (appliedFilters.categories.length > 0) {
+      filtered = filtered.filter(marker =>
+        appliedFilters.categories.includes(marker.category || 'other')
       );
     }
-    if (activeFilter === 'nearby') {
-      // TODO: Реализовать фильтр "Рядом" на основе геолокации
-      return allMarkers;
+
+    // Фильтр по пресету
+    if (appliedFilters.preset === 'user_poi') {
+      // Пользовательские метки
+      filtered = filtered.filter(marker => marker.category === 'user_poi');
     }
-    return allMarkers;
-  }, [allMarkers, activeFilter, favorites]);
+    // TODO: Реализовать другие пресеты (nearby, hot, new, events, interests, routes, blogs)
+
+    return filtered;
+  }, [allMarkers, appliedFilters]);
+
+  // Обработчики для применения и сброса фильтров
+  const handleApply = () => {
+    setAppliedFilters(draftFilters);
+    setAppliedMapSettings(draftMapSettings);
+  };
+
+  const handleReset = () => {
+    const defaultFilters = {
+      categories: [],
+      radiusOn: false,
+      radius: 10,
+      preset: null,
+    };
+    const defaultMapSettings = {
+      mapType: 'light',
+      showTraffic: false,
+      showBikeLanes: false,
+      showHints: true,
+      themeColor: 'green',
+    };
+    setDraftFilters(defaultFilters);
+    setDraftMapSettings(defaultMapSettings);
+    setAppliedFilters(defaultFilters);
+    setAppliedMapSettings(defaultMapSettings);
+  };
 
   // Обработчик открытия настроек из TopBar (через query параметр)
   useEffect(() => {
@@ -122,31 +171,58 @@ const MapPage: React.FC = () => {
     }
   }, [location.search]);
 
+  // Обработка параметра marker - открытие попапа метки и центрирование карты
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const markerId = params.get('marker');
+    
+    if (markerId) {
+      // Ищем метку в загруженных метках или избранных
+      const marker = allMarkers.find(m => m.id === markerId);
+      if (marker) {
+        setSelectedMarkerIdForPopup(markerId);
+        // Центрируем карту на метке
+        setFlyToCoordinates([marker.latitude, marker.longitude]);
+      }
+    } else {
+      // Если параметр marker удалён из URL, закрываем попап
+      setSelectedMarkerIdForPopup(null);
+      setFlyToCoordinates(null);
+    }
+  }, [location.search, allMarkers]);
+
   return (
-    <div className="flex flex-col h-full">
-      <FilterTabs 
-        tabs={tabs} 
-        defaultTab={activeFilter}
-        onTabChange={setActiveFilter}
-      />
+    <div className="absolute inset-0 w-full h-full">
+      {/* Блок настроек и поиска по центру сверху (отступ 3мм от ActionButtons) */}
+      <div 
+        className="absolute left-1/2 transform -translate-x-1/2 z-50 flex items-center gap-2"
+        style={{ top: 'calc(var(--action-buttons-height) + 3px)' }}
+      >
+        {/* Кнопка настроек - такая же как кнопки быстрого выбора */}
+        <button
+          onClick={() => setSettingsOpen(true)}
+          className="bg-gray-100 text-gray-800 border border-gray-200 shadow-lg hover:shadow-xl hover:bg-gray-200 transition-all duration-300 rounded-xl p-3 flex flex-col items-center justify-center gap-2 min-w-[70px] max-w-[70px] h-[70px] relative active:scale-95"
+          title="Настройки карты"
+        >
+          <Settings className="w-5 h-5 text-gray-800" />
+          <span className="text-[10px] font-medium leading-tight text-center text-gray-800">Настройки</span>
+        </button>
+        
+        {/* Поисковая строка */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
+          <input
+            type="text"
+            placeholder="Поиск мест или меток..."
+            className="bg-white rounded-full pl-10 pr-4 py-2 shadow-lg border-2 border-gray-300 min-w-[200px] focus:outline-none focus:ring-2 focus:ring-blue-500"
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+          />
+        </div>
+      </div>
       
-      <MobileMapSettings
-        isOpen={settingsOpen}
-        onClose={() => {
-          setSettingsOpen(false);
-          // Убираем query параметр из URL
-          const params = new URLSearchParams(location.search);
-          params.delete('settings');
-          window.history.replaceState({}, '', `${location.pathname}${params.toString() ? '?' + params.toString() : ''}`);
-        }}
-        activeFilter={activeFilter}
-        onFilterChange={(filter) => {
-          setActiveFilter(filter);
-          setSettingsOpen(false);
-        }}
-      />
-      
-      <div className="flex-1 relative bg-muted min-h-0">
+      {/* Карта занимает весь экран */}
+      <div className="absolute inset-0 w-full h-full">
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
             <div className="text-center">
@@ -155,53 +231,49 @@ const MapPage: React.FC = () => {
             </div>
           </div>
         )}
-        <div className="absolute inset-0 w-full h-full">
-          <Suspense fallback={
-            <div className="absolute inset-0 flex items-center justify-center bg-muted">
-              <div className="text-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-2"></div>
-                <p className="text-sm text-muted-foreground">Загрузка карты...</p>
-              </div>
-            </div>
-          }>
-            <MapComponent
-              center={[55.7558, 37.6173]}
-              zoom={10}
-              markers={filteredMarkers}
-              onMapClick={handleMapClick}
-              selectedMarkerIdForPopup={selectedMarkerIdForPopup}
-              setSelectedMarkerIdForPopup={setSelectedMarkerIdForPopup}
-              onAddToFavorites={handleAddToFavorites}
-              isFavorite={(marker: MarkerData) => {
-                return favorites?.favoritePlaces?.some(p => p.id === marker.id) || false;
-              }}
-              radius={10}
-              mapSettings={{
-                mapType: 'standard',
-                showTraffic: false,
-                showBikeLanes: false,
-                showHints: false,
-                themeColor: 'blue'
-              }}
-              filters={{
-                categories: [],
-                radiusOn: false,
-                radius: 10,
-                preset: null
-              }}
-              searchRadiusCenter={[55.7558, 37.6173]}
-              onSearchRadiusCenterChange={() => {}}
-              onHashtagClickFromPopup={() => {}}
-              onAddToBlog={() => {}}
-              onBoundsChange={() => {}}
-              favoritesCount={favorites?.favoritePlaces?.length || 0}
-              onFavoritesClick={() => {}}
-              selectedMarkerIds={[]}
-              zones={[]}
-            />
-          </Suspense>
-        </div>
+        <MapComponent
+          center={[55.7558, 37.6173]}
+          zoom={10}
+          markers={filteredMarkers}
+          onMapClick={handleMapClick}
+          selectedMarkerIdForPopup={selectedMarkerIdForPopup}
+          setSelectedMarkerIdForPopup={setSelectedMarkerIdForPopup}
+          flyToCoordinates={flyToCoordinates}
+          onAddToFavorites={handleAddToFavorites}
+          isFavorite={(marker: MarkerData) => {
+            return favorites?.favoritePlaces?.some(p => p.id === marker.id) || false;
+          }}
+          radius={appliedFilters.radiusOn ? appliedFilters.radius : 0}
+          mapSettings={appliedMapSettings}
+          filters={appliedFilters}
+          searchRadiusCenter={[55.7558, 37.6173]}
+          onSearchRadiusCenterChange={() => {}}
+          onHashtagClickFromPopup={() => {}}
+          onAddToBlog={() => {}}
+          onBoundsChange={() => {}}
+          favoritesCount={favorites?.favoritePlaces?.length || 0}
+          onFavoritesClick={() => {}}
+          selectedMarkerIds={[]}
+          zones={[]}
+        />
       </div>
+      
+      {/* Настройки карты */}
+      <MobileMapSettings
+        isOpen={settingsOpen}
+        onClose={() => {
+          setSettingsOpen(false);
+          const params = new URLSearchParams(location.search);
+          params.delete('settings');
+          window.history.replaceState({}, '', `${location.pathname}${params.toString() ? '?' + params.toString() : ''}`);
+        }}
+        filters={draftFilters}
+        onFiltersChange={setDraftFilters}
+        mapSettings={draftMapSettings}
+        onMapSettingsChange={setDraftMapSettings}
+        onApply={handleApply}
+        onReset={handleReset}
+      />
       
       {/* Меню избранного */}
       <MobileFavoritesPanel 

@@ -53,10 +53,14 @@ const MobileLayout: React.FC = () => {
         onFavoritesClick={handleFavoritesClick}
       />
       
-      {showActions && <ActionButtons onFavoritesClick={handleFavoritesClick} />}
-      
-      <main className="flex-1 overflow-y-auto pb-bottom-nav">
+      <main className="flex-1 overflow-hidden pb-bottom-nav relative">
         <Outlet />
+        {/* Кнопки быстрого выбора поверх карты */}
+        {showActions && (
+          <div className="absolute top-0 left-0 right-0 z-40">
+            <ActionButtons onFavoritesClick={handleFavoritesClick} />
+          </div>
+        )}
       </main>
       
       <BottomNavigation />

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useFavorites } from '../contexts/FavoritesContext';
+import { offlineContentStorage } from '../services/offlineContentStorage';
 
 // Типы для системы достижений
 export interface Achievement {
@@ -241,6 +242,63 @@ const ALL_ACHIEVEMENTS: Achievement[] = [
     unlocked: false,
     xpReward: 300,
   },
+
+  // === ДОСТИЖЕНИЯ ЗА ОФЛАЙН-КОНТЕНТ ===
+  {
+    id: 'offline_first',
+    title: 'Офлайн-пионер',
+    description: 'Создан первый черновик офлайн',
+    icon: 'cloud',
+    category: 'special',
+    rarity: 'common',
+    progress: { current: 0, target: 1 },
+    unlocked: false,
+    xpReward: 50,
+  },
+  {
+    id: 'offline_creator',
+    title: 'Офлайн-создатель',
+    description: 'Создано 10 черновиков офлайн',
+    icon: 'cloud-upload',
+    category: 'special',
+    rarity: 'rare',
+    progress: { current: 0, target: 10 },
+    unlocked: false,
+    xpReward: 150,
+  },
+  {
+    id: 'offline_master',
+    title: 'Мастер офлайн-режима',
+    description: 'Создано 50 черновиков офлайн',
+    icon: 'cloud-download',
+    category: 'special',
+    rarity: 'epic',
+    progress: { current: 0, target: 50 },
+    unlocked: false,
+    xpReward: 300,
+  },
+  {
+    id: 'offline_legend',
+    title: 'Легенда офлайна',
+    description: 'Создано 100 черновиков офлайн',
+    icon: 'cloud-check',
+    category: 'special',
+    rarity: 'legendary',
+    progress: { current: 0, target: 100 },
+    unlocked: false,
+    xpReward: 500,
+  },
+  {
+    id: 'offline_all_types',
+    title: 'Универсальный офлайн-автор',
+    description: 'Созданы черновики всех типов: пост, метка, маршрут, событие',
+    icon: 'star',
+    category: 'special',
+    rarity: 'epic',
+    progress: { current: 0, target: 4 },
+    unlocked: false,
+    xpReward: 250,
+  },
 ];
 
 // Моковые данные пользователя для тестирования
@@ -294,16 +352,20 @@ export const useAchievements = () => {
   const { user } = useAuth();
   const favorites = useFavorites();
   const [achievements, setAchievements] = useState<Achievement[]>(ALL_ACHIEVEMENTS);
+  const prevStatsRef = useRef<string>('');
 
-  // Функция для получения статистики избранного
-  const getFavoritesStats = () => {
+  // Функция для получения статистики избранного (мемоизированная)
+  const favoritesStats = useMemo(() => {
+    if (!favorites?.getFavoritesStats) {
+      return { places: 0, events: 0 };
+    }
     const stats = favorites.getFavoritesStats();
     return {
       places: (stats as any).places || 0,
       events: (stats as any).events || 0,
       // routes и blogs удалены из системы
     };
-  };
+  }, [favorites?.getFavoritesStats]);
 
   // Функция для получения прогресса достижения
   const getAchievementProgress = (achievementId: string) => {
@@ -387,6 +449,16 @@ export const useAchievements = () => {
 
   // Обновление достижений на основе статистики
   useEffect(() => {
+    // Создаем строку для сравнения статистики
+    const statsKey = JSON.stringify(favoritesStats);
+    
+    // Если статистика не изменилась, не обновляем
+    if (prevStatsRef.current === statsKey) {
+      return;
+    }
+    
+    prevStatsRef.current = statsKey;
+    
     const updatedAchievements = ALL_ACHIEVEMENTS.map(achievement => {
       let currentProgress = 0;
       let unlocked = false;
@@ -531,8 +603,91 @@ export const useAchievements = () => {
       };
     });
 
-    setAchievements(updatedAchievements);
-  }, [favorites]);
+    // Обновляем только если достижения действительно изменились
+    setAchievements(prevAchievements => {
+      // Проверяем, изменились ли достижения
+      const hasChanges = updatedAchievements.some((newAch, index) => {
+        const oldAch = prevAchievements[index];
+        return !oldAch || 
+               oldAch.unlocked !== newAch.unlocked || 
+               oldAch.progress.current !== newAch.progress.current;
+      });
+      
+      // Возвращаем новые только если есть изменения
+      return hasChanges ? updatedAchievements : prevAchievements;
+    });
+  }, [favoritesStats]); // Зависим от мемоизированной статистики
+
+  // Обновление достижений за офлайн-контент
+  useEffect(() => {
+    if (!user) return;
+
+    const loadOfflineStats = async () => {
+      try {
+        await offlineContentStorage.init();
+        const allDrafts = await offlineContentStorage.getAllDrafts();
+        
+        const totalDrafts = allDrafts.length;
+        const contentTypeSet = new Set(allDrafts.map(d => d.contentType));
+        const uniqueTypes = contentTypeSet.size;
+
+        setAchievements(prevAchievements => {
+          return prevAchievements.map(achievement => {
+            let currentProgress = achievement.progress.current;
+            let unlocked = achievement.unlocked;
+
+            switch (achievement.id) {
+              case 'offline_first':
+                currentProgress = Math.min(totalDrafts, 1);
+                unlocked = totalDrafts >= 1;
+                break;
+              case 'offline_creator':
+                currentProgress = totalDrafts;
+                unlocked = totalDrafts >= 10;
+                break;
+              case 'offline_master':
+                currentProgress = totalDrafts;
+                unlocked = totalDrafts >= 50;
+                break;
+              case 'offline_legend':
+                currentProgress = totalDrafts;
+                unlocked = totalDrafts >= 100;
+                break;
+              case 'offline_all_types':
+                currentProgress = uniqueTypes;
+                unlocked = uniqueTypes >= 4; // post, marker, route, event
+                break;
+              default:
+                // Сохраняем текущие значения для других достижений
+                const existing = prevAchievements.find(a => a.id === achievement.id);
+                if (existing) {
+                  currentProgress = existing.progress.current;
+                  unlocked = existing.unlocked;
+                }
+                break;
+            }
+
+            // Обновляем только если изменилось
+            if (achievement.progress.current !== currentProgress || achievement.unlocked !== unlocked) {
+              return {
+                ...achievement,
+                progress: { ...achievement.progress, current: currentProgress },
+                unlocked
+              };
+            }
+
+            return achievement;
+          });
+        });
+      } catch (error) {
+        console.error('Ошибка загрузки статистики офлайн-черновиков:', error);
+      }
+    };
+
+    loadOfflineStats();
+    
+    // Обновляем при изменении пользователя
+  }, [user]);
 
   return {
     achievements,

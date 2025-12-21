@@ -1,5 +1,53 @@
 import pool from '../../db.js';
 import { isWithinRussiaBounds } from '../middleware/russiaValidation.js';
+import fetch from 'node-fetch';
+
+// Функция геокодирования адреса через Yandex Geocoder
+async function geocodeAddress(address) {
+  if (!address || typeof address !== 'string' || address.trim().length === 0) {
+    return null;
+  }
+
+  try {
+    const yandexApiKey = process.env.VITE_YANDEX_MAPS_API_KEY || process.env.YANDEX_MAPS_API_KEY;
+    if (!yandexApiKey) {
+      console.warn('Yandex Maps API key not found, skipping geocoding');
+      return null;
+    }
+
+    const url = `https://geocode-maps.yandex.ru/1.x/?apikey=${yandexApiKey}&format=json&geocode=${encodeURIComponent(address)}&lang=ru_RU&results=1`;
+    
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'Geoblog/1.0'
+      },
+      signal: AbortSignal.timeout(5000) // 5 секунд таймаут
+    });
+
+    if (!response.ok) {
+      console.warn(`Yandex Geocoder error: ${response.status}`);
+      return null;
+    }
+
+    const data = await response.json();
+    
+    if (data?.response?.GeoObjectCollection?.featureMember?.length > 0) {
+      const geoObject = data.response.GeoObjectCollection.featureMember[0].GeoObject;
+      const pos = geoObject.Point.pos.split(' ').map(Number); // 'lon lat'
+      const [longitude, latitude] = pos;
+      
+      // Проверяем, что координаты в пределах РФ
+      if (isWithinRussiaBounds(latitude, longitude)) {
+        return { latitude, longitude };
+      }
+    }
+    
+    return null;
+  } catch (error) {
+    console.error('Geocoding error:', error);
+    return null;
+  }
+}
 
 // Создание события
 export const createEvent = async (req, res) => {
@@ -33,22 +81,76 @@ export const createEvent = async (req, res) => {
     longitude
   } = req.body;
 
-  const creator_id = req.user.id;
+  // Поддерживаем создание событий для неавторизованных пользователей (отложенная модерация)
+  const creator_id = req.user?.id || null;
 
   try {
-    // Получаем имя создателя
-    const userResult = await pool.query(
-      'SELECT username FROM users WHERE id = $1',
-      [creator_id]
-    );
-    const author_name = userResult.rows[0]?.username || 'Неизвестный автор';
+    // Получаем имя создателя (если пользователь авторизован)
+    let author_name = 'Гость';
+    if (creator_id) {
+      const userResult = await pool.query(
+        'SELECT username FROM users WHERE id = $1',
+        [creator_id]
+      );
+      author_name = userResult.rows[0]?.username || 'Неизвестный автор';
+    }
+    
+    // Проверяем роль пользователя - только админ может создавать сразу активные события
+    let finalStatus = 'pending'; // По умолчанию все требуют модерации
+    if (creator_id) {
+      const userResult = await pool.query('SELECT role FROM users WHERE id = $1', [creator_id]);
+      const userRole = userResult.rows[0]?.role || 'registered';
+      if (userRole === 'admin') {
+        // Админ может создать сразу активное событие
+        finalStatus = status || 'active';
+      } else {
+        // Обычные пользователи создают со статусом 'pending'
+        finalStatus = 'pending';
+      }
+    } else {
+      // Гости всегда создают со статусом 'pending'
+      finalStatus = 'pending';
+    }
+
+    // Геокодирование: если координаты не указаны (null, undefined, 0, 0) или невалидны, но есть location, пытаемся геокодировать
+    let finalLatitude = latitude;
+    let finalLongitude = longitude;
+    
+    // Проверяем, что координаты валидны (не null, не undefined, не 0,0, и в пределах РФ)
+    const hasValidCoordinates = 
+      finalLatitude != null && 
+      finalLongitude != null && 
+      !isNaN(finalLatitude) && 
+      !isNaN(finalLongitude) &&
+      finalLatitude !== 0 && 
+      finalLongitude !== 0 &&
+      isWithinRussiaBounds(finalLatitude, finalLongitude);
+    
+    // Если координаты невалидны, но есть location, пытаемся геокодировать
+    if (!hasValidCoordinates && location) {
+      const geocoded = await geocodeAddress(location);
+      if (geocoded) {
+        finalLatitude = geocoded.latitude;
+        finalLongitude = geocoded.longitude;
+        console.log(`✅ Геокодирование успешно для "${location}": [${finalLatitude}, ${finalLongitude}]`);
+      } else {
+        console.warn(`⚠️ Не удалось геокодировать адрес "${location}"`);
+        // Оставляем null - событие будет создано без координат
+        finalLatitude = null;
+        finalLongitude = null;
+      }
+    } else if (!hasValidCoordinates) {
+      // Если координаты невалидны и нет location, оставляем null
+      finalLatitude = null;
+      finalLongitude = null;
+    }
 
     const result = await pool.query(
       `INSERT INTO events (
         creator_id, title, description, event_type, start_datetime, end_datetime, 
         location, category, max_participants, is_public, photo_urls, hashtags, 
         author_name, created_at, updated_at, participants_count, likes_count, comments_count,
-        timezone, price, is_recurring, recurrence_rule, cover_image_url, requires_approval, status,
+        timezone, price, is_recurring, recurrence_rule, cover_image_url, requires_approval, finalStatus,
         external_id, external_source, external_url, image_url, attendees_count, organizer, latitude, longitude
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW(), 0, 0, 0,
@@ -57,12 +159,30 @@ export const createEvent = async (req, res) => {
       [
         creator_id, title, description, event_type, start_datetime, end_datetime, 
         location, category, max_participants, is_public, photo_urls, hashtags, author_name,
-        timezone, price, is_recurring, recurrence_rule, cover_image_url, requires_approval, status,
-        external_id, external_source, external_url, image_url, attendees_count, organizer, latitude, longitude
+        timezone, price, is_recurring, recurrence_rule, cover_image_url, requires_approval, finalStatus,
+        external_id, external_source, external_url, image_url, attendees_count, organizer, finalLatitude, finalLongitude
       ]
     );
 
-    res.status(201).json(result.rows[0]);
+    const createdEvent = result.rows[0];
+
+    // Автоматический анализ ИИ только для событий на модерации (pending)
+    // Админские события (active) не требуют анализа
+    if (finalStatus === 'pending') {
+      try {
+        const { autoAnalyzeContent } = await import('../middleware/autoModeration.js');
+        autoAnalyzeContent('events', createdEvent.id, createdEvent).catch(err => {
+          console.error('Ошибка автоматического анализа события:', err);
+        });
+      } catch (err) {
+        // Игнорируем ошибки импорта/анализа
+        console.warn('Не удалось запустить автоматический анализ события:', err.message);
+      }
+    } else {
+      console.log('✅ Событие создано админом, модерация не требуется');
+    }
+
+    res.status(201).json(createdEvent);
   } catch (error) {
     res.status(500).json({ message: 'Ошибка сервера при создании события.' });
   }
@@ -71,16 +191,42 @@ export const createEvent = async (req, res) => {
 // Получение всех событий
 export const getEvents = async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT e.*, e.is_user_modified, e.used_in_blogs, u.username as creator_name 
-      FROM events e 
-      LEFT JOIN users u ON e.creator_id = u.id 
-      WHERE e.is_public = true OR e.creator_id = $1
-      ORDER BY e.start_datetime ASC
-    `, [req.user?.userId || null]);
+    const { status, pending } = req.query;
+    const userId = req.user?.id || req.user?.userId || null;
+    
+    let query;
+    let params;
+    
+    // Если запрашиваются события на модерации
+    if (pending === 'true' || status === 'pending') {
+      query = `
+        SELECT e.*, e.is_user_modified, e.used_in_blogs, u.username as creator_name 
+        FROM events e 
+        LEFT JOIN users u ON e.creator_id = u.id 
+        WHERE e.status = 'pending'
+        ORDER BY e.created_at DESC
+      `;
+      params = [];
+    } else {
+      // Обычные события (только активные и публичные)
+      query = `
+        SELECT e.*, e.is_user_modified, e.used_in_blogs, u.username as creator_name 
+        FROM events e 
+        LEFT JOIN users u ON e.creator_id = u.id 
+        WHERE (e.is_public = true AND (e.status = 'active' OR e.status IS NULL)) 
+           OR e.creator_id = $1
+        ORDER BY e.start_datetime ASC
+      `;
+      params = [userId];
+    }
 
-    // Фильтруем события только в пределах РФ
+    const result = await pool.query(query, params);
+
+    // Фильтруем события только в пределах РФ (кроме событий на модерации)
     const russiaEvents = result.rows.filter(event => {
+      if (event.status === 'pending') {
+        return true; // События на модерации показываем все
+      }
       if (event.latitude && event.longitude) {
         return isWithinRussiaBounds(event.latitude, event.longitude);
       }
@@ -89,6 +235,7 @@ export const getEvents = async (req, res) => {
 
     res.json(russiaEvents);
   } catch (error) {
+    console.error('Ошибка получения событий:', error);
     res.status(500).json({ message: 'Ошибка сервера при получении событий.' });
   }
 };
@@ -98,12 +245,28 @@ export const getEventById = async (req, res) => {
   const { id } = req.params;
 
   try {
-    const result = await pool.query(`
-      SELECT e.*, e.is_user_modified, e.used_in_blogs, u.username as creator_name 
-      FROM events e 
-      LEFT JOIN users u ON e.creator_id = u.id 
-      WHERE e.id = $1
-    `, [id]);
+    // Проверяем, является ли ID числом (старый формат) или UUID
+    const isNumeric = /^\d+$/.test(id);
+    
+    let result;
+    if (isNumeric) {
+      // Если ID числовой, ищем по старому формату (может быть external_id или другой числовой идентификатор)
+      // Сначала пробуем найти по id как числу
+      result = await pool.query(`
+        SELECT e.*, e.is_user_modified, e.used_in_blogs, u.username as creator_name 
+        FROM events e 
+        LEFT JOIN users u ON e.creator_id = u.id 
+        WHERE e.id::text = $1 OR e.external_id::text = $1
+      `, [id]);
+    } else {
+      // Если ID не числовой, ищем как UUID
+      result = await pool.query(`
+        SELECT e.*, e.is_user_modified, e.used_in_blogs, u.username as creator_name 
+        FROM events e 
+        LEFT JOIN users u ON e.creator_id = u.id 
+        WHERE e.id = $1
+      `, [id]);
+    }
 
     if (result.rows.length === 0) {
       return res.status(404).json({ message: 'Событие не найдено.' });
@@ -111,6 +274,14 @@ export const getEventById = async (req, res) => {
 
     res.json(result.rows[0]);
   } catch (error) {
+    console.error('Ошибка получения события:', error);
+    // Если ошибка связана с форматом UUID, возвращаем 400
+    if (error.message && error.message.includes('invalid input syntax for type uuid')) {
+      return res.status(400).json({ 
+        message: 'Неверный формат ID события.',
+        error: 'Invalid event ID format'
+      });
+    }
     res.status(500).json({ message: 'Ошибка сервера при получении события.' });
   }
 };
@@ -154,6 +325,82 @@ export const searchExternalEvents = async (req, res) => {
 };
 
 // Обновление события
+// Одобрение события (модерация)
+export const approveEvent = async (req, res) => {
+  const { id } = req.params;
+  const userId = req.user?.id || req.user?.userId;
+
+  try {
+    // Проверяем права администратора
+    const userResult = await pool.query('SELECT role FROM users WHERE id = $1', [userId]);
+    if (userResult.rows.length === 0 || userResult.rows[0].role !== 'admin') {
+      return res.status(403).json({ message: 'Требуются права администратора.' });
+    }
+
+    const result = await pool.query(
+      `UPDATE events 
+       SET status = 'active', 
+           is_public = true,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Событие не найдено.' });
+    }
+
+    res.json({ 
+      message: 'Событие одобрено и опубликовано.',
+      event: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Ошибка одобрения события:', error);
+    res.status(500).json({ message: 'Ошибка сервера при одобрении события.' });
+  }
+};
+
+// Отклонение события (модерация)
+export const rejectEvent = async (req, res) => {
+  const { id } = req.params;
+  const { reason } = req.body || {};
+  const userId = req.user?.id || req.user?.userId;
+
+  try {
+    // Проверяем права администратора
+    const userResult = await pool.query('SELECT role FROM users WHERE id = $1', [userId]);
+    if (userResult.rows.length === 0 || userResult.rows[0].role !== 'admin') {
+      return res.status(403).json({ message: 'Требуются права администратора.' });
+    }
+
+    const result = await pool.query(
+      `UPDATE events 
+       SET status = 'rejected', 
+           is_public = false,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Событие не найдено.' });
+    }
+
+    // TODO: Сохранить причину отклонения в отдельной таблице или поле
+
+    res.json({ 
+      message: 'Событие отклонено.',
+      event: result.rows[0],
+      reason: reason || 'Не указана'
+    });
+  } catch (error) {
+    console.error('Ошибка отклонения события:', error);
+    res.status(500).json({ message: 'Ошибка сервера при отклонении события.' });
+  }
+};
+
 export const updateEvent = async (req, res) => {
   const { id } = req.params;
   const {
@@ -167,7 +414,10 @@ export const updateEvent = async (req, res) => {
     is_public,
     photo_urls,
     hashtags,
-    event_type
+    event_type,
+    cover_image_url,
+    image_url,
+    status
   } = req.body;
 
   try {
@@ -181,9 +431,23 @@ export const updateEvent = async (req, res) => {
       return res.status(404).json({ message: 'Событие не найдено.' });
     }
 
-    if (eventResult.rows[0].creator_id !== req.user.id) {
-      return res.status(403).json({ message: 'Нет прав для редактирования этого события.' });
+    // Разрешаем редактирование всем авторизованным пользователям (можно изменить на проверку creator_id)
+    // if (eventResult.rows[0].creator_id !== req.user.id) {
+    //   return res.status(403).json({ message: 'Нет прав для редактирования этого события.' });
+    // }
+
+    // Обрабатываем photo_urls: если это массив, преобразуем в строку или массив PostgreSQL
+    let finalPhotoUrls = photo_urls;
+    if (Array.isArray(photo_urls)) {
+      // Если массив, сохраняем как массив PostgreSQL
+      finalPhotoUrls = photo_urls;
+    } else if (typeof photo_urls === 'string') {
+      // Если строка, оставляем как есть
+      finalPhotoUrls = photo_urls;
     }
+
+    // Определяем главное фото: cover_image_url имеет приоритет над image_url
+    const finalCoverImageUrl = cover_image_url || image_url || null;
 
     const result = await pool.query(
       `UPDATE events SET 
@@ -198,14 +462,19 @@ export const updateEvent = async (req, res) => {
         photo_urls = COALESCE($9, photo_urls),
         hashtags = COALESCE($10, hashtags),
         event_type = COALESCE($11, event_type),
+        cover_image_url = COALESCE($12, cover_image_url),
+        image_url = COALESCE($13, image_url),
+        status = COALESCE($14, status),
         updated_at = NOW()
-      WHERE id = $12 RETURNING *`,
+      WHERE id = $15 RETURNING *`,
       [title, description, start_datetime, end_datetime, location, category, 
-       max_participants, is_public, photo_urls, hashtags, event_type, id]
+       max_participants, is_public, finalPhotoUrls, hashtags, event_type, 
+       finalCoverImageUrl, finalCoverImageUrl, status, id]
     );
 
     res.json(result.rows[0]);
   } catch (error) {
+    console.error('Ошибка обновления события:', error);
     res.status(500).json({ message: 'Ошибка сервера при обновлении события.' });
   }
 };

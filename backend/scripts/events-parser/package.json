@@ -8,9 +8,10 @@
     "parse": "node index.js"
   },
   "dependencies": {
-    "inquirer": "^8.2.6",
-    "chalk": "^4.1.2",
     "axios": "^1.6.0",
+    "chalk": "^4.1.2",
+    "dotenv": "^16.6.1",
+    "inquirer": "^8.2.6",
     "pg": "^8.11.3"
   },
   "keywords": [

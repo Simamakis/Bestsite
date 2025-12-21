@@ -27,7 +27,6 @@ const ActivityPage: React.FC = () => {
           setActivities(response.data || []);
         }
       } catch (error) {
-        console.error('Ошибка загрузки активности:', error);
         if (!cancelled) {
           setActivities([]);
         }

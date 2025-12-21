@@ -56,6 +56,8 @@
     /* Высота навигации */
     --nav-height: 64px;
     --bottom-nav-height: 72px;
+    /* Высота ActionButtons (70px кнопка + 24px padding + 12px отступ = 106px) */
+    --action-buttons-height: 106px;
     
     /* Градиенты */
     --gradient-primary: linear-gradient(135deg, hsl(210 85% 55%), hsl(195 90% 65%));
@@ -75,6 +77,41 @@
     --mobile-card: 0 0% 100%;
     --mobile-card-foreground: 215 25% 15%;
     --mobile-primary: 210 85% 55%;
+    
+    /* Glassmorphism переменные - основано на MapActionButtons.css */
+    --glass-bg: rgba(255, 255, 255, 0.1);
+    --glass-bg-gradient: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+    --glass-bg-hover: rgba(255, 255, 255, 0.15);
+    --glass-bg-active: rgba(59, 130, 246, 0.3);
+    --glass-border: rgba(255, 255, 255, 0.2);
+    --glass-border-hover: rgba(255, 255, 255, 0.3);
+    --glass-border-active: rgba(59, 130, 246, 0.6);
+    --glass-blur: blur(10px) saturate(180%);
+    --glass-radius: 20px;
+    --glass-radius-small: 12px;
+    --glass-radius-large: 24px;
+    --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    --glass-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.2);
+    --glass-shadow-active: 0 4px 12px rgba(59, 130, 246, 0.3);
+    --glass-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    --glass-text: rgba(0, 0, 0, 0.8);
+    --glass-text-light: rgba(0, 0, 0, 0.6);
+    --glass-accent: rgba(59, 130, 246, 1);
+    --glass-danger: rgba(239, 68, 68, 1);
+    --glass-success: rgba(34, 197, 94, 1);
+    
+    /* Темная тема для glassmorphism */
+    --glass-dark-bg: rgba(0, 0, 0, 0.1);
+    --glass-dark-bg-gradient: linear-gradient(135deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.1) 100%);
+    --glass-dark-bg-hover: rgba(255, 255, 255, 0.05);
+    --glass-dark-border: rgba(255, 255, 255, 0.1);
+    --glass-dark-border-hover: rgba(255, 255, 255, 0.2);
+    --glass-dark-text: rgba(255, 255, 255, 0.9);
+    --glass-dark-text-light: rgba(255, 255, 255, 0.7);
+    
+    /* Fallback для старых браузеров */
+    --glass-fallback-bg: rgba(255, 255, 255, 0.85);
+    --glass-fallback-dark-bg: rgba(0, 0, 0, 0.75);
     --mobile-primary-foreground: 0 0% 100%;
     --mobile-secondary: 155 65% 50%;
     --mobile-secondary-foreground: 0 0% 100%;
@@ -234,6 +271,15 @@
 /* Исправляем проблему с иконками маркеров */
 .leaflet-default-icon-path {
   background-image: url(https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png);
+}
+
+/* Временная метка должна быть видна поверх overlay */
+.temp-marker-icon {
+  z-index: 3000 !important;
+}
+
+.leaflet-marker-icon.temp-marker-icon {
+  z-index: 3000 !important;
 }
 
 .leaflet-marker-icon.marker-icon,

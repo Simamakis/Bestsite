@@ -486,13 +486,6 @@ const BookView: React.FC<BookViewProps> = ({
   book, 
   onClose
 }) => {
-  console.log('📖 BookView рендерится!', {
-    book,
-    blogsCount: book?.blogs?.length,
-    firstBlog: book?.blogs?.[0],
-    constructor_data: book?.blogs?.[0]?.constructor_data
-  });
-
   const [currentBlogIndex, setCurrentBlogIndex] = useState(0);
   const [currentParagraphIndex, setCurrentParagraphIndex] = useState(0);
   // const [currentRating] = useState(0);
@@ -514,18 +507,6 @@ const BookView: React.FC<BookViewProps> = ({
 
   const currentBlog = book.blogs[currentBlogIndex];
   const currentParagraph = currentBlog?.constructor_data?.paragraphs?.[currentParagraphIndex];
-
-  console.log('📖 BookView текущее состояние:', {
-    currentBlogIndex,
-    currentParagraphIndex,
-    currentBlog: currentBlog?.title,
-    hasConstructorData: !!currentBlog?.constructor_data,
-    paragraphsCount: currentBlog?.constructor_data?.paragraphs?.length || 0,
-    currentParagraph,
-    paragraphState: currentParagraph?.state,
-    paragraphStateType: currentParagraph?.state?.type,
-    paragraphStateData: currentParagraph?.state?.data
-  });
 
   // Автовыбор первого абзаца с хукoм при смене блога
   useEffect(() => {
@@ -580,7 +561,6 @@ const BookView: React.FC<BookViewProps> = ({
         }
         
         if (!markerId) {
-          console.warn('⚠️ BookView: markerId не найден в data:', data);
           return null;
         }
         
@@ -610,9 +590,7 @@ const BookView: React.FC<BookViewProps> = ({
           routeId = (data as any).id || (data as any).route_id || (data as any).routeId;
         }
         
-        console.log('🔍 BookView: routeId=', routeId, 'from data:', data);
         if (!routeId) {
-          console.warn('⚠️ BookView: routeId не найден в data:', data);
           return null;
         }
         return (
@@ -633,9 +611,7 @@ const BookView: React.FC<BookViewProps> = ({
 
       case 'event': {
         const eventId = data?.id || data?.event_id || (typeof data === 'string' ? data : null);
-        console.log('🔍 BookView: eventId=', eventId);
         if (!eventId) {
-          console.warn('⚠️ BookView: eventId не найден в data:', data);
           return null;
         }
         return (
@@ -655,7 +631,6 @@ const BookView: React.FC<BookViewProps> = ({
       }
 
       default:
-        console.warn('⚠️ BookView: неизвестный тип state:', type);
         return null;
     }
   };
@@ -698,7 +673,6 @@ const BookView: React.FC<BookViewProps> = ({
             <InteractiveContent>
               {(() => {
                 const content = renderInteractiveContent();
-                console.log('🎨 BookView renderInteractiveContent вернул:', content);
                 if (content) {
                   return content;
                 }

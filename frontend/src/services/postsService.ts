@@ -32,6 +32,8 @@ export interface PostDTO {
   content_type?: 'post' | 'guide';
   // Данные конструктора для путеводителей (из блогов)
   constructor_data?: any;
+  // Статус модерации
+  status?: 'pending' | 'active' | 'rejected' | 'revision' | 'hidden';
 }
 
 export interface ReplyDTO {
@@ -120,6 +122,7 @@ export const listPosts = async (params: {
   search?: string;
   sort?: string;
   content_type?: 'post' | 'guide' | 'all'; // Фильтр по типу контента
+  status?: string; // Фильтр по статусу (для админа)
 }): Promise<ListPostsResponse> => {
   try {
     // Загружаем посты и блоги параллельно
@@ -129,7 +132,8 @@ export const listPosts = async (params: {
           limit: params.limit || 50,
           offset: params.offset || 0,
           search: params.search,
-          sort: params.sort
+          sort: params.sort,
+          status: params.status // Передаём статус для админа
         }
       }),
       apiClient.get('/blogs', {
@@ -224,8 +228,35 @@ export const listPosts = async (params: {
 
 export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
   try {
+    // Проверяем токен и его валидность
     const token = localStorage.getItem('token');
-    if (!token) {
+    let isValidToken = false;
+    
+    if (token) {
+      try {
+        // Парсим токен и проверяем, не истёк ли он
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        const now = Math.floor(Date.now() / 1000);
+        
+        // Проверяем срок действия токена
+        if (payload.exp && payload.exp >= now) {
+          isValidToken = true;
+        } else {
+          // Токен истёк, удаляем его
+          console.warn('⚠️ Токен истёк при создании поста, удаляем из localStorage');
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+        }
+      } catch (error) {
+        // Токен невалидный, удаляем его
+        console.warn('⚠️ Токен невалидный при создании поста, удаляем из localStorage:', error);
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+      }
+    }
+    
+    // Если токена нет или он невалидный, создаём как гость
+    if (!token || !isValidToken) {
       const { saveDraft } = await import('./guestDrafts');
       const draft = saveDraft('post', data);
       
@@ -262,6 +293,109 @@ export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
   };
     }
 
+    // Проверяем, является ли пользователь админом
+    let isAdmin = false;
+    try {
+      const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+      if (userStr) {
+        const user = JSON.parse(userStr);
+        isAdmin = user?.role === 'admin';
+      }
+    } catch (e) {
+      // Игнорируем ошибку парсинга
+    }
+
+    // Для не-админов сохраняем локально на модерацию
+    if (!isAdmin) {
+      const { savePendingContent } = await import('./localModerationStorage');
+      const { analyzeContentWithAI } = await import('./aiModerationService');
+      
+      const pendingId = `pending_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const authorName = (() => {
+        try {
+          const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+          if (userStr) {
+            const user = JSON.parse(userStr);
+            return user?.username || user?.email || 'Пользователь';
+          }
+        } catch {}
+        return 'Пользователь';
+      })();
+      
+      const authorId = (() => {
+        try {
+          const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+          if (userStr) {
+            const user = JSON.parse(userStr);
+            return user?.id;
+          }
+        } catch {}
+        return undefined;
+      })();
+
+      // Сохраняем локально
+      savePendingContent({
+        id: pendingId,
+        type: 'post',
+        data: {
+          title: data.title,
+          body: data.body,
+          route_id: data.route_id,
+          marker_id: data.marker_id,
+          event_id: data.event_id,
+          photo_urls: data.photo_urls,
+          template: data.template,
+          content_type: data.content_type,
+          constructor_data: data.constructor_data,
+          payload: data.payload,
+        },
+        created_at: new Date().toISOString(),
+        author_id: authorId,
+        author_name: authorName,
+      });
+
+      // Запускаем ИИ-анализ асинхронно
+      analyzeContentWithAI('post', pendingId, {
+        title: data.title,
+        body: data.body,
+        photo_urls: data.photo_urls,
+      }).catch(err => 
+        console.error('Ошибка ИИ-анализа поста:', err)
+      );
+
+      // Возвращаем пост с флагом "на модерации"
+      const pendingPost: PostDTO = {
+        id: pendingId,
+        title: data.title || 'Без заголовка',
+        body: data.body || '',
+        author_id: authorId || 'unknown',
+        author_name: authorName,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        likes_count: 0,
+        comments_count: 0,
+        is_liked: false,
+        reactions: [],
+        route_id: data.route_id,
+        marker_id: data.marker_id,
+        event_id: data.event_id,
+        photo_urls: data.photo_urls,
+        attached_snapshot: data.payload?.snapshot as any,
+        status: 'pending' as const, // Статус "на модерации"
+        content_type: data.content_type,
+        constructor_data: data.constructor_data,
+      };
+      
+      // Показываем сообщение пользователю о том, что пост отправлен на модерацию
+      setTimeout(() => {
+        alert('✅ Пост создан и отправлен на модерацию. После одобрения администратором он будет опубликован.');
+      }, 100);
+      
+      return pendingPost;
+    }
+
+    // Для админов сохраняем сразу в БД
+    // Backend сам определит статус (active для админов)
     const response = await apiClient.post('/posts', {
       title: data.title,
       body: data.body,
@@ -274,6 +408,31 @@ export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
       constructor_data: data.constructor_data,
       payload: data.payload
     });
+
+    // Если ответ пустой (401) - сохраняем как черновик локально
+    if (!response.data) {
+      const { saveDraft } = await import('./guestDrafts');
+      const draft = saveDraft('post', data);
+      return {
+        id: `draft:${draft.id}`,
+        title: data.title || 'Без заголовка',
+        body: data.body || '',
+        author_id: 'guest',
+        author_name: 'Гость',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        likes_count: 0,
+        comments_count: 0,
+        is_liked: false,
+        reactions: [],
+        route_id: data.route_id,
+        marker_id: data.marker_id,
+        event_id: data.event_id,
+        photo_urls: data.photo_urls,
+        attached_snapshot: data.payload?.snapshot as any,
+        is_draft: true,
+      };
+    }
 
     const post = response.data;
     
@@ -300,14 +459,13 @@ export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
             hasPhoto: !!(data.photo_urls && (Array.isArray(data.photo_urls) ? data.photo_urls.length > 0 : data.photo_urls)),
             hasMarker: !!data.marker_id,
             userId,
-          }).catch(err => console.error('Gamification error:', err));
+          }).catch(() => {});
         }
       }, 0);
     }
 
     return post;
   } catch (error) {
-    console.error('Ошибка при создании поста:', error);
     throw error;
   }
 };
@@ -354,7 +512,6 @@ export const toggleReaction = async (postId: string, emoji: string): Promise<Pos
     const response = await apiClient.post(`/posts/${postId}/reactions`, { emoji });
     return response.data;
   } catch (error) {
-    console.error('Ошибка при добавлении реакции:', error);
     // В случае ошибки просто логируем, оптимистичное обновление уже сделано
     throw error;
   }
@@ -366,7 +523,6 @@ export const getPostReactions = async (postId: string): Promise<PostReaction[]> 
     const response = await apiClient.get(`/posts/${postId}/reactions`);
     return response.data?.reactions || [];
   } catch (error) {
-    console.error('Ошибка при получении реакций:', error);
     return [];
   }
 };

@@ -4,8 +4,11 @@ import React, { useEffect, useMemo, useState, lazy, Suspense } from 'react';
 import { FaCalendar as _FaCalendar, FaCog as _FaCog, FaTimes as _FaTimes, FaQuestion, FaSearch, FaListAlt, FaMapMarkerAlt, FaCamera, FaLeaf } from 'react-icons/fa'; // future use
 import { ChevronUp, ChevronDown, X } from 'lucide-react';
 import { MirrorGradientContainer, usePanelRegistration } from '../components/MirrorGradientProvider';
+import { GlassPanel, GlassHeader } from '../components/Glass';
 import '../styles/GlobalStyles.css';
 import '../styles/PageLayout.css';
+import CalendarActionButtons from '../components/Calendar/CalendarActionButtons';
+import '../components/Calendar/CalendarViewSwitcher.css';
 
 // Импортируем все компоненты сразу для быстрой загрузки
 import { TravelCalendar, categories } from '../components/TravelCalendar';
@@ -13,15 +16,46 @@ import { SmartEventSearch } from '../components/Events/SmartEventSearch';
 import { EventPreview } from '../components/Events/EventPreview';
 import { EventBlocksSelector } from '../components/Events/EventBlocksSelector';
 import { EventBlocksEditor } from '../components/Events/EventBlocksEditor';
+import EventLocationPicker from '../components/Events/EventLocationPicker';
+import EventLocationModal from '../components/Events/EventLocationModal';
+import { GlassButton } from '../components/Glass';
+import GlassAccordion from '../components/Glass/GlassAccordion';
+import RegionSelector from '../components/Regions/RegionSelector';
+import { useGuest } from '../contexts/GuestContext';
+import { useAuth } from '../contexts/AuthContext';
+import AdminModerationModal from '../components/Moderation/AdminModerationModal';
+import { getPendingContentCounts } from '../services/localModerationStorage';
+import { offlineContentStorage, OfflineEventDraft } from '../services/offlineContentStorage';
+import { MockEvent } from '../components/TravelCalendar/mockEvents';
+import { FaCloud } from 'react-icons/fa';
 
 const CalendarPage: React.FC = () => {
   const { registerPanel, unregisterPanel } = usePanelRegistration();
+  const { addEvent: addGuestEvent } = useGuest();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const [showModerationModal, setShowModerationModal] = useState(false);
+  const [moderationCount, setModerationCount] = useState(0);
+
+  // Загружаем счётчик модерации
+  useEffect(() => {
+    if (isAdmin) {
+      const counts = getPendingContentCounts();
+      setModerationCount(counts.event);
+    }
+  }, [isAdmin]);
+
 
   // Состояния для боковых панелей
   const [leftPanelOpen, setLeftPanelOpen] = useState(false);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
-  const [, setShowLegend] = useState(false);
+  const [showLegend, setShowLegend] = useState(false);
   const [showEventPreview, setShowEventPreview] = useState(false);
+  const [showLocationModal, setShowLocationModal] = useState(false);
+  
+  // Режим отображения календаря (всегда начинаем с месяца)
+  const [calendarViewMode, setCalendarViewMode] = useState<'day' | 'week' | 'month' | 'year'>('month');
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
 
   // Состояние конструктора событий
   const [eventConstructor, setEventConstructor] = useState({
@@ -38,6 +72,7 @@ const CalendarPage: React.FC = () => {
     hashtags: [] as string[],
     hashtagInput: '',
     photos: [] as string[],
+    coverImageUrl: undefined as string | undefined,
     // Дополнительные блоки
     selectedBlocks: [] as string[],
     blocks: {
@@ -152,7 +187,13 @@ const CalendarPage: React.FC = () => {
     }));
   };
 
-  // Обработчик добавления фото
+  // Состояние для загрузки файлов
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]); // File объекты для офлайн-режима
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const coverFileInputRef = React.useRef<HTMLInputElement>(null);
+
+  // Обработчик добавления фото по URL
   const handleAddPhoto = (url: string) => {
     if (url.trim()) {
       setEventConstructor(prev => ({
@@ -162,12 +203,181 @@ const CalendarPage: React.FC = () => {
     }
   };
 
+  // Обработчик загрузки фото с компьютера
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, isCover: boolean = false) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setUploadingPhotos(true);
+    try {
+      const uploadPromises = Array.from(files).map(async (file) => {
+        if (!file.type.startsWith('image/')) {
+          alert('Пожалуйста, выберите изображение');
+          return null;
+        }
+
+        const formData = new FormData();
+        formData.append('image', file);
+        
+        const token = localStorage.getItem('token');
+        if (!token) {
+          alert('Необходимо авторизоваться для загрузки фотографий');
+          return null;
+        }
+
+        const response = await fetch('/api/upload/image', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`
+            // НЕ добавляем Content-Type - браузер установит его автоматически с boundary для FormData
+          },
+          body: formData
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          return data.photoUrl;
+        } else {
+          const errorData = await response.json().catch(() => ({ message: 'Ошибка загрузки' }));
+          console.error('Ошибка загрузки фото:', errorData);
+          throw new Error(errorData.message || 'Ошибка загрузки фотографии');
+        }
+      });
+
+      const urls = await Promise.all(uploadPromises);
+      const validUrls = urls.filter((url): url is string => url !== null);
+      
+      // Сохраняем File объекты для офлайн-режима
+      const fileArray = Array.from(files).filter(file => file.type.startsWith('image/'));
+      setPhotoFiles(prev => [...prev, ...fileArray]);
+
+      if (validUrls.length > 0) {
+        if (isCover) {
+          // Первое фото - главное (обложка)
+          setEventConstructor(prev => ({
+            ...prev,
+            coverImageUrl: validUrls[0],
+            photos: [validUrls[0], ...prev.photos.filter(url => url !== validUrls[0])]
+          }));
+        } else {
+          // Дополнительные фото
+          setEventConstructor(prev => ({
+            ...prev,
+            photos: [...prev.photos, ...validUrls]
+          }));
+        }
+      }
+    } catch (error) {
+      console.error('Ошибка загрузки фотографий:', error);
+      alert(`Ошибка загрузки фотографий: ${error instanceof Error ? error.message : 'Неизвестная ошибка'}`);
+    } finally {
+      setUploadingPhotos(false);
+      if (e.target) {
+        e.target.value = '';
+      }
+    }
+  };
+
   // Обработчик удаления фото
   const handleRemovePhoto = (index: number) => {
     setEventConstructor(prev => ({
       ...prev,
       photos: prev.photos.filter((_, i) => i !== index)
     }));
+    setPhotoFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // Сохранение события офлайн
+  const handleSaveEventOffline = async () => {
+    if (!eventConstructor.title?.trim()) {
+      alert('Название события обязательно');
+      return;
+    }
+
+    if (!user?.id) {
+      alert('Для сохранения офлайн необходимо авторизоваться');
+      return;
+    }
+
+    try {
+      // Формируем даты события
+      const startDatetime = eventConstructor.date && eventConstructor.time 
+        ? `${eventConstructor.date}T${eventConstructor.time}:00.000Z`
+        : eventConstructor.date ? `${eventConstructor.date}T12:00:00.000Z` : new Date().toISOString();
+      
+      const endDatetime = eventConstructor.date 
+        ? `${eventConstructor.date}T23:59:59.000Z`
+        : new Date(Date.now() + 24*60*60*1000).toISOString();
+
+      // Получаем regionId (можно использовать 'default' или определить по координатам)
+      const regionId = 'default';
+
+      // Сохраняем в IndexedDB
+      await offlineContentStorage.addDraft({
+        contentType: 'event',
+        contentData: {
+          title: eventConstructor.title,
+          description: eventConstructor.description || '',
+          start_datetime: startDatetime,
+          end_datetime: endDatetime,
+          location: eventConstructor.location.title || eventConstructor.location.address || '',
+          latitude: (eventConstructor.location.coordinates.lat && eventConstructor.location.coordinates.lat !== 0) 
+            ? eventConstructor.location.coordinates.lat 
+            : null,
+          longitude: (eventConstructor.location.coordinates.lng && eventConstructor.location.coordinates.lng !== 0) 
+            ? eventConstructor.location.coordinates.lng 
+            : null,
+          category: eventConstructor.category || 'flights',
+          hashtags: eventConstructor.hashtags || [],
+          organizer: eventConstructor.organizer
+        },
+        images: photoFiles, // Сохраняем File объекты
+        hasImages: photoFiles.length > 0,
+        status: 'draft',
+        regionId: regionId
+      });
+
+      alert('✅ Черновик события сохранён офлайн! Он будет отправлен автоматически при появлении интернета.');
+      
+      // Сброс формы
+      setEventConstructor({
+        title: '',
+        description: '',
+        date: '',
+        time: '',
+        location: {
+          title: '',
+          address: '',
+          coordinates: { lat: 0, lng: 0 }
+        },
+        category: '',
+        hashtags: [],
+        hashtagInput: '',
+        photos: [],
+        coverImageUrl: undefined,
+        selectedBlocks: [],
+        blocks: {
+          howToGet: { metro: '', car: '', bus: '' },
+          whereToStay: [],
+          whereToEat: [],
+          whatToSee: []
+        },
+        organizer: '',
+        budget: '',
+        difficulty: '',
+        status: '',
+        showBasicInfo: false,
+        showCategories: false,
+        showLocation: false,
+        showAdditional: false,
+        showSeasonsHashtags: false,
+        showPhotos: false,
+        showAdditionalParams: false
+      });
+      setPhotoFiles([]);
+    } catch (e: any) {
+      alert('❌ Не удалось сохранить черновик: ' + (e.message || 'Неизвестная ошибка'));
+    }
   };
 
   // Обработчик создания события
@@ -195,25 +405,45 @@ const CalendarPage: React.FC = () => {
         location: eventConstructor.location.title || eventConstructor.location.address || 'Место не указано',
         category: eventConstructor.category || 'flights',
         photo_urls: eventConstructor.photos,
+        cover_image_url: eventConstructor.coverImageUrl,
         hashtags: eventConstructor.hashtags,
         is_public: true,
         organizer: eventConstructor.organizer,
-        latitude: eventConstructor.location.coordinates.lat || null,
-        longitude: eventConstructor.location.coordinates.lng || null
+        // Отправляем координаты только если они валидны (не 0,0)
+        // Если координаты не указаны, бэкенд попытается геокодировать адрес
+        latitude: (eventConstructor.location.coordinates.lat && eventConstructor.location.coordinates.lat !== 0) 
+          ? eventConstructor.location.coordinates.lat 
+          : null,
+        longitude: (eventConstructor.location.coordinates.lng && eventConstructor.location.coordinates.lng !== 0) 
+          ? eventConstructor.location.coordinates.lng 
+          : null
       };
 
-      const response = await fetch('/api/events', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(eventData),
-      });
+      // Для не-админов сохраняем локально на модерацию
+      if (!isAdmin && token) {
+        const { savePendingContent } = await import('../services/localModerationStorage');
+        const { analyzeContentWithAI } = await import('../services/aiModerationService');
+        
+        const pendingId = `pending_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        const authorName = user?.username || user?.email || 'Пользователь';
+        const authorId = user?.id;
 
-      const result = await response.json();
-      
-      if (response.ok) {
-        // Сохраняем ID созданного события
-        (window as any).__lastCreatedEventId = result.id;
-        alert('Событие успешно создано!');
+        // Сохраняем локально
+        savePendingContent({
+          id: pendingId,
+          type: 'event',
+          data: eventData,
+          created_at: new Date().toISOString(),
+          author_id: authorId,
+          author_name: authorName,
+        });
+
+        // Запускаем ИИ-анализ асинхронно
+        analyzeContentWithAI('event', pendingId, eventData).catch(err => 
+          console.error('Ошибка ИИ-анализа события:', err)
+        );
+
+        alert('Событие отправлено на модерацию! После одобрения оно будет опубликовано.');
         setShowEventPreview(true);
         
         // Сброс формы
@@ -231,6 +461,87 @@ const CalendarPage: React.FC = () => {
           hashtags: [],
           hashtagInput: '',
           photos: [],
+          coverImageUrl: undefined,
+          selectedBlocks: [],
+          blocks: {
+            howToGet: { metro: '', car: '', bus: '' },
+            whereToStay: [],
+            whereToEat: [],
+            whatToSee: []
+          },
+          organizer: '',
+          budget: '',
+          difficulty: '',
+          status: '',
+          showBasicInfo: false,
+          showCategories: false,
+          showLocation: false,
+          showAdditional: false,
+          showSeasonsHashtags: false,
+          showPhotos: false,
+          showAdditionalParams: false
+        });
+        return;
+      }
+
+      // Для админов и гостей сохраняем сразу в БД
+      const response = await fetch('/api/events', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(eventData),
+      });
+
+      const result = await response.json();
+      
+      if (response.ok) {
+        // Сохраняем ID созданного события
+        (window as any).__lastCreatedEventId = result.id;
+        
+        // Создаем активность для создания события
+        try {
+          const { activityService } = await import('../services/activityService');
+          await activityService.createActivityHelper(
+            'event_created',
+            'event',
+            result.id,
+            {
+              title: result.title || eventConstructor.title,
+              category: result.category || eventConstructor.category,
+              location: result.location || eventConstructor.location.title || eventConstructor.location.address
+            }
+          );
+        } catch (err) {
+          console.error('Ошибка создания активности для события:', err);
+        }
+        
+        // Если пользователь не авторизован, сохраняем событие в GuestContext
+        if (!user && result.id) {
+          addGuestEvent({
+            ...result,
+            status: 'pending' // События гостей отправляются на модерацию
+          });
+          alert('Событие сохранено! После регистрации оно будет отправлено на модерацию.');
+        } else {
+          alert('Событие успешно создано!');
+        }
+        setShowEventPreview(true);
+        
+        // Сброс формы
+        setEventConstructor({
+          title: '',
+          description: '',
+          date: '',
+          time: '',
+          location: {
+            title: '',
+            address: '',
+            coordinates: { lat: 0, lng: 0 }
+          },
+          category: '',
+          hashtags: [],
+          hashtagInput: '',
+          photos: [],
+          coverImageUrl: undefined,
           selectedBlocks: [],
           blocks: {
             howToGet: { metro: '', car: '', bus: '' },
@@ -264,74 +575,19 @@ const CalendarPage: React.FC = () => {
       <div className="page-main-area">
         <div className="page-content-wrapper">
           <div className="page-main-panel relative">
-            {/* Кнопка легенды будет добавлена ниже внутри правого контейнера, чтобы встать прямо под "Информация о событиях" */}
-            {/* Кнопки управления по бокам */}
-            <div
-              className="page-side-buttons left"
-              style={{
-                '--left-button-size': '47px',
-                '--left-button-border-width': '2px',
-                '--left-button-border-color': '#8E9093',
-                '--left-button-bg': '#FFFFFF',
-                // Возвращаем к стандартному левому положению
-                '--left-top': '50%',
-                '--left-translateY': '-50%',
-                '--left-offset': '4px', // стандартное расстояние от левого края
-                '--left-gap': '12px', // расстояние между кнопками если будет несколько
-              } as React.CSSProperties}
-            >
-              <button
-                className="page-side-button left"
-                onClick={() => setLeftPanelOpen(true)}
-                title="Добавить событие"
-              >
-                <_FaCalendar className="text-gray-600" size={20} />
-              </button>
-            </div>
-            <div
-              className="page-side-buttons right"
-              style={{
-                '--right-top': '50%',
-                '--right-translateY': '-50%',
-                '--right-offset': '8px',
-                '--right-gap': '4mm', // точно 7мм между кнопками
-                '--right-button-size': '47px',
-                '--right-button-border-width': '2px',
-                '--right-button-border-color': '#8E9093',
-                '--right-button-bg': '#ffffff',
-              } as React.CSSProperties}
-            >
-              <button
-                className="page-side-button right"
-                onClick={() => setRightPanelOpen(true)}
-                title="Информация о событиях"
-              >
-                <_FaCog className="text-gray-600" size={20} />
-              </button>
-              {/* Легенда - в том же контейнере, прямо под информацией */}
-              <button
-                className="page-side-button right"
-                onClick={() => setShowLegend(true)}
-                title="Легенда событий"
-                style={{
-                  ['--right-button-bg' as any]: '#ffffff',
-                  ['--right-button-border-color' as any]: '#8E9093',
-                  ['--right-button-border-width' as any]: '2px',
-                  ['--right-button-size' as any]: '47px'
-                } as React.CSSProperties}
-              >
-                <FaQuestion className="text-blue-600" size={20} />
-              </button>
-            </div>
             {/* Основной контент - растянутый на весь контейнер */}
             <div className="h-full w-full relative">
               <div className="map-content-container h-full w-full">
                 {/* Заголовок контента */}
                 <div className="map-content-header">
-                  <div className="flex items-center justify-center w-full">
+                  <div className="flex items-center justify-between w-full">
                     <div className="flex items-center space-x-2">
                       <_FaCalendar className="w-5 h-5 text-slate-400" />
-                      <h1 className="text-lg font-semibold text-slate-800">Календарь событий</h1>
+                      <h1 className="text-lg font-semibold" style={{ color: '#333333' }}>Календарь событий</h1>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {/* Селектор регионов */}
+                      <RegionSelector />
                     </div>
                   </div>
                 </div>
@@ -339,46 +595,61 @@ const CalendarPage: React.FC = () => {
                 <div className="map-area h-full w-full">
                   <div className="full-height-content h-full w-full">
                     <div className="h-full w-full flex items-center justify-center">
-                      <TravelCalendar />
+                      <TravelCalendar 
+                        viewMode={calendarViewMode} 
+                        onViewModeChange={(mode) => {
+                          setCalendarViewMode(mode);
+                        }}
+                        selectedDate={selectedDate}
+                        onSelectedDateChange={setSelectedDate}
+                        onAddEventClick={() => setLeftPanelOpen(true)}
+                        onSearchClick={() => setRightPanelOpen(true)}
+                        onLegendClick={() => setShowLegend(true)}
+                      />
                     </div>
                   </div>
                 </div>
               </div>
             </div>
             {/* Правая выдвигающаяся панель — умный поиск событий */}
-            <div className={`page-slide-panel right ${rightPanelOpen ? 'open' : ''}`}>
-              <div className="page-slide-panel-content">
-                {rightPanelOpen ? (
+            <GlassPanel
+              isOpen={rightPanelOpen}
+              onClose={() => setRightPanelOpen(false)}
+              position="right"
+              width="400px"
+              closeOnOverlayClick={true}
+              showCloseButton={false}
+              className="calendar-panel"
+            >
+              <GlassHeader
+                title="Умный поиск событий"
+                onClose={() => setRightPanelOpen(false)}
+                showCloseButton={true}
+              />
+              <div className="glass-panel-content">
                   <SmartEventSearch 
                     isOpen={rightPanelOpen}
                     onClose={() => setRightPanelOpen(false)}
                   />
-                ) : (
-                  <div className="text-center p-4 text-gray-500">
-                    Панель поиска закрыта
                   </div>
-                )}
-              </div>
-            </div>
-            {/* Затемнение при открытых панелях */}
-            <div className={`page-overlay ${(leftPanelOpen || rightPanelOpen) ? 'active' : ''}`} />
+            </GlassPanel>
 
             {/* Левая выдвигающаяся панель — добавить событие */}
-            <div className={`page-slide-panel left ${leftPanelOpen ? 'open' : ''}`}>
-              <div className="page-slide-panel-content h-full flex flex-col bg-white">
-                {/* Заголовок точно как в SmartEventSearch */}
-                <div className="bg-[#dadada] px-4 py-3 border-b-[1.5px] border-[#bcbcbc] rounded-t-2xl">
-                  <div className="flex justify-between items-center">
-                    <h2 style={{ fontSize: '0.98em', fontWeight: 'bold', color: '#222' }}>Добавить событие</h2>
-                <button
-                      onClick={() => setLeftPanelOpen(false)}
-                      style={{ fontSize: '20px', color: '#666' }}
-                      className="hover:text-[#333]"
-                >
-                  <_FaTimes size={20} />
-                </button>
-              </div>
-                </div>
+            <GlassPanel
+              isOpen={leftPanelOpen}
+              onClose={() => setLeftPanelOpen(false)}
+              position="left"
+              width="400px"
+              closeOnOverlayClick={true}
+              showCloseButton={false}
+              className="calendar-panel"
+            >
+              <GlassHeader
+                title="Добавить событие"
+                onClose={() => setLeftPanelOpen(false)}
+                showCloseButton={true}
+              />
+              <div className="glass-panel-content h-full flex flex-col calendar-panel-content">
 
                 {/* Основной контент - аккордеон как в ElegantAccordionForm */}
                 <div className="flex-1 overflow-y-auto">
@@ -397,9 +668,7 @@ const CalendarPage: React.FC = () => {
                           showAdditionalParams: false
                         }));
                       }}
-                      className={`w-full px-4 py-3 text-left flex items-center transition-colors duration-200 ${
-                        eventConstructor.showBasicInfo ? 'bg-[#f4f4f4]' : 'bg-white'
-                      } hover:bg-[#f4f4f4]`}
+                      className="w-full px-4 py-3 text-left flex items-center transition-all duration-300 calendar-accordion-button"
                     >
                       <div className="w-8 h-8 flex items-center justify-center text-[#888] mr-3">
                         <FaSearch />
@@ -473,9 +742,7 @@ const CalendarPage: React.FC = () => {
                           showAdditionalParams: false
                         }));
                       }}
-                      className={`w-full px-4 py-3 text-left flex items-center transition-colors duration-200 ${
-                        eventConstructor.showCategories ? 'bg-[#f4f4f4]' : 'bg-white'
-                      } hover:bg-[#f4f4f4]`}
+                      className="w-full px-4 py-3 text-left flex items-center transition-all duration-300 calendar-accordion-button"
                     >
                       <div className="w-8 h-8 flex items-center justify-center text-[#888] mr-3">
                         <FaListAlt />
@@ -525,9 +792,7 @@ const CalendarPage: React.FC = () => {
                           showAdditionalParams: false
                         }));
                       }}
-                      className={`w-full px-4 py-3 text-left flex items-center transition-colors duration-200 ${
-                        eventConstructor.showLocation ? 'bg-[#f4f4f4]' : 'bg-white'
-                      } hover:bg-[#f4f4f4]`}
+                      className="w-full px-4 py-3 text-left flex items-center transition-all duration-300 calendar-accordion-button"
                     >
                       <div className="w-8 h-8 flex items-center justify-center text-[#888] mr-3">
                         <FaMapMarkerAlt />
@@ -568,6 +833,19 @@ const CalendarPage: React.FC = () => {
                               placeholder="Адрес места проведения"
                             />
                           </div>
+                          {/* Компонент выбора места с картой */}
+                          <div className="mt-4">
+                            <EventLocationPicker
+                              location={eventConstructor.location}
+                              onLocationChange={(newLocation) => {
+                                setEventConstructor({
+                                  ...eventConstructor,
+                                  location: newLocation
+                                });
+                              }}
+                              onPreciseClick={() => setShowLocationModal(true)}
+                            />
+                          </div>
                         </div>
                       </div>
                     )}
@@ -588,9 +866,7 @@ const CalendarPage: React.FC = () => {
                           showAdditionalParams: false
                         }));
                       }}
-                      className={`w-full px-4 py-3 text-left flex items-center transition-colors duration-200 ${
-                        eventConstructor.showAdditional ? 'bg-[#f4f4f4]' : 'bg-white'
-                      } hover:bg-[#f4f4f4]`}
+                      className="w-full px-4 py-3 text-left flex items-center transition-all duration-300 calendar-accordion-button"
                     >
                       <div className="w-8 h-8 flex items-center justify-center text-[#888] mr-3">
                         <FaLeaf />
@@ -641,9 +917,7 @@ const CalendarPage: React.FC = () => {
                           showAdditionalParams: false
                         }));
                       }}
-                      className={`w-full px-4 py-3 text-left flex items-center transition-colors duration-200 ${
-                        eventConstructor.showSeasonsHashtags ? 'bg-[#f4f4f4]' : 'bg-white'
-                      } hover:bg-[#f4f4f4]`}
+                      className="w-full px-4 py-3 text-left flex items-center transition-all duration-300 calendar-accordion-button"
                     >
                       <div className="w-8 h-8 flex items-center justify-center text-[#888] mr-3">
                         <FaSearch />
@@ -669,12 +943,13 @@ const CalendarPage: React.FC = () => {
                                 placeholder="Введите хэштег"
                                 onKeyPress={(e) => e.key === 'Enter' && handleAddHashtag()}
                               />
-                              <button
+                              <GlassButton
                                 onClick={handleAddHashtag}
-                                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+                                variant="primary"
+                                size="small"
                               >
                                 Добавить
-                              </button>
+                              </GlassButton>
                             </div>
                           </div>
                           {eventConstructor.hashtags.length > 0 && (
@@ -718,9 +993,7 @@ const CalendarPage: React.FC = () => {
                           showAdditionalParams: false
                         }));
                       }}
-                      className={`w-full px-4 py-3 text-left flex items-center transition-colors duration-200 ${
-                        eventConstructor.showPhotos ? 'bg-[#f4f4f4]' : 'bg-white'
-                      } hover:bg-[#f4f4f4]`}
+                      className="w-full px-4 py-3 text-left flex items-center transition-all duration-300 calendar-accordion-button"
                     >
                       <div className="w-8 h-8 flex items-center justify-center text-[#888] mr-3">
                         <FaCamera />
@@ -734,56 +1007,126 @@ const CalendarPage: React.FC = () => {
                     </button>
                     {eventConstructor.showPhotos && (
                       <div className="px-4 py-3 bg-white border-t border-[#bcbcbc]">
-                        <div className="space-y-3">
+                        <div className="space-y-4">
+                          {/* Главное фото */}
                           <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Добавить фото по URL</label>
-                            <div className="flex space-x-2">
-                              <input
-                                type="url"
-                                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                                placeholder="https://example.com/photo.jpg"
-                                onKeyPress={(e) => {
-                                  if (e.key === 'Enter') {
-                                    handleAddPhoto((e.target as HTMLInputElement).value);
-                                    (e.target as HTMLInputElement).value = '';
-                                  }
-                                }}
-                              />
-                              <button
-                                onClick={(e) => {
-                                  const input = e.currentTarget.previousElementSibling as HTMLInputElement;
-                                  handleAddPhoto(input.value);
-                                  input.value = '';
-                                }}
-                                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Главное фото (обложка)</label>
+                            {eventConstructor.coverImageUrl ? (
+                              <div className="relative mb-2">
+                                <img
+                                  src={eventConstructor.coverImageUrl}
+                                  alt="Главное фото"
+                                  className="w-full h-32 object-cover rounded-lg border-2 border-blue-300"
+                                />
+                                <button
+                                  onClick={() => setEventConstructor(prev => ({ ...prev, coverImageUrl: undefined }))}
+                                  className="absolute top-2 right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center hover:bg-red-600"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ) : (
+                              <div
+                                onClick={() => coverFileInputRef.current?.click()}
+                                className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center cursor-pointer hover:border-blue-400 transition-colors"
                               >
-                                Добавить
-                              </button>
+                                <FaCamera className="mx-auto mb-2 text-gray-400" size={24} />
+                                <span className="text-sm text-gray-600">Нажмите для загрузки главного фото</span>
+                              </div>
+                            )}
+                            <input
+                              ref={coverFileInputRef}
+                              type="file"
+                              accept="image/*"
+                              style={{ display: 'none' }}
+                              onChange={(e) => handleFileUpload(e, true)}
+                            />
+                          </div>
+
+                          {/* Дополнительные фото */}
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Дополнительные фотографии</label>
+                            <div className="flex flex-col gap-2">
+                              <div
+                                onClick={() => fileInputRef.current?.click()}
+                                className="border-2 border-dashed border-gray-300 rounded-lg p-3 text-center cursor-pointer hover:border-blue-400 transition-colors"
+                              >
+                                <FaCamera className="mx-auto mb-1 text-gray-400" size={20} />
+                                <span className="text-xs text-gray-600">Загрузить фото с компьютера</span>
+                              </div>
+                              <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                style={{ display: 'none' }}
+                                onChange={(e) => handleFileUpload(e, false)}
+                              />
+                              <div className="text-xs text-gray-500 mb-2">или</div>
+                              <div className="flex space-x-2">
+                                <input
+                                  type="url"
+                                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 text-sm"
+                                  placeholder="https://example.com/photo.jpg"
+                                  onKeyPress={(e) => {
+                                    if (e.key === 'Enter') {
+                                      handleAddPhoto((e.target as HTMLInputElement).value);
+                                      (e.target as HTMLInputElement).value = '';
+                                    }
+                                  }}
+                                />
+                                <GlassButton
+                                  onClick={(e) => {
+                                    const input = (e.currentTarget as HTMLElement).previousElementSibling as HTMLInputElement;
+                                    handleAddPhoto(input.value);
+                                    input.value = '';
+                                  }}
+                                  variant="primary"
+                                  size="small"
+                                >
+                                  Добавить
+                                </GlassButton>
+                              </div>
                             </div>
                           </div>
+
+                          {/* Превью фотографий */}
                           {eventConstructor.photos.length > 0 && (
                             <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-2">Текущие фотографии</label>
-                              <div className="grid grid-cols-2 gap-2">
+                              <label className="block text-sm font-medium text-gray-700 mb-2">
+                                Все фотографии ({eventConstructor.photos.length})
+                              </label>
+                              <div className="grid grid-cols-3 gap-2">
                                 {eventConstructor.photos.map((photo, index) => (
                                   <div key={index} className="relative">
                                     <img
                                       src={photo}
                                       alt={`Фото ${index + 1}`}
-                                      className="w-full h-24 object-cover rounded-lg"
+                                      className="w-full h-20 object-cover rounded-lg"
                                       onError={(e) => {
                                         (e.target as HTMLImageElement).style.display = 'none';
                                       }}
                                     />
+                                    {index === 0 && eventConstructor.coverImageUrl && (
+                                      <div className="absolute top-1 left-1 bg-blue-500 text-white text-xs px-1 rounded">
+                                        Обложка
+                                      </div>
+                                    )}
                                     <button
                                       onClick={() => handleRemovePhoto(index)}
-                                      className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center hover:bg-red-600"
+                                      className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center hover:bg-red-600"
                                     >
-                                      <X size={12} />
+                                      <X size={10} />
                                     </button>
                                   </div>
                                 ))}
                               </div>
+                            </div>
+                          )}
+
+                          {uploadingPhotos && (
+                            <div className="text-center text-sm text-gray-500">
+                              Загрузка фотографий...
                             </div>
                           )}
                         </div>
@@ -806,9 +1149,7 @@ const CalendarPage: React.FC = () => {
                           showAdditionalParams: !prev.showAdditionalParams
                         }));
                       }}
-                      className={`w-full px-4 py-3 text-left flex items-center transition-colors duration-200 ${
-                        eventConstructor.showAdditionalParams ? 'bg-[#f4f4f4]' : 'bg-white'
-                      } hover:bg-[#f4f4f4]`}
+                      className="w-full px-4 py-3 text-left flex items-center transition-all duration-300 calendar-accordion-button"
                     >
                       <div className="w-8 h-8 flex items-center justify-center text-[#888] mr-3">
                         <FaSearch />
@@ -889,13 +1230,24 @@ const CalendarPage: React.FC = () => {
                     <div style={{ fontSize: 12, color: '#444' }}>Очки: <span style={{ fontWeight: 700 }}>{pointsEstimate.total}</span> <span style={{ color: '#6b7280' }}>({pointsEstimate.base} + {pointsEstimate.attach})</span></div>
                   </div>
                   <div className="flex space-x-2">
-                    <button
+                    {user && (
+                      <GlassButton
+                        onClick={handleSaveEventOffline}
+                        variant="secondary"
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                      >
+                        <FaCloud />
+                        Сохранить офлайн
+                      </GlassButton>
+                    )}
+                    <GlassButton
                       onClick={handleCreateEvent}
-                      className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 font-medium"
+                      variant="primary"
+                      fullWidth
                     >
                       Создать событие
-                    </button>
-                    <button
+                    </GlassButton>
+                    <GlassButton
                       onClick={async () => {
                         // Попытка начислить очки — сработает только для уже сохранённого на бэкенде события с id
                         const eventId = (window as any).__lastCreatedEventId;
@@ -910,23 +1262,109 @@ const CalendarPage: React.FC = () => {
                           alert('Не удалось начислить очки');
                         }
                       }}
-                      className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium"
+                      variant="success"
                     >
                       Начислить очки
-                    </button>
-                    <button
+                    </GlassButton>
+                    <GlassButton
                       onClick={() => setShowEventPreview(true)}
-                      className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 font-medium"
+                      variant="secondary"
                     >
                       Превью
-                    </button>
+                    </GlassButton>
                   </div>
                 </div>
               </div>
-            </div>
+            </GlassPanel>
+
+            {/* Панель легенды календаря */}
+            <GlassPanel
+              isOpen={showLegend}
+              onClose={() => setShowLegend(false)}
+              position="left"
+              width="300px"
+              closeOnOverlayClick={true}
+              showCloseButton={false}
+              className="calendar-legend-panel"
+            >
+              <GlassHeader
+                title="Легенда календаря"
+                onClose={() => setShowLegend(false)}
+                showCloseButton={true}
+              />
+              <div style={{ padding: '0 24px 24px 24px' }}>
+                <div style={{ marginBottom: '24px' }}>
+                  <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px', color: 'rgba(0, 0, 0, 0.9)' }}>Категории событий</h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
+                    {categories.map((category) => {
+                      const Icon = category.icon;
+                      const colorMap: { [key: string]: string } = {
+                        'bg-red-500': '#ef4444', 'bg-orange-500': '#f97316', 'bg-sky-500': '#0ea5e9',
+                        'bg-emerald-500': '#10b981', 'bg-violet-500': '#8b5cf6', 'bg-amber-500': '#f59e0b',
+                        'bg-pink-500': '#ec4899', 'bg-fuchsia-500': '#d946ef', 'bg-indigo-500': '#6366f1',
+                        'bg-lime-500': '#84cc16', 'bg-cyan-500': '#06b6d4', 'bg-yellow-400': '#facc15',
+                        'bg-rose-500': '#f43f5e', 'bg-purple-600': '#9333ea', 'bg-purple-500': '#a855f7',
+                        'bg-orange-400': '#fb923c', 'bg-teal-500': '#14b8a6', 'bg-blue-400': '#60a5fa',
+                        'bg-neutral-800': '#262626'
+                      };
+                      const categoryColor = category.color ? (colorMap[category.color] || '#6b7280') : '#6b7280';
+                      
+                      return (
+                        <div 
+                          key={category.id}
+                          style={{ 
+                            display: 'flex', 
+                            alignItems: 'center', 
+                            gap: '12px',
+                            padding: '8px',
+                            borderRadius: '8px',
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            transition: 'all 0.2s ease'
+                          }}
+                        >
+                          <div 
+                            style={{
+                              width: '40px',
+                              height: '40px',
+                              borderRadius: '50%',
+                              background: `linear-gradient(135deg, ${categoryColor} 0%, ${categoryColor}dd 100%)`,
+                              border: '2px solid rgba(255, 255, 255, 0.4)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                              flexShrink: 0
+                            }}
+                          >
+                            <Icon size={20} style={{ color: '#ffffff', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))' }} />
+                          </div>
+                          <span style={{ color: 'rgba(0, 0, 0, 0.8)', fontSize: '14px', fontWeight: '500' }}>
+                            {category.name}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </GlassPanel>
           </div>
         </div>
       </div>
+
+      {/* Модальное окно для точного указания места */}
+      <EventLocationModal
+        isOpen={showLocationModal}
+        onClose={() => setShowLocationModal(false)}
+        location={eventConstructor.location}
+        onConfirm={(newLocation) => {
+          setEventConstructor({
+            ...eventConstructor,
+            location: newLocation
+          });
+          setShowLocationModal(false);
+        }}
+      />
 
       {/* Модальное окно превью события */}
       {showEventPreview && (
@@ -965,6 +1403,37 @@ const CalendarPage: React.FC = () => {
             />
           </div>
         </div>
+      )}
+
+      {/* Кнопка модерации для админа */}
+      {isAdmin && !showModerationModal && (
+        <button
+          onClick={() => setShowModerationModal(true)}
+          className="fixed right-4 top-20 z-40 bg-orange-500 text-white px-4 py-2 rounded-lg shadow-lg hover:bg-orange-600 transition-colors flex items-center gap-2"
+          title="Модерация событий"
+        >
+          <span>📋</span>
+          <span>Модерация</span>
+          {moderationCount > 0 && (
+            <span className="ml-1 px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">
+              {moderationCount}
+            </span>
+          )}
+        </button>
+      )}
+
+      {/* Модальное окно модерации */}
+      {isAdmin && (
+        <AdminModerationModal
+          isOpen={showModerationModal}
+          onClose={() => setShowModerationModal(false)}
+          contentType="event"
+          onContentApproved={(contentId) => {
+            // Обновляем счётчик
+            const counts = getPendingContentCounts();
+            setModerationCount(counts.event);
+          }}
+        />
       )}
     </MirrorGradientContainer>
   );

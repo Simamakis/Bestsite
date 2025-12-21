@@ -20,6 +20,7 @@ interface User {
   last_login?: string;
   subscription_expires_at?: string;
   settings?: any;
+  analytics_opt_out?: boolean;
   preferred_location?: {
     city: string;
     region: string;
@@ -138,7 +139,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     avatar_url?: string,
     bio?: string
   ) => {
-    const response = await fetch('http://localhost:3002/api/users/register', {
+    const response = await fetch('/api/users/register', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -173,14 +174,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    console.log('🚪 Выход из аккаунта - очистка всех данных');
     setUser(null);
     setToken(null);
+    
+    // Очищаем localStorage полностью
     localStorage.removeItem('token');
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('jwt');
     localStorage.removeItem('user');
+    
+    // Очищаем sessionStorage тоже
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('authToken');
+    sessionStorage.removeItem('jwt');
+    sessionStorage.removeItem('user');
+    sessionStorage.removeItem('user_in_session');
+    
     // Удаляем заголовок Authorization из apiClient
     if ((apiClient.defaults.headers as any).Authorization) {
       delete (apiClient.defaults.headers as any).Authorization;
     }
+    
+    // Удаляем заголовок из всех будущих запросов
+    delete (apiClient.defaults.headers as any).common?.Authorization;
+    delete (apiClient.defaults.headers as any).Authorization;
+    
+    console.log('✅ Все данные очищены, пользователь вышел');
   };
 
   const updateUserAvatar = async (avatarUrl: string) => {

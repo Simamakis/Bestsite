@@ -4,10 +4,16 @@ import { lazy } from 'react';
 export const LazyHomePage = lazy(() => import('../pages/HomePage'));
 export const LazyHome = lazy(() => import('../pages/Home'));
 export const LazyMap = lazy(() => import('../pages/Map'));
-export const LazyPlanner = lazy(() => import('../pages/Planner'));
+export const LazyPlanner = lazy(() => {
+  return import('../pages/Planner').then((module) => {
+    return module;
+  }).catch((error) => {
+    throw error;
+  });
+});
 export const LazyCalendar = lazy(() => import('../pages/Calendar'));
-// Posts теперь загружается статически (не лениво) в App.tsx
-// export const LazyPosts = lazy(() => import('../pages/Posts'));
+// Posts загружается СТАТИЧЕСКИ в PageLayer.tsx для немедленной загрузки при открытии проекта
+// export const LazyPosts = lazy(() => import('../pages/Posts')); // УДАЛЕНО: теперь статический импорт
 export const LazyBlog = lazy(() => import('../pages/Blog'));
 export const LazyChat = lazy(() => import('../pages/Chat'));
 export const LazyActivity = lazy(() => import('../pages/Activity'));
@@ -18,8 +24,6 @@ export const LazyTest = lazy(() => import('../pages/Test'));
 
 // Lazy loading для административных страниц
 export const LazyModerationPage = lazy(() => import('../pages/ModerationPage'));
-export const LazyAdminPaid = lazy(() => import('../pages/AdminPaid'));
-export const LazyAdminVip = lazy(() => import('../pages/AdminVip'));
 
 // Lazy loading для правовых страниц
 export const LazyUserAgreement = lazy(() => import('../pages/UserAgreement'));

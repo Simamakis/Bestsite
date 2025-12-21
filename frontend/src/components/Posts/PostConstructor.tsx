@@ -504,8 +504,7 @@ const PostConstructor: React.FC<PostConstructorProps> = ({ onSave, onClose }) =>
     try {
       const formData = new FormData();
       formData.append('image', file);
-      const API_ORIGIN = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_ORIGIN) || 'http://localhost:3002';
-      const response = await fetch(`${API_ORIGIN}/api/upload/image`, {
+      const response = await fetch('/api/upload/image', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`

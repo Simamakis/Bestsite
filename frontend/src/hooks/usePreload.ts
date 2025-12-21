@@ -1,43 +1,70 @@
 import { useCallback } from 'react';
 
+// КРИТИЧНО: Кэш для предзагруженных маршрутов - предотвращает повторную загрузку
+const preloadedRoutes = new Set<string>();
+
 export const usePreload = () => {
   const preloadRoute = useCallback((route: string) => {
+    // Если уже предзагружено - не загружаем снова
+    if (preloadedRoutes.has(route)) {
+      return;
+    }
+    
+    
     // Preload route components
     switch (route) {
       case '/map':
-        import('../pages/Map');
+        import('../pages/Map').then(() => {
+          preloadedRoutes.add(route);
+        });
         break;
       case '/planner':
-        import('../pages/Planner');
+        import('../pages/Planner').then(() => {
+          preloadedRoutes.add(route);
+        });
         break;
       // Блоги объединены с постами в единую ленту
       // case '/blog':
       //   import('../pages/Blog');
       //   break;
       case '/calendar':
-        import('../pages/Calendar');
+        import('../pages/Calendar').then(() => {
+          preloadedRoutes.add(route);
+        });
         break;
       case '/chat':
 // Чаты отключены фичефлагом
         break;
       case '/activity':
-        import('../pages/Activity');
+        import('../pages/Activity').then(() => {
+          preloadedRoutes.add(route);
+        });
         break;
       case '/friends':
-        import('../pages/Friends');
+        import('../pages/Friends').then(() => {
+          preloadedRoutes.add(route);
+        });
         break;
       // Профиль как отдельная страница удалён
       case '/admin/moderation':
-        import('../pages/ModerationPage');
+        import('../pages/ModerationPage').then(() => {
+          preloadedRoutes.add(route);
+        });
         break;
       case '/legal/user-agreement':
-        import('../pages/UserAgreement');
+        import('../pages/UserAgreement').then(() => {
+          preloadedRoutes.add(route);
+        });
         break;
       case '/legal/privacy-policy':
-        import('../pages/PrivacyPolicy');
+        import('../pages/PrivacyPolicy').then(() => {
+          preloadedRoutes.add(route);
+        });
         break;
       case '/centre':
-        import('../pages/CentrePage');
+        import('../pages/CentrePage').then(() => {
+          preloadedRoutes.add(route);
+        });
         break;
       // Posts теперь загружается статически (не лениво), предзагрузка не нужна
       // case '/posts':

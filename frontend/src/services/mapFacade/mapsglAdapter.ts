@@ -168,7 +168,6 @@ export async function initializeMapsGL(container: HTMLElement, config: MapConfig
             attributionAdded = true;
           }
         } catch (e) {
-          console.error('Error adding base layer to map:', e);
         }
       };
 
@@ -189,7 +188,6 @@ export async function initializeMapsGL(container: HTMLElement, config: MapConfig
           try {
             onLoad();
           } catch (e) {
-            console.error('Error in onLoad after map loaded:', e);
           }
         }, 100);
       } else {
@@ -207,7 +205,6 @@ export async function initializeMapsGL(container: HTMLElement, config: MapConfig
       }
     }
   } catch (e) {
-    console.error('MapsGL initialization error:', e);
     throw e;
   }
 
@@ -229,7 +226,6 @@ export async function initializeMapsGL(container: HTMLElement, config: MapConfig
 
       // Проверяем, что координаты определены
       if (m.lat === undefined || m.lon === undefined) {
-        console.warn('MapsGL: Marker missing coordinates', m);
         return;
       }
       
@@ -238,7 +234,6 @@ export async function initializeMapsGL(container: HTMLElement, config: MapConfig
       const MapGL = win.mapgl || win.mapboxgl || win.maplibregl;
       
       if (!MapGL?.Marker) {
-        console.warn('MapsGL: MapGL.Marker not available');
         return;
       }
 
@@ -378,7 +373,6 @@ export async function initializeMapsGL(container: HTMLElement, config: MapConfig
         element: element
       } as any);
     } catch (e) {
-      console.error('Error adding marker:', e);
     }
   }
 
@@ -415,7 +409,6 @@ export async function initializeMapsGL(container: HTMLElement, config: MapConfig
       } else if (Array.isArray(r.points) && r.points.length >= 2) {
         points = r.points;
       } else {
-        console.warn('⚠️ MapsGL: Нет валидной геометрии маршрута');
         return;
       }
 
@@ -458,7 +451,6 @@ export async function initializeMapsGL(container: HTMLElement, config: MapConfig
 
       routeLayer = { id: 'route', source: 'route', layer: 'route' };
     } catch (e) {
-      console.error('Error drawing route:', e);
     }
   }
 

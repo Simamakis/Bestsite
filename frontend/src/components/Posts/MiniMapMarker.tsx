@@ -15,12 +15,12 @@ interface MiniMapMarkerProps {
   glBase?: 'opentopo' | 'alidade' | 'osm';
 }
 
-const MapContainer = styled.div<{ height?: string; expanded?: boolean }>`
+const MapContainer = styled.div<{ height?: string; $expanded?: boolean }>`
   width: 100%;
   height: ${props => {
-    // Если попап открыт (expanded), увеличиваем высоту на 1.5 см (≈57px)
+    // Если попап открыт ($expanded), увеличиваем высоту на 1.5 см (≈57px)
     const baseHeight = props.height || '300px';
-    if (props.expanded) {
+    if (props.$expanded) {
       const numericHeight = parseInt(baseHeight) || 300;
       return `${numericHeight + 57}px`;
     }
@@ -209,18 +209,13 @@ const MiniMapMarker: React.FC<MiniMapMarkerProps> = ({
         }
 
         // 3) Загружаем из API
-        console.log('🔍 MiniMapMarker: Загружаем метку из API, ID:', markerId);
         const apiMarker = await getMarkerById(markerId);
-        console.log('🔍 MiniMapMarker: Ответ API:', apiMarker);
         if (apiMarker) {
-          console.log('🔍 MiniMapMarker: Устанавливаем данные метки:', apiMarker);
-          console.log('🔍 MiniMapMarker: Категория метки:', apiMarker.category || (apiMarker as any).type);
           setMarkerData(apiMarker);
         } else {
           setError('Метка не найдена');
         }
       } catch (err) {
-        console.error('Ошибка загрузки метки:', err);
         setError('Ошибка загрузки');
       } finally {
         setLoading(false);
@@ -304,7 +299,7 @@ const MiniMapMarker: React.FC<MiniMapMarkerProps> = ({
 
   return (
     <>
-      <MapContainer height={height} className={className} expanded={isStandardPopupOpen}>
+      <MapContainer height={height} className={className} $expanded={isStandardPopupOpen}>
         <MapHeader>
           <MapTitle>
             <MapPin size={16} />

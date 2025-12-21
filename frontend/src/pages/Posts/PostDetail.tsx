@@ -4,6 +4,8 @@ import AskQuestion from '../../components/QnA/AskQuestion';
 import QAPairs from '../../components/QnA/QAPairs';
 import { listPublishedPairsForPost, QnaPair } from '../../services/qnaService';
 import { useLayoutState } from '../../contexts/LayoutContext';
+import { useAuth } from '../../contexts/AuthContext';
+import apiClient from '../../api/apiClient';
 
 interface PostDetailProps {
   post: PostDTO | null;
@@ -11,10 +13,13 @@ interface PostDetailProps {
 }
 
 const PostDetail: React.FC<PostDetailProps> = ({ post, onBack }) => {
+  const { user } = useAuth() || { user: null } as any;
+  const isAdmin = user?.role === 'admin';
   const [replies, setReplies] = useState<ReplyDTO[]>([]);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [replyBody, setReplyBody] = useState('');
+  const [moderating, setModerating] = useState(false);
   // Автосохранение черновика в localStorage
   useEffect(() => {
     if (!post) return;
@@ -148,6 +153,49 @@ const PostDetail: React.FC<PostDetailProps> = ({ post, onBack }) => {
     }
   };
 
+  const handleModerate = async (action: 'approve' | 'reject' | 'revision') => {
+    if (!post || !isAdmin) return;
+    setModerating(true);
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        alert('Требуется авторизация');
+        return;
+      }
+
+      if (action === 'approve') {
+        await apiClient.post(`/moderation/posts/${post.id}/approve`, {}, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        alert('Пост одобрен');
+      } else if (action === 'reject') {
+        const reason = prompt('Причина отклонения:');
+        if (reason !== null) {
+          await apiClient.post(`/moderation/posts/${post.id}/reject`, { reason }, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          alert('Пост отклонён');
+        }
+      } else if (action === 'revision') {
+        const reason = prompt('Причина отправки на доработку:');
+        if (reason !== null) {
+          await apiClient.post(`/moderation/posts/${post.id}/revision`, { reason }, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          alert('Пост отправлен на доработку');
+        }
+      }
+      
+      // Перезагружаем страницу для обновления статуса
+      window.location.reload();
+    } catch (err: any) {
+      console.error('Ошибка модерации:', err);
+      alert(err.response?.data?.message || 'Ошибка модерации');
+    } finally {
+      setModerating(false);
+    }
+  };
+
   return (
     <div className="h-full w-full flex flex-col bg-white">
       <div className="p-3 border-b flex items-center gap-2">
@@ -155,9 +203,53 @@ const PostDetail: React.FC<PostDetailProps> = ({ post, onBack }) => {
         <div className="font-semibold truncate">{post?.title || 'Заметка'}</div>
       </div>
       <div className="p-3 border-b">
-        <div className="text-gray-800 whitespace-pre-wrap">{post?.body}</div>
-        <div className="text-xs text-gray-500 mt-2">
-          {post?.author_name ? `Автор: ${post.author_name}` : 'Анонимно'} · {post ? new Date(post.created_at).toLocaleString() : ''}
+        <div className="flex justify-between items-start mb-2">
+          <div className="flex-1">
+            <div className="text-gray-800 whitespace-pre-wrap">{post?.body}</div>
+            <div className="text-xs text-gray-500 mt-2">
+              {post?.author_name ? `Автор: ${post.author_name}` : 'Анонимно'} · {post ? new Date(post.created_at).toLocaleString() : ''}
+            </div>
+          </div>
+          {isAdmin && post?.status === 'pending' && (
+            <div className="ml-4 flex flex-col gap-2">
+              <button
+                onClick={() => handleModerate('approve')}
+                disabled={moderating}
+                className="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 disabled:opacity-50"
+              >
+                Одобрить
+              </button>
+              <button
+                onClick={() => handleModerate('revision')}
+                disabled={moderating}
+                className="px-3 py-1 bg-yellow-500 text-white rounded text-sm hover:bg-yellow-600 disabled:opacity-50"
+              >
+                На доработку
+              </button>
+              <button
+                onClick={() => handleModerate('reject')}
+                disabled={moderating}
+                className="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600 disabled:opacity-50"
+              >
+                Отклонить
+              </button>
+            </div>
+          )}
+          {isAdmin && post?.status && post.status !== 'pending' && (
+            <div className="ml-4">
+              <span className={`px-3 py-1 rounded text-sm ${
+                post.status === 'active' ? 'bg-green-100 text-green-700' :
+                post.status === 'rejected' ? 'bg-red-100 text-red-700' :
+                post.status === 'revision' ? 'bg-yellow-100 text-yellow-700' :
+                'bg-gray-100 text-gray-700'
+              }`}>
+                {post.status === 'active' ? 'Одобрено' :
+                 post.status === 'rejected' ? 'Отклонено' :
+                 post.status === 'revision' ? 'На доработке' :
+                 post.status}
+              </span>
+            </div>
+          )}
         </div>
       </div>
       <div className="p-3 text-sm text-gray-700">Ответы</div>

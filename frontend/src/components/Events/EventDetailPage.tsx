@@ -1,6 +1,17 @@
-import React, { useState } from 'react';
-import { X, Calendar, Star, MessageCircle, Heart, Share2, Navigation, Bed, Utensils, MessageSquare, FileText, Map, PenSquare } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { 
+  X, Calendar, Star, MessageCircle, Heart, Share2, MapPin, Clock, 
+  Users, DollarSign, User, ExternalLink, Image as ImageIcon, 
+  Map, Edit3, Flag, ArrowLeft, Plus
+} from 'lucide-react';
 import { ExternalEvent } from '../../services/externalEventsService';
+import { useEventsStore } from '../../stores/eventsStore';
+import { MockEvent } from '../TravelCalendar/mockEvents';
+import { useFavorites } from '../../contexts/FavoritesContext';
+import ReportButton from '../Moderation/ReportButton';
+import { EventEditModal } from './EventEditModal';
+import { updateEvent } from '../../services/eventService';
+import './EventDetailPage.css';
 
 interface EventDetailPageProps {
   event: ExternalEvent;
@@ -13,323 +24,553 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({
   onClose,
   onBack
 }) => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'discussions' | 'routes' | 'blogs' | 'reviews' | 'join'>('overview');
   const [isFavorite, setIsFavorite] = useState(false);
+  const [showFullDescription, setShowFullDescription] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [currentEvent, setCurrentEvent] = useState(event);
+  const { addOpenEvent, setSelectedEvent } = useEventsStore();
+  const favorites = useFavorites();
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('ru-RU', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const handleInviteToTravel = () => {
+  useEffect(() => {
+    const mockEvent: MockEvent = {
+      id: parseInt(event.id),
+      title: event.title,
+      description: event.description || '',
+      date: event.start_date,
+      categoryId: event.category || 'festival',
+      hashtags: [],
+      location: event.location?.address || '',
+      latitude: event.location?.latitude != null ? event.location.latitude : NaN,
+      longitude: event.location?.longitude != null ? event.location.longitude : NaN
     };
 
-  const tabs = [
-    { id: 'overview', label: 'Обзор', icon: <FileText className="w-4 h-4" /> },
-    { id: 'discussions', label: 'Обсуждения', icon: <MessageCircle className="w-4 h-4" /> },
-    { id: 'routes', label: 'Маршруты', icon: <Map className="w-4 h-4" /> },
-    { id: 'blogs', label: 'Блоги', icon: <PenSquare className="w-4 h-4" /> },
-    { id: 'reviews', label: 'Отзывы', icon: <Star className="w-4 h-4" /> },
-    { id: 'join', label: 'Присоединиться', icon: <MessageSquare className="w-4 h-4" /> }
-  ] as const;
+    addOpenEvent(mockEvent);
+    setSelectedEvent(mockEvent);
+
+    if (favorites && event.id) {
+      setIsFavorite(favorites.isEventFavorite(event.id.toString()));
+    }
+
+    setCurrentEvent(event);
+
+    return () => {
+      setSelectedEvent(null);
+    };
+  }, [event, addOpenEvent, setSelectedEvent, favorites]);
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return {
+      day: date.toLocaleDateString('ru-RU', { day: 'numeric' }),
+      month: date.toLocaleDateString('ru-RU', { month: 'long' }),
+      year: date.toLocaleDateString('ru-RU', { year: 'numeric' }),
+      time: date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+    };
+  };
+
+  const handleToggleFavorite = () => {
+    if (!favorites || !event.id) return;
+    
+    const eventId = event.id.toString();
+    if (isFavorite) {
+      favorites.removeFavoriteEvent(eventId);
+    } else {
+      favorites.addFavoriteEvent({
+        id: eventId,
+        title: event.title,
+        description: event.description,
+        date: event.start_date,
+        location: event.location?.address || '',
+        latitude: event.location?.latitude || 0,
+        longitude: event.location?.longitude || 0,
+        category: event.category || 'other',
+        purpose: 'event',
+        tags: [],
+        visibility: 'public',
+        usageCount: 0,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      });
+    }
+    setIsFavorite(!isFavorite);
+  };
+
+  const handleShare = async () => {
+    if (typeof window !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: event.title,
+          text: event.description || '',
+          url: window.location.href
+        });
+      } catch (err) {
+        // Пользователь отменил шаринг
+      }
+    } else if (typeof window !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(window.location.href);
+    }
+  };
+
+  // Получаем главное фото (обложку) и дополнительные фото отдельно
+  const getEventPhotos = () => {
+    const eventAny = currentEvent as any;
+    
+    // Главное фото (приоритет: cover_image_url > image_url > первое из photo_urls)
+    let mainPhoto: string | null = null;
+    if (eventAny.cover_image_url) {
+      mainPhoto = eventAny.cover_image_url;
+    } else if (event.image_url) {
+      mainPhoto = event.image_url;
+    }
+    
+    // Дополнительные фото (все кроме главного)
+    const additionalPhotos: string[] = [];
+    
+    if (eventAny.photo_urls) {
+      let allPhotos: string[] = [];
+      if (Array.isArray(eventAny.photo_urls)) {
+        allPhotos = eventAny.photo_urls.filter(Boolean);
+      } else if (typeof eventAny.photo_urls === 'string') {
+        allPhotos = eventAny.photo_urls.split(',').map((s: string) => s.trim()).filter(Boolean);
+      }
+      
+      // Если нет главного фото, берем первое из списка как главное
+      if (!mainPhoto && allPhotos.length > 0) {
+        mainPhoto = allPhotos[0];
+        additionalPhotos.push(...allPhotos.slice(1));
+      } else {
+        // Иначе добавляем все фото, исключая главное
+        additionalPhotos.push(...allPhotos.filter(url => url !== mainPhoto));
+      }
+    }
+    
+    // Если есть image_url и он не главное фото, добавляем в дополнительные
+    if (event.image_url && event.image_url !== mainPhoto) {
+      additionalPhotos.push(event.image_url);
+    }
+    
+    // Убираем дубликаты
+    const uniqueAdditional = additionalPhotos.filter((url, index, self) => self.indexOf(url) === index);
+    
+    return {
+      mainPhoto,
+      additionalPhotos: uniqueAdditional
+    };
+  };
+
+  // Используем currentEvent для отображения (обновляется после редактирования)
+  const { mainPhoto, additionalPhotos } = getEventPhotos();
+  const description = currentEvent.description || '';
+  const shouldTruncate = description.length > 300;
+  const displayDescription = shouldTruncate && !showFullDescription 
+    ? description.substring(0, 300) + '...' 
+    : description;
+
+  const startDate = formatDate(currentEvent.start_date);
+  const endDate = currentEvent.end_date ? formatDate(currentEvent.end_date) : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-transparent backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl h-auto max-h-[90vh] overflow-hidden">
-        {/* Заголовок с градиентом */}
-        <div className="bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 px-6 py-4 text-white">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <button
-                onClick={onBack}
-                className="mr-3 p-2 rounded-full hover:bg-white/20 transition-colors"
-              >
-                <X className="w-5 h-5 rotate-45" />
-              </button>
+    <div className="event-detail-overlay" onClick={(e) => {
+      if (e.target === e.currentTarget) {
+        setSelectedEvent(null);
+        onClose();
+      }
+    }}>
+      <div className="event-detail-container" onClick={(e) => e.stopPropagation()}>
+        {/* Заголовок с кнопками */}
+        <div className="event-detail-header">
+          <button
+            onClick={() => {
+              setSelectedEvent(null);
+              onBack();
+            }}
+            className="event-back-button"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Назад
+          </button>
+
+          <div className="event-header-actions">
+            <button
+              onClick={handleToggleFavorite}
+              className={`event-header-btn ${isFavorite ? 'active' : ''}`}
+              title={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+            >
+              <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
+            </button>
+            <button
+              onClick={handleShare}
+              className="event-header-btn"
+              title="Поделиться"
+            >
+              <Share2 className="w-5 h-5" />
+            </button>
+            {event.id && (
+              <ReportButton
+                contentId={event.id.toString()}
+                contentType="event"
+                contentTitle={event.title}
+                variant="icon"
+                size="sm"
+                className="event-header-btn"
+              />
+            )}
+            <button
+              onClick={() => {
+                setSelectedEvent(null);
+                onClose();
+              }}
+              className="event-header-btn"
+              title="Закрыть"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Основной контент */}
+        <div className="event-detail-content">
+          {/* Заголовок события */}
+          <div className="event-title-block">
+            <div className="event-category-tag">
+              {currentEvent.category || 'Событие'}
+            </div>
+            <h1 className="event-main-title">{currentEvent.title}</h1>
+          </div>
+
+          {/* Ключевая информация - компактная полоса */}
+          <div className="event-key-info">
+            <div className="event-key-item">
+              <Clock className="w-4 h-4" />
               <div>
-                <h1 className="text-2xl font-bold line-clamp-1 flex items-center gap-2">
-                  <Calendar className="w-5 h-5" />
-                  {event.title}
-                </h1>
-                <p className="text-white/90 text-sm flex items-center">
-                  {formatDate(event.start_date)}
-                </p>
+                <div className="event-key-label">Начало</div>
+                <div className="event-key-value">{startDate.time}</div>
               </div>
             </div>
-            <div className="flex items-center space-x-2">
-              <button
-                onClick={() => setIsFavorite(!isFavorite)}
-                className={`p-2 rounded-full transition-colors ${
-                  isFavorite ? 'bg-white/20 text-white' : 'bg-white/20 hover:bg-white/30'
-                }`}
-                title={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
-              >
-                <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
-              </button>
-              <button className="p-2 bg-white/20 rounded-full hover:bg-white/30 transition-colors" title="Поделиться">
-                <Share2 className="w-5 h-5" />
-              </button>
-              <button
-                onClick={onClose}
-                className="p-2 bg-white/20 rounded-full hover:bg-white/30 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Табы */}
-        <div className="border-b border-gray-200 bg-gray-50">
-          <div className="flex space-x-1 px-6 py-2">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-                  activeTab === tab.id
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-800 hover:bg-white/50'
-                }`}
-              >
-                <span className="mr-2 inline-flex items-center">{tab.icon}</span>
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Содержимое */}
-        <div className="p-4">
-          {activeTab === 'overview' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Основная информация */}
-              <div className="space-y-3">
-                {/* Описание */}
-                <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-                  <h3 className="text-base font-semibold text-gray-900 mb-2">Описание события</h3>
-                  <p className="text-gray-700 text-sm leading-relaxed">
-                    {event.description || 'Исторический отель в центре Санкт-Петербурга. Номер класса люкс.'}
-                  </p>
+            
+            {endDate && (
+              <div className="event-key-item">
+                <Clock className="w-4 h-4" />
+                <div>
+                  <div className="event-key-label">Окончание</div>
+                  <div className="event-key-value">{endDate.time}</div>
                 </div>
+              </div>
+            )}
 
-                {/* Детали */}
-                <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-                  <h3 className="text-base font-semibold text-gray-900 mb-2">Детали</h3>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600">Время начала</span>
-                      <span className="text-sm font-medium text-gray-900">{formatDate(event.start_date)}</span>
+            {currentEvent.location?.address && (
+              <div className="event-key-item">
+                <MapPin className="w-4 h-4" />
+                <div>
+                  <div className="event-key-label">Место</div>
+                  <div className="event-key-value">{currentEvent.location.address}</div>
+                </div>
+              </div>
+            )}
+
+            {currentEvent.price && (
+              <div className="event-key-item">
+                <DollarSign className="w-4 h-4" />
+                <div>
+                  <div className="event-key-label">Стоимость</div>
+                  <div className="event-key-value">{currentEvent.price}</div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Описание и главное фото - горизонтально */}
+          {description && mainPhoto && (
+            <div className="event-description-photo-block">
+              <div className="event-description-part">
+                <h3 className="event-block-title">О событии</h3>
+                <p className="event-description-text">{displayDescription}</p>
+                {shouldTruncate && (
+                  <button
+                    onClick={() => setShowFullDescription(!showFullDescription)}
+                    className="event-read-more-btn"
+                  >
+                    {showFullDescription ? 'Свернуть' : 'Читать далее'}
+                  </button>
+                )}
+              </div>
+              <div className="event-main-photo-part">
+                <div className="event-main-photo-label">Главное фото</div>
+                <div className="event-main-photo">
+                  <img src={mainPhoto} alt={currentEvent.title} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Описание без фото */}
+          {description && !mainPhoto && (
+            <div className="event-glass-block">
+              <h3 className="event-block-title">О событии</h3>
+              <p className="event-description-text">{displayDescription}</p>
+              {shouldTruncate && (
+                <button
+                  onClick={() => setShowFullDescription(!showFullDescription)}
+                  className="event-read-more-btn"
+                >
+                  {showFullDescription ? 'Свернуть' : 'Читать далее'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Главное фото без описания */}
+          {!description && mainPhoto && (
+            <div className="event-glass-block">
+              <h3 className="event-block-title">Главное фото</h3>
+              <div className="event-main-photo-standalone">
+                <img src={mainPhoto} alt={currentEvent.title} />
+              </div>
+            </div>
+          )}
+
+          {/* Сетка контента */}
+          <div className="event-content-grid">
+            {/* Левая колонка */}
+            <div className="event-main-column">
+
+              {/* Детали */}
+              <div className="event-glass-block">
+                <h3 className="event-block-title">Детали</h3>
+                <div className="event-details-grid">
+                  {currentEvent.organizer && (
+                    <div className="event-detail-box">
+                      <User className="w-5 h-5" />
+                      <div>
+                        <div className="event-detail-box-label">Организатор</div>
+                        <div className="event-detail-box-value">{currentEvent.organizer}</div>
+                      </div>
                     </div>
-                    
-                    {event.location?.address && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Место проведения</span>
-                        <span className="text-sm font-medium text-gray-900">{event.location.address}</span>
-                      </div>
-                    )}
+                  )}
 
-                    {event.attendees_count && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Участники</span>
-                        <span className="text-sm font-medium text-gray-900">{event.attendees_count} человек</span>
+                  {currentEvent.attendees_count && (
+                    <div className="event-detail-box">
+                      <Users className="w-5 h-5" />
+                      <div>
+                        <div className="event-detail-box-label">Участники</div>
+                        <div className="event-detail-box-value">{currentEvent.attendees_count} человек</div>
                       </div>
-                    )}
+                    </div>
+                  )}
 
-                    {event.price && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Стоимость</span>
-                        <span className="text-sm font-semibold text-green-600">{event.price}</span>
+                  <div className="event-detail-box">
+                    <Calendar className="w-5 h-5" />
+                    <div>
+                      <div className="event-detail-box-label">Дата</div>
+                      <div className="event-detail-box-value">
+                        {startDate.day} {startDate.month} {startDate.year}
                       </div>
-                    )}
-
-                    {event.organizer && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Организатор</span>
-                        <span className="text-sm font-medium text-gray-900">{event.organizer}</span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600">Источник</span>
-                      <span className="text-sm font-medium text-gray-900 capitalize">{event.source}</span>
                     </div>
                   </div>
-                </div>
 
-                {/* Хэштеги */}
-                <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-                  <h3 className="text-base font-semibold text-gray-900 mb-2">Хэштеги</h3>
-                  <div className="flex flex-wrap gap-1">
-                    {['#культура', '#москва', '#фестиваль', '#искусство', '#творчество'].map((tag) => (
-                      <span key={tag} className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
-                        {tag}
-                      </span>
+                  {currentEvent.source && (
+                    <div className="event-detail-box">
+                      <Flag className="w-5 h-5" />
+                      <div>
+                        <div className="event-detail-box-label">Источник</div>
+                        <div className="event-detail-box-value">{currentEvent.source}</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Дополнительные фотографии */}
+              {additionalPhotos.length > 0 && (
+                <div className="event-glass-block">
+                  <h3 className="event-block-title">
+                    <ImageIcon className="w-5 h-5" />
+                    Дополнительные фотографии
+                  </h3>
+                  <div className={`event-photos-grid ${additionalPhotos.length === 1 ? 'single' : additionalPhotos.length === 2 ? 'double' : 'multiple'}`}>
+                    {additionalPhotos.slice(0, 6).map((photo, index) => (
+                      <div key={index} className="event-photo-item">
+                        <img src={photo} alt={`Фото ${index + 1}`} />
+                        {index === 5 && additionalPhotos.length > 6 && (
+                          <div className="event-photo-overlay">
+                            +{additionalPhotos.length - 6}
+                          </div>
+                        )}
+                      </div>
                     ))}
                   </div>
                 </div>
-              </div>
+              )}
 
-              {/* Боковая панель - правильно расположенные блоки */}
-              <div className="grid grid-cols-2 gap-3">
-                {/* 1. Как добраться - верхний левый */}
-                <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-                  <h3 className="text-base font-semibold text-gray-900 mb-2 flex items-center">
-                    <Navigation className="w-4 h-4 text-gray-600 mr-2" />
-                    Как добраться
-                  </h3>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                      <span className="text-sm text-gray-600">Метро</span>
-                      <span className="text-sm text-gray-900">Станция "Культурная" (5 мин пешком)</span>
+              {/* Хэштеги */}
+              {(() => {
+                const eventAny = currentEvent as any;
+                const hashtags = eventAny.hashtags || [];
+                if (hashtags.length > 0) {
+                  return (
+                    <div className="event-glass-block">
+                      <h3 className="event-block-title">
+                        <Flag className="w-5 h-5" />
+                        Теги
+                      </h3>
+                      <div className="event-hashtags-list">
+                        {hashtags.map((tag: string, index: number) => (
+                          <span key={index} className="event-hashtag-item">
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                      <span className="text-sm text-gray-600">Автомобиль</span>
-                      <span className="text-sm text-gray-900">Парковка рядом с местом проведения</span>
-                    </div>
-                  </div>
-                </div>
+                  );
+                }
+                return null;
+              })()}
+            </div>
 
-                {/* 2. Где остановиться - верхний правый */}
-                <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-                  <h3 className="text-base font-semibold text-gray-900 mb-2 flex items-center">
-                    <Bed className="w-4 h-4 text-gray-600 mr-2" />
-                    Где остановиться
-                  </h3>
-                  <div className="space-y-2">
-                    <div className="p-2 bg-gray-50 rounded">
-                      <p className="text-sm font-medium text-gray-900">Отель "Культурный"</p>
-                      <p className="text-xs text-gray-600">5 мин пешком • от 3000₽/ночь</p>
-                    </div>
-                    <div className="p-2 bg-gray-50 rounded">
-                      <p className="text-sm font-medium text-gray-900">Хостел "Арт"</p>
-                      <p className="text-xs text-gray-600">10 мин пешком • от 800₽/ночь</p>
-                    </div>
-                  </div>
-                </div>
+            {/* Правая колонка - действия */}
+            <div className="event-sidebar-column">
+              <div className="event-glass-block">
+                <h3 className="event-block-title">Действия</h3>
+                
+                <div className="event-actions-list">
+                  {currentEvent.location?.latitude && currentEvent.location?.longitude && (
+                    <button className="event-action-btn-primary">
+                      <Map className="w-5 h-5" />
+                      <span>Показать на карте</span>
+                    </button>
+                  )}
+                  
+                  {currentEvent.url && (
+                    <a
+                      href={currentEvent.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="event-action-btn"
+                    >
+                      <ExternalLink className="w-5 h-5" />
+                      <span>Подробнее на сайте</span>
+                    </a>
+                  )}
 
-                {/* 3. Где поесть - нижний левый */}
-                <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-                  <h3 className="text-base font-semibold text-gray-900 mb-2 flex items-center">
-                    <Utensils className="w-4 h-4 text-gray-600 mr-2" />
-                    Где поесть
-                  </h3>
-                  <div className="space-y-2">
-                    <div className="p-2 bg-gray-50 rounded">
-                      <p className="text-sm font-medium text-gray-900">Кафе "Вкусное"</p>
-                      <p className="text-xs text-gray-600">3 мин пешком • Кухня: русская</p>
-                    </div>
-                    <div className="p-2 bg-gray-50 rounded">
-                      <p className="text-sm font-medium text-gray-900">Ресторан "Элегант"</p>
-                      <p className="text-xs text-gray-600">7 мин пешком • Кухня: европейская</p>
-                    </div>
-                  </div>
-                </div>
+                  {/* Кнопка обсуждений - пока заглушка, будет реализована позже */}
+                  <button
+                    className="event-action-btn"
+                    onClick={() => {
+                      // TODO: Реализовать открытие обсуждений
+                      alert('Функция обсуждений будет реализована в будущем');
+                    }}
+                  >
+                    <MessageCircle className="w-5 h-5" />
+                    <span>Обсуждения</span>
+                  </button>
 
-                {/* 4. Что посмотреть - нижний правый */}
-                <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-                  <h3 className="text-base font-semibold text-gray-900 mb-2 flex items-center">
-                    <Star className="w-4 h-4 text-gray-600 mr-2" />
-                    Что посмотреть
-                  </h3>
-                  <div className="space-y-2">
-                    <div className="p-2 bg-gray-50 rounded">
-                      <p className="text-sm font-medium text-gray-900">Дворцовая площадь</p>
-                      <p className="text-xs text-gray-600">10 мин пешком • Главная площадь города</p>
-                    </div>
-                    <div className="p-2 bg-gray-50 rounded">
-                      <p className="text-sm font-medium text-gray-900">Эрмитаж</p>
-                      <p className="text-xs text-gray-600">15 мин пешком • Крупнейший музей России</p>
-                    </div>
-                    <div className="p-2 bg-gray-50 rounded">
-                      <p className="text-sm font-medium text-gray-900">Невский проспект</p>
-                      <p className="text-xs text-gray-600">5 мин пешком • Главная улица города</p>
-                    </div>
-                  </div>
+                  <button
+                    onClick={() => setShowEditModal(true)}
+                    className="event-action-btn"
+                  >
+                    <Edit3 className="w-5 h-5" />
+                    <span>Редактировать</span>
+                  </button>
                 </div>
               </div>
             </div>
-          )}
-
-          {activeTab === 'discussions' && (
-            <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-              <h3 className="text-base font-semibold text-gray-900 mb-3">Обсуждения</h3>
-              <div className="text-center py-6 text-gray-500">
-                <MessageCircle className="w-10 h-10 mx-auto mb-2 text-gray-300" />
-                <p className="text-sm font-medium">Обсуждения пока не созданы</p>
-                <p className="text-xs">Будьте первым, кто начнет обсуждение!</p>
-                <button className="mt-2 px-3 py-1.5 bg-blue-600 text-white rounded text-xs hover:bg-blue-700 transition-colors">
-                  Создать обсуждение
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'routes' && (
-            <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-              <h3 className="text-base font-semibold text-gray-900 mb-3">Маршруты</h3>
-              <div className="text-center py-6 text-gray-500">
-                <Map className="w-10 h-10 mx-auto mb-2 text-gray-300" />
-                <p className="text-sm font-medium">Маршруты пока не созданы</p>
-                <p className="text-xs">Создайте маршрут для этого события!</p>
-                <button className="mt-2 px-3 py-1.5 bg-green-600 text-white rounded text-xs hover:bg-green-700 transition-colors">
-                  Создать маршрут
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'blogs' && (
-            <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-              <h3 className="text-base font-semibold text-gray-900 mb-3">Блоги</h3>
-              <div className="text-center py-6 text-gray-500">
-                <PenSquare className="w-10 h-10 mx-auto mb-2 text-gray-300" />
-                <p className="text-sm font-medium">Блоги пока не созданы</p>
-                <p className="text-xs">Напишите о своем опыте!</p>
-                <button className="mt-2 px-3 py-1.5 bg-purple-600 text-white rounded text-xs hover:bg-purple-700 transition-colors">
-                  Написать блог
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'reviews' && (
-            <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-              <h3 className="text-base font-semibold text-gray-900 mb-3">Отзывы</h3>
-              <div className="text-center py-6 text-gray-500">
-                <Star className="w-10 h-10 mx-auto mb-2 text-gray-300" />
-                <p className="text-sm font-medium">Отзывы пока не оставлены</p>
-                <p className="text-xs">Оставьте свой отзыв о событии!</p>
-                <button className="mt-2 px-3 py-1.5 bg-yellow-600 text-white rounded text-xs hover:bg-yellow-700 transition-colors">
-                  Оставить отзыв
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'join' && (
-            <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
-              <h3 className="text-base font-semibold text-gray-900 mb-3">Присоединиться к событию</h3>
-              <div className="text-center py-6 text-gray-500">
-                <MessageSquare className="w-10 h-10 mx-auto mb-2 text-gray-300" />
-                <p className="text-sm font-medium">Присоединяйтесь к обсуждению!</p>
-                <p className="text-xs">Создайте чат-комнату для этого события</p>
-                <button 
-                  onClick={handleInviteToTravel}
-                  className="mt-2 px-3 py-1.5 bg-blue-600 text-white rounded text-xs hover:bg-blue-700 transition-colors"
-                >
-                  Создать чат-комнату
-                </button>
-              </div>
-            </div>
-          )}
+          </div>
         </div>
       </div>
+
+      {/* Модальное окно редактирования */}
+      {showEditModal && (
+        <EventEditModal
+          event={currentEvent}
+          onClose={() => setShowEditModal(false)}
+          onSendForModeration={async (updatedEvent) => {
+            try {
+              if (currentEvent.id) {
+                let photoUrlsForDB: string | string[] | undefined = updatedEvent.photo_urls;
+                if (Array.isArray(photoUrlsForDB)) {
+                  photoUrlsForDB = photoUrlsForDB;
+                }
+
+                const savedEvent = await updateEvent(currentEvent.id.toString(), {
+                  photo_urls: photoUrlsForDB,
+                  cover_image_url: updatedEvent.cover_image_url,
+                  status: 'pending' // Отправляем на модерацию
+                } as any);
+                
+                if (savedEvent) {
+                  const eventAny = savedEvent as any;
+                  let photoUrls: string[] = [];
+                  if (eventAny.photo_urls) {
+                    if (Array.isArray(eventAny.photo_urls)) {
+                      photoUrls = eventAny.photo_urls;
+                    } else if (typeof eventAny.photo_urls === 'string') {
+                      photoUrls = eventAny.photo_urls.split(',').map((s: string) => s.trim()).filter(Boolean);
+                    }
+                  }
+                  
+                  setCurrentEvent({
+                    ...currentEvent,
+                    image_url: eventAny.cover_image_url || eventAny.image_url || currentEvent.image_url,
+                    ...(photoUrls.length > 0 && { photo_urls: photoUrls })
+                  } as ExternalEvent);
+                  
+                  alert('Событие отправлено на модерацию!');
+                }
+              }
+              setShowEditModal(false);
+            } catch (error) {
+              console.error('Ошибка отправки на модерацию:', error);
+              alert('Не удалось отправить на модерацию. Попробуйте еще раз.');
+            }
+          }}
+          onSave={async (updatedEvent) => {
+            try {
+              // Сохраняем изменения в БД
+              if (currentEvent.id) {
+                // Преобразуем массив photo_urls в строку для БД, если нужно
+                let photoUrlsForDB: string | string[] | undefined = updatedEvent.photo_urls;
+                if (Array.isArray(photoUrlsForDB)) {
+                  // Оставляем как массив - БД поддерживает массивы
+                  photoUrlsForDB = photoUrlsForDB;
+                }
+
+                const savedEvent = await updateEvent(currentEvent.id.toString(), {
+                  photo_urls: photoUrlsForDB,
+                  cover_image_url: updatedEvent.cover_image_url
+                } as any);
+                
+                if (savedEvent) {
+                  // Обновляем текущее событие с данными из БД
+                  const eventAny = savedEvent as any;
+                  
+                  // Обрабатываем photo_urls из БД (может быть массивом или строкой)
+                  let photoUrls: string[] = [];
+                  if (eventAny.photo_urls) {
+                    if (Array.isArray(eventAny.photo_urls)) {
+                      photoUrls = eventAny.photo_urls;
+                    } else if (typeof eventAny.photo_urls === 'string') {
+                      photoUrls = eventAny.photo_urls.split(',').map((s: string) => s.trim()).filter(Boolean);
+                    }
+                  }
+                  
+                  setCurrentEvent({
+                    ...currentEvent,
+                    image_url: eventAny.cover_image_url || eventAny.image_url || currentEvent.image_url,
+                    ...(photoUrls.length > 0 && { photo_urls: photoUrls })
+                  } as ExternalEvent);
+                  
+                  // Показываем сообщение об успехе
+                  alert('Фотографии успешно сохранены!');
+                }
+              }
+              setShowEditModal(false);
+            } catch (error) {
+              console.error('Ошибка сохранения события:', error);
+              alert('Не удалось сохранить изменения. Попробуйте еще раз.');
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -137,6 +137,10 @@ const searchPlacesYandex = async (query: string): Promise<Place[]> => {
   }
 };
 
+// Кеш для результатов поиска, чтобы избежать повторных запросов
+const searchCache = new Map<string, { places: Place[]; timestamp: number }>();
+const CACHE_DURATION = 5 * 60 * 1000; // 5 минут
+
 /**
  * Ищет географические места по текстовому запросу.
  * Сначала пробует OpenRouteService, затем Yandex Geocoder как fallback.
@@ -147,6 +151,13 @@ const searchPlaces = async (query: string): Promise<Place[]> => {
   // Не делаем запрос, если строка слишком короткая
   if (!query || query.trim().length < 2) {
     return [];
+  }
+
+  // Проверяем кеш
+  const cacheKey = query.toLowerCase().trim();
+  const cached = searchCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    return cached.places;
   }
 
   // Сначала пробуем OpenRouteService
@@ -190,10 +201,66 @@ const searchPlaces = async (query: string): Promise<Place[]> => {
     
     return true;
   });
+
+  // Сохраняем в кеш
+  searchCache.set(cacheKey, { places, timestamp: Date.now() });
+  
+  // Очищаем старые записи из кеша (если их больше 100)
+  if (searchCache.size > 100) {
+    const now = Date.now();
+    for (const [key, value] of searchCache.entries()) {
+      if (now - value.timestamp > CACHE_DURATION) {
+        searchCache.delete(key);
+      }
+    }
+  }
+  
+  return places;
+};
+
+/**
+ * Геокодирует адрес в координаты (прямой геокодинг).
+ * Использует Yandex Geocoder для получения координат по адресу.
+ * @param address Адрес для геокодирования (например, "Петушки, Владимирская область")
+ * @returns Координаты { latitude, longitude } или null
+ */
+export const geocodeAddress = async (address: string): Promise<{ latitude: number; longitude: number } | null> => {
+  if (!address || typeof address !== 'string' || address.trim().length === 0) {
+    return null;
+  }
+
+  if (!yandexApiKey) {
+    return null;
+  }
+
+  try {
+    const response = await axios.get(YANDEX_GEOCODER_URL, {
+      params: {
+        apikey: yandexApiKey,
+        format: 'json',
+        geocode: address,
+        lang: 'ru_RU',
+        results: 1,
+      },
+    });
+
+    if (response.data?.response?.GeoObjectCollection?.featureMember?.length > 0) {
+      const geoObject = response.data.response.GeoObjectCollection.featureMember[0].GeoObject;
+      const pos = geoObject.Point.pos.split(' ').map(Number); // 'lon lat'
+      const [longitude, latitude] = pos;
+      
+      return { latitude, longitude };
+    }
+    
+    return null;
+  } catch (error) {
+    return null;
+  }
 };
 
 export const geocodingService = {
   searchPlaces,
   searchPlacesORS,
   searchPlacesYandex,
+  geocodeAddress,
 };

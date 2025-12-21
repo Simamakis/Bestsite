@@ -11,7 +11,12 @@ import {
   FaStar, FaMap, FaCog
 } from 'react-icons/fa';
 import FavoritesPanel from '../components/FavoritesPanel';
+import MapActionButtons from '../components/Map/MapActionButtons';
 import MapFilters from '../components/Map/MapFilters';
+import RegionSelector from '../components/Regions/RegionSelector';
+import { useRegionsStore, getRegionIdByName } from '../stores/regionsStore';
+import { getRegionCity } from '../stores/regionCities';
+import { GlassPanel, GlassHeader } from '../components/Glass';
 import { RouteData } from '../types/route';
 import { getRoutePolyline } from '../services/routingService';
 import { useFavorites } from '../contexts/FavoritesContext';
@@ -19,12 +24,16 @@ import { useRoutePlanner, RoutePoint } from '../contexts/RoutePlannerContext';
 import { useNavigate } from 'react-router-dom';
 import { MirrorGradientContainer, usePanelRegistration } from '../components/MirrorGradientProvider';
 import { useLayoutState } from '../contexts/LayoutContext';
+import { useContentStore, ContentType } from '../stores/contentStore';
 import { useGuest } from '../contexts/GuestContext';
 import { useAuth } from '../contexts/AuthContext';
 import { getAllZones, checkPoint } from '../services/zoneService';
 import { getDistanceFromLatLonInKm } from '../utils/russiaBounds';
 import '../styles/GlobalStyles.css';
 import '../styles/PageLayout.css';
+import AdminModerationModal from '../components/Moderation/AdminModerationModal';
+import { getPendingContentCounts } from '../services/localModerationStorage';
+import { offlineContentStorage, OfflineMarkerDraft } from '../services/offlineContentStorage';
 
 // Импортируем компонент карты напрямую (без двойной ленивой загрузки)
 import MapComponent from '../components/Map/Map';
@@ -47,11 +56,16 @@ interface MapPageProps {
   showOnlySelected?: boolean;
 }
 
-const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnlySelected = false }) => {
+// КРИТИЧНО: Убираем React.memo, чтобы компонент всегда обновлялся при изменении store
+// React.memo может "заморозить" компонент и не дать ему обновиться при изменении store
+const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = false }) => {
   const { registerPanel, unregisterPanel } = usePanelRegistration();
   const guest = useGuest();
   const auth = useAuth();
   const isGuest = !auth?.user;
+  const isAdmin = auth?.user?.role === 'admin';
+  const [showModerationModal, setShowModerationModal] = useState(false);
+  const [moderationCount, setModerationCount] = useState(0);
   
   // Регистрируем панели при монтировании компонента
   useEffect(() => {
@@ -70,6 +84,8 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
 
   // Состояние для выдвигающихся панелей
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [isAddingMarkerMode, setIsAddingMarkerMode] = useState(false);
   
   const favoritesContext = useFavorites();
   const favoritesOpen = (favoritesContext as any)?.favoritesOpen ?? false;
@@ -78,7 +94,6 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
   // Отладочная информация (только в dev режиме)
   useEffect(() => {
     if (process.env.NODE_ENV === 'development') {
-    console.log('🔍 Favorites panel state:', { favoritesOpen, hasContext: !!favoritesContext });
     }
   }, [favoritesOpen, favoritesContext]);
   
@@ -87,9 +102,13 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
   const [selectedHashtags, setSelectedHashtags] = useState<string[]>([]);
   const [filterLogic] = useState<FilterLogic>('OR');
   const [allMarkers, setAllMarkers] = useState<MarkerData[]>([]);
+  const [pendingMarkerDrafts, setPendingMarkerDrafts] = useState<MarkerData[]>([]);
   const [activePreset] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 500);
+  
+  // Получаем выбранные регионы для фильтрации
+  const { selectedRegions } = useRegionsStore();
   
   // Автоматическое определение местоположения пользователя
   const { location: userLocation, bounds: userBounds, loading: locationLoading, error: locationError, refreshLocation, clearLocation } = useUserLocation();
@@ -156,7 +175,10 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
   const setFavorites = favoritesContext?.setFavorites || (() => {});
   const addToFavoritesContext = favoritesContext?.addToFavorites;
   const { setRoutePoints } = useRoutePlanner() || {};
-  const { setMarkerDataForBlog, setLeftContent, setRightContent } = useLayoutState() || {};
+  const { setMarkerDataForBlog } = useLayoutState() || {};
+  // Используем store для управления панелями
+  const openLeftPanel = useContentStore((state) => state.openLeftPanel);
+  const openRightPanel = useContentStore((state) => state.openRightPanel);
   const navigate = useNavigate();
   const [isVip] = useState(false);
   
@@ -259,14 +281,7 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
       try {
         const fetched = await markerService.getAllMarkers();
         setAllMarkers(fetched);
-        if (process.env.NODE_ENV === 'development') {
-        console.log(`✅ Загружено маркеров: ${fetched.length}`);
-        }
       } catch (error: any) {
-        console.error('❌ Ошибка загрузки маркеров:', error);
-        if (error.code === 'ECONNREFUSED' || error.message?.includes('Failed to fetch')) {
-          console.error('💡 Убедитесь, что backend сервер запущен на порту 3002');
-        }
         // Устанавливаем пустой массив, чтобы не ломать UI
         setAllMarkers([]);
       }
@@ -297,6 +312,19 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
       setCenter([userLocation.latitude, userLocation.longitude]);
       }
   }, [userLocation]);
+
+  // Автоматическое центрирование карты на главном городе региона при изменении selectedRegions
+  useEffect(() => {
+    if (selectedRegions.length > 0) {
+      // Берем первый выбранный регион (обычно это домашний регион)
+      const primaryRegion = selectedRegions[0];
+      const cityInfo = getRegionCity(primaryRegion);
+      if (cityInfo) {
+        setCenter(cityInfo.coordinates);
+        setZoom(cityInfo.zoom);
+      }
+    }
+  }, [selectedRegions]);
 
   useEffect(() => {
     if (userBounds) {
@@ -440,80 +468,20 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
 
   const handleLoadRoute = (route: any, mode?: 'map' | 'planner') => {
     if (!route || !route.points) return;
-    
-    // Получаем метки из точек маршрута с особыми стилями для маршрута
-    const routeMarkers = route.points.map((point: any, index: number) => ({
+
+    // Переводим точки маршрута в формат RoutePoint и передаём в планировщик
+    const routePointsForPlanner = route.points.map((point: any, index: number) => ({
       id: point.id || `route-point-${index}`,
-      latitude: point.latitude,
-      longitude: point.longitude,
+      latitude: Number(point.latitude),
+      longitude: Number(point.longitude),
       title: point.title || `Точка ${index + 1}`,
       description: point.description || '',
-      category: point.category || 'other',
-      rating: point.rating || 0,
-      address: point.address || '',
-      // Специальные поля для маршрутных меток
-      isRouteMarker: true,
-      routeOrder: index + 1,
-      routeId: route.id
     }));
-    
-    // Проверяем качество меток маршрута
-    const incompleteMarkers = routeMarkers.filter((marker: any) => 
-      !marker.title || 
-      marker.title.startsWith('Точка ') ||
-      !marker.description ||
-      !marker.address ||
-      marker.category === 'other'
-    );
-    
-    if (incompleteMarkers.length > 0) {
-      const confirmFill = confirm(
-        `В маршруте "${route.title}" найдено ${incompleteMarkers.length} меток с неполной информацией.\n\n` +
-        `Хотите заполнить подробную информацию для меток маршрута?`
-      );
-      
-      if (confirmFill) {
-        // Переходим в режим редактирования меток маршрута
-        setFavorites((prev: MarkerData[]) => {
-          const filtered = prev.filter((m: MarkerData) => !m.id.startsWith('route-point-'));
-          return [...filtered, ...routeMarkers];
-        });
-        setSelectedMarkerIds(routeMarkers.map((m: any) => m.id));
-        
-        // Показываем информацию о том, какие метки нужно дополнить
-        alert(
-          `✅ Маршрут загружен!\n\n` +
-          `Неполные метки для дополнения:\n` +
-          `${incompleteMarkers.map((m: any) => `• ${m.title}`).join('\n')}\n\n` +
-          `Выберите метку и нажмите "Редактировать" для заполнения деталей.`
-        );
-        return;
-      }
-    }
-    
-    // Добавляем маршрутные метки на карту как избранные
-    setFavorites((prev: MarkerData[]) => {
-      const filtered = prev.filter((m: MarkerData) => !m.id.startsWith('route-point-'));
-      return [...filtered, ...routeMarkers];
-    });
-    
-    // Выбираем метки маршрута
-    setSelectedMarkerIds(routeMarkers.map((m: any) => m.id));
-    
-    // Создаем пунктирную линию маршрута для отображения на карте
-    // Leaflet ожидает [latitude, longitude], а не [longitude, latitude]
-    const routePolyline = routeMarkers.map((marker: any) => [marker.latitude, marker.longitude]);
-    
-    // Сохраняем данные маршрута для отображения на карте
-    setRouteData({
-      id: route.id,
-      title: route.title,
-      polyline: routePolyline,
-      markers: routeMarkers
-    });
-    
-    // Показываем уведомление
-    alert(`✅ Маршрут "${route.title}" загружен! ${routeMarkers.length} меток отображается на карте с пунктирной линией.`);
+
+    // Сохраняем в контексте планировщика — дальнейшее построение выполняется в Planner
+    setRoutePoints?.(routePointsForPlanner);
+    // Переключаемся на страницу планировщика — пользователь там явно построит маршрут
+    navigate('/planner');
   };
 
   const handleBuildRoute = (ids: string[]) => {
@@ -552,8 +520,7 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
     setRoutePoints?.(points);
     // Пишем напрямую в контекст выбранные ID, без localStorage
     try { setSelectedMarkerIds(Array.isArray(ids) ? ids : []); } catch {}
-    // Плавный переход в планировщик, не трогаем правую панель
-    try { (setLeftContent as any)?.('planner'); } catch {}
+    // Переход в планировщик - Sidebar сам откроет панель при навигации
     navigate('/planner');
   };
 
@@ -562,65 +529,23 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
   const handleRouteToggleFromFavorites = async (route: any, checked: boolean) => {
     if (!route || !Array.isArray(route.points)) return;
     if (checked) {
-      // Быстрая ветка: используем уже готовую логику загрузки маршрута на карту
-      try {
-        await handleLoadRoute(route, 'map');
-        setRouteModalOpen(true);
-        return;
-      } catch {}
-
-      // Готовим метки маршрута и отбрасываем ВСЕ некорректные координаты
-      const preparedMarkers = route.points.map((point: any, index: number) => ({
+      // Передаём точки в планировщик и открываем страницу планирования — построение маршрута в Planner
+      const routePointsForPlanner = route.points.map((point: any, index: number) => ({
         id: point.id || `route-point-${index}`,
         latitude: Number(point.latitude),
         longitude: Number(point.longitude),
         title: point.title || `Точка ${index + 1}`,
         description: point.description || '',
-        category: point.category || 'other',
-        isRouteMarker: true,
-        routeOrder: index + 1,
-        routeId: route.id
       }));
-      const routeMarkers = preparedMarkers.filter((m: any) =>
-        typeof m.latitude === 'number' && typeof m.longitude === 'number' &&
-        !isNaN(m.latitude) && !isNaN(m.longitude) &&
-        m.latitude >= -90 && m.latitude <= 90 &&
-        m.longitude >= -180 && m.longitude <= 180
-      );
-
-      if (routeMarkers.length < 2) {
-        alert('⚠️ В маршруте недостаточно корректных точек. Проверьте координаты.');
-        return;
-      }
-      // Если маршрут уже имеет сохранённую полилинию (planner), используем её.
-      let polyline: [number, number][] = Array.isArray(route.routePolyline) ? route.routePolyline : [];
-      if (!polyline || polyline.length < 2) {
-        // Иначе строим по координатам точек через ORS (или фолбэк — прямая)
-        const orsPoints: [number, number][] = routeMarkers
-          .filter((m: { latitude: number; longitude: number }) => !isNaN(m.latitude) && !isNaN(m.longitude))
-          .map((m: { latitude: number; longitude: number }) => [m.longitude, m.latitude] as [number, number]);
-        try {
-          const built = await getRoutePolyline(orsPoints);
-          polyline = built || [];
-        } catch {
-          // Фолбэк: соединяем отрезками точки (в формате [lat, lon])
-          polyline = routeMarkers
-            .filter((m: { latitude: number; longitude: number }) => !isNaN(m.latitude) && !isNaN(m.longitude))
-            .map((m: { latitude: number; longitude: number }) => [m.latitude, m.longitude] as [number, number]);
-        }
-      }
-      if (polyline.length < 2) {
-        alert('⚠️ У маршрута недостаточно корректных точек для отображения на карте.');
-      }
-      setRouteData({ id: route.id, title: route.title, polyline, markers: routeMarkers });
-      setRouteModalOpen(true);
+      setRoutePoints?.(routePointsForPlanner);
+      navigate('/planner');
     } else {
       // Скрываем маршрут
       setRouteData(null);
       setRouteModalOpen(false);
     }
   };
-
+  
   // Функция для передачи данных метки в блог
   const handleAddMarkerToBlog = (marker: MarkerData) => {
     // Передаем данные метки в контекст
@@ -637,8 +562,8 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
     });
     
     // Открываем двухоконный режим: карта слева, посты справа
-    setLeftContent?.('map');
-    setRightContent?.('posts');
+    openLeftPanel('map');
+    openRightPanel('posts');
   };
 
   // Функция для показа всех маркеров
@@ -652,6 +577,27 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
   const filteredMarkers = useMemo(() => {
     // Выбираем источник маркеров в зависимости от режима загрузки
     let result = useLazyLoading && lazyMarkers.length > 0 ? lazyMarkers : allMarkers;
+    
+    // Добавляем черновики меток для временного отображения (только для автора)
+    if (auth?.user?.id && pendingMarkerDrafts.length > 0) {
+      result = [...result, ...pendingMarkerDrafts];
+    }
+    
+    // Фильтрация по выбранным регионам (применяется первой для производительности)
+    if (selectedRegions.length > 0) {
+      result = result.filter(marker => {
+        // Если у метки есть адрес, пытаемся определить регион
+        if (marker.address) {
+          const markerRegionId = getRegionIdByName(marker.address);
+          if (markerRegionId && selectedRegions.includes(markerRegionId)) {
+            return true;
+          }
+        }
+        // Если регион не определен, исключаем метку (для производительности)
+        // В будущем можно добавить кеширование регионов по координатам
+        return false;
+      });
+    }
     
     // Добавляем выбранные метки из избранного, которых еще нет на карте
     const selectedFavorites = selectedMarkerIds
@@ -746,7 +692,97 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
     }
 
     return result;
-  }, [useLazyLoading, lazyMarkers, allMarkers, selectedHashtags, filterLogic, searchQuery, activePreset, appliedFilters, searchRadiusCenter, selectedMarkerIds, favorites]);
+  }, [useLazyLoading, lazyMarkers, allMarkers, pendingMarkerDrafts, auth?.user?.id, selectedHashtags, filterLogic, searchQuery, activePreset, appliedFilters, searchRadiusCenter, selectedMarkerIds, favorites, selectedRegions]);
+
+  // Загружаем счётчик модерации
+  useEffect(() => {
+    if (isAdmin) {
+      const counts = getPendingContentCounts();
+      setModerationCount(counts.marker);
+    }
+  }, [isAdmin]);
+
+  // Загружаем черновики меток для временного отображения
+  useEffect(() => {
+    if (!auth?.user?.id) return; // Только для авторизованных пользователей
+
+    const loadPendingMarkers = async () => {
+      try {
+        await offlineContentStorage.init();
+        // Получаем черновики меток со статусом draft, uploading или failed
+        const drafts = await offlineContentStorage.getAllDrafts('marker');
+        
+        // Преобразуем черновики в MarkerData для отображения на карте
+        const markerDrafts: MarkerData[] = drafts
+          .filter((draft): draft is OfflineMarkerDraft => draft.contentType === 'marker' && draft.status !== 'failed_permanent')
+          .map((draft) => {
+            const { contentData, id, createdAt } = draft;
+            
+            // Создаём временные URL для изображений, если есть
+            const photoUrls: string[] = [];
+            if (draft.images && draft.images.length > 0) {
+              draft.images.forEach(file => {
+                try {
+                  photoUrls.push(URL.createObjectURL(file));
+                } catch (e) {
+                  console.warn('Ошибка создания URL для изображения:', e);
+                }
+              });
+            }
+
+            return {
+              id: `draft_${id}`, // Префикс для отличия от обычных меток
+              latitude: contentData.latitude,
+              longitude: contentData.longitude,
+              title: contentData.title || 'Новая метка',
+              description: contentData.description || '',
+              address: contentData.address,
+              category: contentData.category || 'other',
+              rating: 0,
+              rating_count: 0,
+              photo_urls: photoUrls,
+              hashtags: contentData.hashtags || [],
+              author_name: auth.user?.username || auth.user?.email || 'Вы',
+              created_at: new Date(createdAt).toISOString(),
+              updated_at: new Date(createdAt).toISOString(),
+              likes_count: 0,
+              comments_count: 0,
+              shares_count: 0,
+              status: 'pending',
+              is_pending: true,
+              is_draft: true,
+              // Сохраняем оригинальный ID черновика для дальнейшей работы
+              metadata: { draftId: id, draftStatus: draft.status }
+            } as MarkerData;
+          });
+
+        setPendingMarkerDrafts(markerDrafts);
+      } catch (error) {
+        console.error('Ошибка загрузки черновиков меток:', error);
+      }
+    };
+
+    loadPendingMarkers();
+
+    // Подписываемся на изменения черновиков (можно добавить через события или polling)
+    const interval = setInterval(loadPendingMarkers, 10000); // Обновляем каждые 10 секунд
+
+    return () => {
+      clearInterval(interval);
+      // Очищаем созданные URL для изображений
+      pendingMarkerDrafts.forEach(marker => {
+        marker.photo_urls?.forEach(url => {
+          if (url.startsWith('blob:')) {
+            URL.revokeObjectURL(url);
+          }
+        });
+      });
+    };
+  }, [auth?.user?.id]);
+
+  // Объединяем обычные маркеры с маркерами модерации
+  // Используем только отфильтрованные маркеры (без модерации на карте)
+  const allMarkersWithModeration = filteredMarkers;
 
   return (
     <MirrorGradientContainer className="page-layout-container page-container map-mode">
@@ -766,7 +802,8 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
                       <h1 className="text-lg font-semibold text-slate-800">Карта</h1>
                     </div>
                     
-                    {/* Переключатель слоя запрещённых зон */}
+                    <div className="flex items-center gap-3">
+                      {/* Переключатель слоя запрещённых зон */}
                     <button
                       onClick={() => setShowZonesLayer(!showZonesLayer)}
                       className={`flex items-center space-x-2 px-3 py-1 rounded-full transition-colors ${
@@ -781,6 +818,7 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
                         {showZonesLayer ? 'Зоны скрыты' : 'Запрещённые зоны'}
                       </span>
                     </button>
+                    </div>
                   </div>
                   
                   {/* Поисковая строка - квадратная форма */}
@@ -811,54 +849,31 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
 
                 {/* Область карты */}
                 <div className="map-area" style={{ position: 'relative' }}>
-                  {/* Кнопки управления по бокам карты */}
-                  <div 
-                    className="page-side-buttons left"
-                    style={{
-                      '--left-button-size': '47px',
-                      '--left-button-border-width': '2px',
-                      '--left-button-border-color': '#8E9093',
-                      '--left-button-bg': '#ffffff',
-                    } as React.CSSProperties}
-                  >
-                    <button
-                      className="page-side-button left"
-                      style={{ marginTop: '-25px' }} 
-                      onClick={() => {
-                        setSettingsOpen(true);
-                      }}
-                      title="Настройки карты"
-                    >
-                      <FaCog className="text-gray-600" size={20} />
-                    </button>
+                  {/* Селектор регионов - overlay на карте */}
+                  <div className="absolute top-4 left-4 z-[9999]">
+                    <RegionSelector />
                   </div>
+                  
+                  {/* Кнопки управления по бокам карты - кнопка настроек удалена, теперь в MapActionButtons */}
 
                   {/* Контейнер правых кнопок для карты: локальные переменные — влияет только на карту */}
-                  <div
-                    className="page-side-buttons right"
-                    style={{
-                      '--right-top': '49%',
-                      '--right-translateY': '-50%',
-                      '--right-offset': '17px',
-                      '--right-gap': '15px',
-                      '--right-button-size': '47px',
-                      '--right-button-border-width': '2px',
-                      '--right-button-border-color': '#8E9093',
-                      '--right-button-bg': '#ffffff',
-                    } as React.CSSProperties}
-                  >
-                    {/* здесь могут быть AddMarkerButton / FavoritesButton, если они есть в Map */}
-                  </div>
+                  {/* Стеклянная колонка кнопок действий */}
+                  <MapActionButtons
+                    onSettingsClick={() => setSettingsOpen(true)}
+                    onFavoritesClick={() => {
+                      if (process.env.NODE_ENV === 'development') {
+                      }
+                      setFavoritesOpen(true);
+                    }}
+                    favoritesCount={favoritesCount}
+                    onLegendClick={() => setLegendOpen(true)}
+                    onAddMarkerClick={() => setIsAddingMarkerMode(true)}
+                    isAddingMarkerMode={isAddingMarkerMode}
+                  />
 
                   {/* Кнопка "Избранное" теперь в компоненте Map */}
 
-                  {/* Индикаторы загрузки */}
-                  {locationLoading && (
-                    <div className="absolute top-4 right-4 z-10 bg-white rounded-lg shadow-lg px-4 py-2 flex items-center space-x-2">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-green-600"></div>
-                      <span className="text-sm text-gray-600">Определение местоположения...</span>
-                    </div>
-                  )}
+                  {/* Индикатор загрузки геолокации убран - геолокация работает в фоне, не блокирует карту */}
                   
                   {useLazyLoading && lazyLoading && (
                     <div className="absolute top-4 right-4 z-10 bg-white rounded-lg shadow-lg px-4 py-2 flex items-center space-x-2">
@@ -868,53 +883,15 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
                   )}
 
                   {/* Информация о местоположении */}
-                  {userLocation && !locationLoading && (
-                    <div className="absolute top-4 left-4 z-10 bg-white rounded-lg shadow-lg px-4 py-2">
-                      <div className="text-sm text-gray-600">
-                        <span className="font-medium">📍 {userLocation.city}</span>
-                        {userLocation.region && <span className="text-gray-500">, {userLocation.region}</span>}
-                      </div>
-                      <div className="flex space-x-2 mt-1">
-                        <button
-                          onClick={refreshLocation}
-                          className="text-xs text-blue-600 hover:text-blue-800"
-                        >
-                          Обновить
-                        </button>
-                        <button
-                          onClick={() => {
-                            // Сбрасываем предпочтительное местоположение и запрашиваем новое
-                            clearLocation();
-                            refreshLocation();
-                          }}
-                          className="text-xs text-gray-600 hover:text-gray-800"
-                        >
-                          Сменить город
-                        </button>
-                      </div>
-                    </div>
-                  )}
 
-                  {/* Сообщение об ошибке геолокации */}
-                  {locationError && (
-                    <div className="absolute top-4 left-4 z-10 bg-yellow-50 border border-yellow-200 rounded-lg shadow-lg px-4 py-2">
-                      <div className="text-sm text-yellow-800">
-                        {locationError}
-                      </div>
-                      <button
-                        onClick={refreshLocation}
-                        className="text-xs text-yellow-700 hover:text-yellow-900 mt-1"
-                      >
-                        Попробовать снова
-                      </button>
-                    </div>
-                  )}
+                  {/* Сообщение об ошибке геолокации - убрано, геолокация опциональна */}
+                  {/* Карта работает с дефолтным местоположением (Москва) без показа ошибок */}
 
                   <MapComponent
                       center={center}
                       zoom={zoom}
                       radius={appliedFilters.radius}
-                      markers={filteredMarkers}
+                      markers={allMarkersWithModeration}
                       onHashtagClickFromPopup={handleHashtagClickFromPopup}
                       flyToCoordinates={flyToCoordinates}
                       selectedMarkerIdForPopup={selectedMarkerIdForPopup}
@@ -922,7 +899,6 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
                       onAddToFavorites={addToFavorites}
                       onFavoritesClick={() => {
                         if (process.env.NODE_ENV === 'development') {
-                        console.log('🔍 Favorites button clicked! Setting favoritesOpen to true');
                         }
                         setFavoritesOpen(true);
                       }}
@@ -940,15 +916,25 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
                       onAddToBlog={handleAddMarkerToBlog}
                       onBoundsChange={handleMapBoundsChange}
                       routeData={routeData}
+                      isAddingMarkerMode={isAddingMarkerMode}
+                      onAddMarkerModeChange={setIsAddingMarkerMode}
+                      legendOpen={legendOpen}
+                      onLegendOpenChange={setLegendOpen}
                     />
                 </div>
               </div>
 
               {/* Левая выдвигающаяся панель с настройками */}
-              <div 
-                className={`page-slide-panel left ${settingsOpen ? 'open' : ''}`}
+              {/* Левая панель настроек в стиле стекла */}
+              <GlassPanel
+                isOpen={settingsOpen}
+                onClose={() => setSettingsOpen(false)}
+                position="left"
+                width="400px"
+                closeOnOverlayClick={true}
+                showCloseButton={false}
+                className="map-settings-panel"
               >
-                <div className="page-slide-panel-content">
                   <MapFilters
                     filters={draftFilters}
                     onFiltersChange={setDraftFilters}
@@ -961,15 +947,9 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
                     useLazyLoading={useLazyLoading}
                     onLoadingModeToggle={handleLoadingModeToggle}
                   />
-                </div>
-              </div>
+              </GlassPanel>
 
-                            {/* Правая выдвигающаяся панель с избранным */}
-              <div 
-                className={`page-slide-panel right ${favoritesOpen ? 'open' : ''}`}
-              >
-                <div className="page-slide-panel-content">
-
+              {/* Правая выдвигающаяся панель с избранным - использует GlassPanel внутри */}
                   <FavoritesPanel
                     favorites={favorites}
                     routes={routes}
@@ -989,14 +969,72 @@ const MapPage: React.FC<MapPageProps> = React.memo(({ selectedMarkerId, showOnly
                     onSelectedRouteIdsChange={() => {}}
                     isOpen={favoritesOpen}
                   />
-                </div>
-              </div>
+
+              {/* Кнопка модерации для админа */}
+              {isAdmin && !showModerationModal && (
+                <button
+                  onClick={() => setShowModerationModal(true)}
+                  className="fixed right-4 top-20 z-40 bg-orange-500 text-white px-4 py-2 rounded-lg shadow-lg hover:bg-orange-600 transition-colors flex items-center gap-2"
+                  title="Модерация меток"
+                >
+                  <span>📋</span>
+                  <span>Модерация</span>
+                  {moderationCount > 0 && (
+                    <span className="ml-1 px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">
+                      {moderationCount}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {/* Модальное окно модерации */}
+              {isAdmin && (
+                <AdminModerationModal
+                  isOpen={showModerationModal}
+                  onClose={() => setShowModerationModal(false)}
+                  contentType="marker"
+                  onContentApproved={(contentId) => {
+                    // Перезагружаем маркеры после одобрения
+                    if (mapBounds) {
+                      reloadMarkers(mapBounds);
+                    } else if (useLazyLoading) {
+                      const defaultBounds = {
+                        north: center[0] + 0.1,
+                        south: center[0] - 0.1,
+                        east: center[1] + 0.1,
+                        west: center[1] - 0.1
+                      };
+                      reloadMarkers(defaultBounds);
+                    } else {
+                      const fetchMarkers = async () => {
+                        try {
+                          const fetched = await markerService.getAllMarkers();
+                          setAllMarkers(fetched || []);
+                        } catch (err) {
+                          console.error('Ошибка загрузки маркеров:', err);
+                        }
+                      };
+                      fetchMarkers();
+                    }
+                    // Обновляем счётчик
+                    const counts = getPendingContentCounts();
+                    setModerationCount(counts.marker);
+                  }}
+                  onTaskClick={(content) => {
+                    // Если у контента есть координаты, центрируем карту
+                    if (content.data.latitude && content.data.longitude) {
+                      setCenter([content.data.latitude, content.data.longitude]);
+                      setZoom(15);
+                    }
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>
       </div>
     </MirrorGradientContainer>
   );
-});
+};
 
 export default MapPage;

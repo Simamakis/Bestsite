@@ -402,7 +402,7 @@ class ActivityService {
       'chat_restored': 'восстановил чат',
       
       // События
-      'event_created': 'создал событие',
+      'event_created': 'опубликовал событие',
       'event_joined': 'присоединился к событию',
       'event_updated': 'обновил событие',
       'event_cancelled': 'отменил событие',
@@ -410,7 +410,7 @@ class ActivityService {
       'event_left': 'покинул событие',
       
       // Маршруты
-      'route_created': 'создал маршрут',
+      'route_created': 'опубликовал маршрут',
       'route_shared': 'поделился маршрутом',
       'route_updated': 'обновил маршрут',
       'route_deleted': 'удалил маршрут',
@@ -420,7 +420,7 @@ class ActivityService {
       'route_commented': 'прокомментировал маршрут',
       
       // Метки
-      'marker_created': 'добавил метку',
+      'marker_created': 'опубликовал метку',
       'marker_updated': 'обновил метку',
       'marker_deleted': 'удалил метку',
       'marker_favorited': 'добавил метку в избранное',

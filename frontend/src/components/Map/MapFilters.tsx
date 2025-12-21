@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import './MapFilters.css';
+import { GlassAccordion, GlassButton, GlassHeader } from '../Glass';
 import { CATEGORIES } from '../../constants/categories';
 import {
   FaCrosshairs,
@@ -110,19 +111,12 @@ export const FiltersAndSettingsCard: React.FC<MapFiltersProps> = ({
   const [openSection, setOpenSection] = useState<string>('categories');
 
   return (
-    <div className="map-filters">
-      <div className="map-filters-header">
-        Фильтры и настройки
-        {onClose && (
-          <button 
-            className="map-filters-close"
-            onClick={onClose}
-            title="Закрыть"
-          >
-            ×
-          </button>
-        )}
-      </div>
+    <div className="map-filters-glass">
+      <GlassHeader
+        title="Фильтры и настройки"
+        onClose={onClose}
+        showCloseButton={!!onClose}
+      />
 
       {(selectedCategories.length > 0 || selectedPreset || isRadiusOn) ? (
         <div className="map-filters-selected">
@@ -147,17 +141,11 @@ export const FiltersAndSettingsCard: React.FC<MapFiltersProps> = ({
       )}
 
       {/* Категории и хэштеги */}
-      <div className="accordion-section">
-        <div
-          className={`accordion-title${openSection === 'categories' ? ' open' : ''}`}
-          onClick={() => setOpenSection(openSection === 'categories' ? '' : 'categories')}
-        >
-          <FaLeaf style={{ marginRight: 8 }} />
-          Категории и хэштеги
-          <span style={{ marginLeft: 'auto' }}>{openSection === 'categories' ? '▲' : '▼'}</span>
-        </div>
-        {openSection === 'categories' && (
-          <div className="accordion-content">
+      <GlassAccordion
+        title="Категории и хэштеги"
+        defaultOpen={openSection === 'categories'}
+        onToggle={(isOpen) => setOpenSection(isOpen ? 'categories' : '')}
+      >
             <div className="category-chips">
               {LEGEND_CATEGORIES.map((cat) => (
                 <button
@@ -175,30 +163,24 @@ export const FiltersAndSettingsCard: React.FC<MapFiltersProps> = ({
                 </button>
               ))}
             </div>
-          </div>
-        )}
-      </div>
+      </GlassAccordion>
 
       {/* Радиус поиска */}
-      <div className="accordion-section">
-        <div
-          className={`accordion-title${openSection === 'radius' ? ' open' : ''}`}
-          onClick={() => setOpenSection(openSection === 'radius' ? '' : 'radius')}
+      <GlassAccordion
+        title="Радиус поиска"
+        defaultOpen={openSection === 'radius'}
+        onToggle={(isOpen) => setOpenSection(isOpen ? 'radius' : '')}
         >
-          <FaCrosshairs style={{ marginRight: 8 }} />
-          Радиус поиска
-          <span style={{ marginLeft: 'auto' }}>{openSection === 'radius' ? '▲' : '▼'}</span>
-        </div>
-        {openSection === 'radius' && (
-          <div className="accordion-content">
-            <label>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
               <input
                 type="checkbox"
                 checked={isRadiusOn}
                 onChange={e => setIsRadiusOn(e.target.checked)}
-              />{' '}
-              Включить радиус поиска
+                />
+                <span>Включить радиус поиска</span>
             </label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', width: '100%' }}>
             <input
               type="range"
               min={1}
@@ -206,25 +188,19 @@ export const FiltersAndSettingsCard: React.FC<MapFiltersProps> = ({
               value={radius}
               onChange={e => setRadius(Number(e.target.value))}
               disabled={!isRadiusOn}
-              style={{ width: 100, opacity: isRadiusOn ? 1 : 0.5 }}
+                  style={{ flex: 1, maxWidth: '200px', opacity: isRadiusOn ? 1 : 0.5 }}
             />
-            <span style={{ minWidth: 40, textAlign: 'right', color: '#555' }}>{radius} км</span>
+                <span style={{ minWidth: 40, textAlign: 'center', color: '#555', fontWeight: '600' }}>{radius} км</span>
           </div>
-        )}
       </div>
+      </GlassAccordion>
 
       {/* Предустановленные сценарии */}
-      <div className="accordion-section">
-        <div
-          className={`accordion-title${openSection === 'presets' ? ' open' : ''}`}
-          onClick={() => setOpenSection(openSection === 'presets' ? '' : 'presets')}
-        >
-          <FaFire style={{ marginRight: 8 }} />
-          Предустановленные сценарии
-          <span style={{ marginLeft: 'auto' }}>{openSection === 'presets' ? '▲' : '▼'}</span>
-        </div>
-        {openSection === 'presets' && (
-          <div className="accordion-content">
+      <GlassAccordion
+        title="Предустановленные сценарии"
+        defaultOpen={openSection === 'presets'}
+        onToggle={(isOpen) => setOpenSection(isOpen ? 'presets' : '')}
+      >
             <div className="preset-chips">
               {presets.map(preset => (
                 <button
@@ -236,23 +212,15 @@ export const FiltersAndSettingsCard: React.FC<MapFiltersProps> = ({
                 </button>
               ))}
             </div>
-          </div>
-        )}
-      </div>
+      </GlassAccordion>
 
       {/* Режим загрузки маркеров */}
       {onLoadingModeToggle && (
-        <div className="accordion-section">
-          <div
-            className={`accordion-title${openSection === 'loading' ? ' open' : ''}`}
-            onClick={() => setOpenSection(openSection === 'loading' ? '' : 'loading')}
-          >
-            <FaMapIcon style={{ marginRight: 8 }} />
-            Режим загрузки
-            <span style={{ marginLeft: 'auto' }}>{openSection === 'loading' ? '▲' : '▼'}</span>
-          </div>
-          {openSection === 'loading' && (
-            <div className="accordion-content">
+        <GlassAccordion
+          title="Режим загрузки"
+          defaultOpen={openSection === 'loading'}
+          onToggle={(isOpen) => setOpenSection(isOpen ? 'loading' : '')}
+        >
               <div style={{ marginBottom: 15 }}>
                 <label style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
                   <input
@@ -285,23 +253,15 @@ export const FiltersAndSettingsCard: React.FC<MapFiltersProps> = ({
                   </div>
                 </label>
               </div>
-            </div>
-          )}
-        </div>
+        </GlassAccordion>
       )}
 
       {/* Настройки карты */}
-      <div className="accordion-section">
-        <div
-          className={`accordion-title${openSection === 'map' ? ' open' : ''}`}
-          onClick={() => setOpenSection(openSection === 'map' ? '' : 'map')}
-        >
-          <FaMapIcon style={{ marginRight: 8 }} />
-          Настройки карты
-          <span style={{ marginLeft: 'auto' }}>{openSection === 'map' ? '▲' : '▼'}</span>
-        </div>
-        {openSection === 'map' && (
-          <div className="accordion-content">
+      <GlassAccordion
+        title="Настройки карты"
+        defaultOpen={openSection === 'map'}
+        onToggle={(isOpen) => setOpenSection(isOpen ? 'map' : '')}
+      >
             <div style={{ marginBottom: 10 }}>
               <b>Вид карты:</b>
               <select
@@ -356,14 +316,12 @@ export const FiltersAndSettingsCard: React.FC<MapFiltersProps> = ({
                 <option value="custom">Своя</option>
               </select>
             </div>
-          </div>
-        )}
-      </div>
+      </GlassAccordion>
 
-      <div className="map-filters-footer">
+      <div className="map-filters-footer-glass" style={{ padding: '16px 24px', borderTop: '1px solid rgba(255, 255, 255, 0.2)' }}>
         {onShowAllMarkers && (
-          <div className="show-all-markers-checkbox">
-            <label>
+          <div className="show-all-markers-checkbox" style={{ marginBottom: '12px' }}>
+            <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 onChange={onShowAllMarkers}
@@ -373,9 +331,9 @@ export const FiltersAndSettingsCard: React.FC<MapFiltersProps> = ({
             </label>
           </div>
         )}
-        <div className="action-buttons">
-          <button className="map-filters-btn secondary" type="button" onClick={onReset}>Сбросить</button>
-          <button className="map-filters-btn primary" type="button" onClick={onApply}>Применить</button>
+        <div className="action-buttons" style={{ display: 'flex', gap: '8px' }}>
+          <GlassButton variant="secondary" onClick={onReset} fullWidth>Сбросить</GlassButton>
+          <GlassButton variant="primary" onClick={onApply} fullWidth>Применить</GlassButton>
         </div>
       </div>
     </div>

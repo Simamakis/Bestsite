@@ -59,10 +59,23 @@ const createBlog = async (req, res) => {
       tags,
       related_route_id,
       related_markers,
-      status = 'draft'
+      status: requestedStatus = 'draft'
     } = req.body;
     
     const author_id = req.user.id;
+    
+    // Проверяем роль пользователя - только админ может создавать сразу активные блоги
+    const userResult = await pool.query('SELECT role FROM users WHERE id = $1', [author_id]);
+    const userRole = userResult.rows[0]?.role || 'registered';
+    const isAdmin = userRole === 'admin';
+    
+    // Устанавливаем статус: если статус 'published', то админ может сразу 'active', остальные - 'pending'
+    // Если статус 'draft', оставляем как есть
+    let finalStatus = requestedStatus;
+    if (requestedStatus === 'published') {
+      finalStatus = isAdmin ? 'active' : 'pending';
+    }
+    console.log(`📊 Статус блога: ${finalStatus} (пользователь: ${userRole}, админ: ${isAdmin}, запрошен: ${requestedStatus})`);
     
     const query = `
       INSERT INTO blog_posts (
@@ -81,18 +94,31 @@ const createBlog = async (req, res) => {
       tags || [],
       related_route_id,
       related_markers || [],
-      status
+      finalStatus
     ];
     
     const result = await pool.query(query, values);
+    const createdBlog = result.rows[0];
+    
+    // Автоматический анализ ИИ только для pending контента
+    if (finalStatus === 'pending') {
+      try {
+        const { autoAnalyzeContent } = await import('../middleware/autoModeration.js');
+        autoAnalyzeContent('blogs', createdBlog.id, createdBlog).catch(err => {
+          console.error('Ошибка автоматического анализа блога:', err);
+        });
+      } catch (err) {
+        console.warn('Не удалось запустить автоматический анализ блога:', err.message);
+      }
+    }
     
     // Увеличиваем счетчик просмотров
     await pool.query(
       'UPDATE blog_posts SET views_count = views_count + 1 WHERE id = $1',
-      [result.rows[0].id]
+      [createdBlog.id]
     );
     
-    res.status(201).json(result.rows[0]);
+    res.status(201).json(createdBlog);
   } catch (error) {
     res.status(500).json({ error: 'Ошибка сервера' });
   }

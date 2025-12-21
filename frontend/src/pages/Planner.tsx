@@ -2,9 +2,11 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { MirrorGradientContainer, usePanelRegistration } from '../components/MirrorGradientProvider';
 import { FaStar, FaRoute, FaHeart, FaCog } from 'react-icons/fa';
 import FivePointStar from '../components/Map/FivePointStar';
+import PlannerActionButtons from '../components/Planner/PlannerActionButtons';
 import { getAllZones, checkRoute } from '../services/zoneService';
 import PlannerAccordion from '../components/Planner/PlannerAccordion';
 import FavoritesPanel from '../components/FavoritesPanel';
+import { GlassPanel, GlassHeader } from '../components/Glass';
 import RouteRebuildModal from '../components/Planner/RouteRebuildModal';
 import RouteCategoryModal, { RouteCreationData } from '../components/Planner/RouteCategoryModal';
 import RouteCategorySelector from '../components/Planner/RouteCategorySelector';
@@ -17,17 +19,28 @@ import { createRoute, deleteRoute } from '../api/routes';
 import { createMarker as apiCreateMarker } from '../services/markerService';
 import apiClient from '../api/apiClient';
 import { useAuth } from '../contexts/AuthContext';
+import AdminModerationModal from '../components/Moderation/AdminModerationModal';
+import { getPendingContentCounts } from '../services/localModerationStorage';
+import { offlineContentStorage, OfflineRouteDraft } from '../services/offlineContentStorage';
+import { FaCloud } from 'react-icons/fa';
 import { useFavorites } from '../contexts/FavoritesContext';
-import { useRoutePlanner } from '../contexts/RoutePlannerContext';
-import { mapFacade, MapConfig, MapMarker, Route } from '../services/mapFacade/index';
+import { useEventsStore } from '../stores/eventsStore';
+import { MockEvent } from '../components/TravelCalendar/mockEvents';
+import { getCategoryById } from '../components/TravelCalendar/TravelCalendar';
+import { useRoutePlanner, RoutePoint } from '../contexts/RoutePlannerContext';
+import { mapFacade, INTERNAL } from '../services/mapFacade/index';
 import { classifyPoint, generateTitleSuggestions, TitlePoint, requiresModeration } from '../services/routeTitleService';
 import { RoutePoint as UnifiedRoutePoint, PointSource } from '../types/routeBuilder';
 import { useLayoutState } from '../contexts/LayoutContext';
+import { useContentStore } from '../stores/contentStore';
 import { useRussiaRestrictions } from '../hooks/useRussiaRestrictions';
 import { canCreateRoute } from '../services/zoneService';
 import { FEATURES } from '../config/features';
 import { RUSSIA_MAP_DEFAULT_CONFIG } from '../config/russia';
 import { isWithinRussiaBounds } from '../utils/russiaBounds';
+import RegionSelector from '../components/Regions/RegionSelector';
+import { useRegionsStore, getRegionIdByName } from '../stores/regionsStore';
+import { getRegionCity } from '../stores/regionCities';
 import '../styles/GlobalStyles.css';
 import '../styles/PageLayout.css';
 import '../styles/FireMarkers.css';
@@ -52,37 +65,72 @@ const FacadeMap = React.memo(({
   const lastRouteCountRef = useRef<number>(0);
   
   // Инициализация карты ОДИН РАЗ на текущего провайдера
+  // КРИТИЧНО: Карта должна инициализироваться только один раз и не переинициализироваться при каждом рендере
+  // Согласно MAP_FIX_SUCCESS_REPORT.md и MAP_INITIALIZATION_ANALYSIS.md
   useEffect(() => {
-    // Проверяем, что элемент существует, но не блокируем инициализацию
-    // Ждем, пока элемент появится в DOM
+    let cancelled = false;
+    let isInitializing = false;
+
     const checkAndInit = async () => {
+      // КРИТИЧНО: Если карта уже инициализирована, НЕ инициализируем снова
+      if (initializedRef.current) {
+        return;
+      }
+      
+      // КРИТИЧНО: Если уже идет инициализация, не запускаем параллельную
+      if (isInitializing) {
+        return;
+      }
+      
+      isInitializing = true;
+      
+      // КРИТИЧНО: Очищаем предыдущую карту ТОЛЬКО при смене провайдера
+      // Это происходит только если initializedRef.current === true (предыдущий провайдер)
+      // Но мы уже проверили выше, что initializedRef.current === false, поэтому очистка не нужна
+      
       let attempts = 0;
-      const maxAttempts = 50; // 5 секунд максимум
+      const maxAttempts = 20; // 2 секунды максимум
       
       // Ждем, пока элемент появится в DOM
-      while (!mapRef.current && attempts < maxAttempts) {
+      while (!mapRef.current && attempts < maxAttempts && !cancelled) {
         await new Promise(resolve => setTimeout(resolve, 100));
         attempts++;
       }
       
+      if (cancelled || !mapRef.current) {
+        isInitializing = false;
+        return;
+      }
+      
+      // КРИТИЧНО: Проверяем размеры контейнера и ждем пока они появятся
       if (!mapRef.current) {
-        console.error('❌ Элемент карты не найден после ожидания');
+        isInitializing = false;
+        return;
+      }
+
+      let sizeAttempts = 0;
+      const maxSizeAttempts = 20;
+      while (mapRef.current && (mapRef.current.offsetWidth === 0 || mapRef.current.offsetHeight === 0) && 
+             sizeAttempts < maxSizeAttempts && !cancelled) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        sizeAttempts++;
+      }
+      
+      if (cancelled || !mapRef.current) {
+        isInitializing = false;
+        return;
+      }
+      
+      if (mapRef.current.offsetWidth === 0 || mapRef.current.offsetHeight === 0) {
+        isInitializing = false;
         return;
       }
     
-    // Очищаем предыдущую карту при смене провайдера
-    if (initializedRef.current) {
-      mapFacade.clear();
-    }
-    
-    initializedRef.current = false;
-    lastMarkerCountRef.current = 0;
-    lastRouteCountRef.current = 0;
-    
       try {
-        const initialCenter: [number, number] = markers[0] && markers[0].lat !== undefined && markers[0].lon !== undefined 
-          ? [markers[0].lat, markers[0].lon] 
-          : [55.76, 37.64];
+        // КРИТИЧНО: Всегда используем Москву как центр по умолчанию
+        // Согласно MAP_FACADE_ARCHITECTURE.md и map-facade-refactor.md
+        const initialCenter: [number, number] = [55.7558, 37.6176]; // Москва
+        
         const config: MapConfig = {
           provider,
           center: initialCenter,
@@ -90,57 +138,111 @@ const FacadeMap = React.memo(({
           markers: markers,
           routes: routes
         };
-        console.log('🔧 Инициализируем карту с', markers.length, 'метками и', routes.length, 'маршрутами');
-        await mapFacade.initializeMap(mapRef.current!, config);
+        
+        // КРИТИЧНО: Вызываем initializeMap - он возвращает экземпляр карты
+        const mapInstance = await mapFacade.initializeMap(mapRef.current!, config);
+        
+        if (cancelled) {
+          isInitializing = false;
+          return;
+        }
+        
+        // Проверяем, что карта действительно инициализирована
+        if (!mapInstance) {
+          // Если карта не инициализирована, ждем немного и проверяем снова
+          await new Promise(resolve => setTimeout(resolve, 200));
+          const retryApi = (mapFacade as any).INTERNAL?.api;
+          if (!retryApi || !retryApi.map) {
+            isInitializing = false;
+            return;
+          }
+        }
+        
         // Подписываемся на клики по настоящей карте через фасад
         mapFacade.onClick(onMapClick);
-        // Не принуждаем центр к Москве — используем переданный центр
+        
+        // КРИТИЧНО: Устанавливаем флаг ТОЛЬКО после успешной инициализации
+        // Это предотвратит повторные попытки инициализации при перерендерах
         initializedRef.current = true;
         onMapReady();
       } catch (e) {
-        console.error('Ошибка инициализации фасада карт:', e);
+        // НЕ устанавливаем initializedRef.current = true при ошибке
+        // чтобы можно было попробовать инициализировать снова
+      } finally {
+        isInitializing = false;
       }
     };
     
     checkAndInit();
+    
+    return () => {
+      cancelled = true;
+      // НЕ очищаем карту при размонтировании - она может быть нужна при повторном монтировании
+      // Очистка происходит только при смене провайдера
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [provider]); // Инициализируем только при смене провайдера
+  }, [provider]); // Инициализируем ТОЛЬКО при смене провайдера
 
   // Переподписываем обработчик клика без переинициализации карты
+  // КРИТИЧНО: Используем useRef для стабильной ссылки на обработчик
+  const onMapClickRef = useRef(onMapClick);
   useEffect(() => {
-    mapFacade.onClick(onMapClick);
+    onMapClickRef.current = onMapClick;
   }, [onMapClick]);
-
-  // Добавляем новые метки и маршруты без переинициализации
+  
   useEffect(() => {
-    if (!initializedRef.current) return;
-    const start = lastMarkerCountRef.current || 0;
-    console.log('🔧 Добавляем метки с индекса', start, 'до', markers.length);
-    for (let i = start; i < markers.length; i++) {
-      try { 
-        mapFacade.addMarker(markers[i]);
-        console.log('✅ Метка добавлена:', markers[i].title);
-      } catch (e) {
-        console.error('❌ Ошибка добавления метки:', e);
-      }
-    }
-    lastMarkerCountRef.current = markers.length;
+    // Подписываемся на клики через стабильную ссылку
+    mapFacade.onClick((coords: [number, number]) => {
+      onMapClickRef.current(coords);
+    });
+  }, []); // Пустой массив зависимостей - подписываемся только один раз
+
+  // КРИТИЧНО: Синхронизируем метки с mapFacade через INTERNAL
+  // Метки передаются напрямую через пропсы в createFacadeApp, который синхронизирует их через INTERNAL.externalMarkers
+  useEffect(() => {
+    // Обновляем externalMarkers в INTERNAL для синхронизации с createFacadeApp
+    INTERNAL.externalMarkers = markers;
   }, [markers]);
 
+
+  // Отрисовка маршрутов через mapFacade.drawRoute только после полной инициализации карты
   useEffect(() => {
-    if (!initializedRef.current) return;
-    const start = lastRouteCountRef.current || 0;
-    console.log('🔧 Добавляем маршруты с индекса', start, 'до', routes.length);
-    for (let i = start; i < routes.length; i++) {
-      try { 
-        mapFacade.drawRoute(routes[i]);
-        console.log('✅ Маршрут добавлен');
-      } catch (e) {
-        console.error('❌ Ошибка добавления маршрута:', e);
-      }
+    if (!initializedRef.current) {
+      return;
     }
-    lastRouteCountRef.current = routes.length;
+    
+    // Проверяем готовность карты через INTERNAL.api
+    const checkAndDrawRoutes = async () => {
+      let attempts = 0;
+      const maxAttempts = 10;
+      
+      while (attempts < maxAttempts) {
+        const internalApi = (mapFacade as any).INTERNAL?.api;
+        if (internalApi) {
+          // Карта готова - отрисовываем маршруты
+          for (const route of routes) {
+            if (route && route.points && route.points.length >= 2) {
+              try {
+                await mapFacade.drawRoute(route);
+              } catch {
+                // Игнорируем ошибки отрисовки
+              }
+            }
+          }
+      return;
+    }
+    
+        // Ждем готовности карты
+        await new Promise(resolve => setTimeout(resolve, 200));
+        attempts++;
+      }
+    };
+    
+    if (routes.length > 0) {
+      checkAndDrawRoutes();
+    }
   }, [routes]);
+
 
   return (
     <div 
@@ -148,40 +250,53 @@ const FacadeMap = React.memo(({
       style={{ width: '100%', height: '100%', minHeight: '500px' }}
     />
   );
+}, (prevProps, nextProps) => {
+  // КРИТИЧНО: Правильное сравнение пропсов для предотвращения лишних перерендеров
+  // Карта не должна переинициализироваться при каждом рендере
+  
+  // Сравниваем provider
+  if (prevProps.provider !== nextProps.provider) {
+    return false; // Перерендер нужен при смене провайдера
+  }
+  
+  // Сравниваем массивы markers по содержимому, а не по ссылке
+  if (prevProps.markers.length !== nextProps.markers.length) {
+    return false; // Перерендер нужен если количество меток изменилось
+  }
+  for (let i = 0; i < prevProps.markers.length; i++) {
+    const prev = prevProps.markers[i];
+    const next = nextProps.markers[i];
+    if (prev.id !== next.id || prev.lat !== next.lat || prev.lon !== next.lon) {
+      return false; // Перерендер нужен если метки изменились
+    }
+  }
+  
+  // Сравниваем массивы routes по содержимому, а не по ссылке
+  if (prevProps.routes.length !== nextProps.routes.length) {
+    return false; // Перерендер нужен если количество маршрутов изменилось
+  }
+  for (let i = 0; i < prevProps.routes.length; i++) {
+    const prev = prevProps.routes[i];
+    const next = nextProps.routes[i];
+    if (prev.id !== next.id || prev.points?.length !== next.points?.length) {
+      return false; // Перерендер нужен если маршруты изменились
+    }
+  }
+  
+  // Игнорируем изменения onMapClick и onMapReady - они не должны вызывать перерендер
+  // Карта не должна переинициализироваться при изменении обработчиков
+  
+  return true; // Пропсы не изменились, перерендер не нужен
 });
 
 // Стабильный заголовок
-const StableHeader = React.memo(({ 
-  showZonesLayer, 
-  setShowZonesLayer
-}: { 
-  showZonesLayer: boolean; 
-  setShowZonesLayer: (show: boolean) => void;
-}) => {
+const StableHeader = React.memo(() => {
   return (
     <div className="map-content-header">
       <div className="flex items-center justify-between w-full">
         <div className="flex items-center space-x-2">
           <FaRoute className="w-5 h-5 text-slate-400" />
           <h1 className="text-lg font-semibold text-slate-800">Планировщик маршрутов</h1>
-        </div>
-        
-        <div className="flex items-center space-x-3 justify-center flex-1">
-          
-          {/* Переключатель слоя запрещённых зон */}
-          <button
-            onClick={() => setShowZonesLayer(!showZonesLayer)}
-            className={`flex items-center space-x-2 px-3 py-1 rounded-full transition-colors ${
-              showZonesLayer 
-                ? 'bg-red-100 text-red-700 border border-red-200' 
-                : 'bg-gray-100 text-gray-600 border border-gray-200'
-            }`}
-          >
-            <FaCog className="w-4 h-4" />
-            <span className="text-sm font-medium">
-              {showZonesLayer ? 'Зоны скрыты' : 'Показать зоны'}
-            </span>
-          </button>
           </div>
       </div>
     </div>
@@ -193,17 +308,128 @@ interface PlannerProps {
   showOnlySelected?: boolean;
 }
 
+// Добавлен временный алиас типа для совместимости компиляции.
+// Если в проекте есть реальная структура маршрута, замените `any` на неё.
+type Route = any;
+type MapMarker = any;
+type MapConfig = any;
+
 const Planner: React.FC<PlannerProps> = () => {
   const { registerPanel, unregisterPanel } = usePanelRegistration();
   const { user, token } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const [showModerationModal, setShowModerationModal] = useState(false);
+  const [moderationCount, setModerationCount] = useState(0);
   const favorites = useFavorites();
   const routePlannerContext = useRoutePlanner();
-  const { setLeftContent } = useLayoutState();
+
+  // Загружаем счётчик модерации
+  useEffect(() => {
+    if (isAdmin) {
+      const counts = getPendingContentCounts();
+      setModerationCount(counts.route);
+    }
+  }, [isAdmin]);
+
+  // Загружаем черновики маршрутов для временного отображения
+  useEffect(() => {
+    if (!user?.id) return; // Только для авторизованных пользователей
+
+    const loadPendingRoutes = async () => {
+      try {
+        await offlineContentStorage.init();
+        // Получаем черновики маршрутов со статусом draft, uploading или failed
+        const drafts = await offlineContentStorage.getAllDrafts('route');
+        
+        // Преобразуем черновики в Route для отображения на карте
+        const routeDrafts: Route[] = drafts
+          .filter((draft): draft is OfflineRouteDraft => draft.contentType === 'route' && draft.status !== 'failed_permanent')
+          .map((draft) => {
+            const { contentData, id, track } = draft;
+            
+            // Используем трек из черновика, если есть, иначе строим из точек
+            let routePoints: [number, number][] = [];
+            
+            if (track && track.geometry && track.geometry.type === 'LineString' && track.geometry.coordinates) {
+              // Преобразуем GeoJSON координаты [lon, lat] в [lat, lon]
+              routePoints = track.geometry.coordinates.map((coord: number[]) => 
+                [coord[1], coord[0]] as [number, number]
+              );
+            } else if (contentData.points && contentData.points.length >= 2) {
+              // Используем точки из contentData
+              routePoints = contentData.points.map((point: any) => 
+                [point.latitude, point.longitude] as [number, number]
+              );
+            }
+
+            return {
+              id: `draft_${id}`, // Префикс для отличия от обычных маршрутов
+              points: routePoints,
+              color: '#ff9800', // Оранжевый цвет для pending маршрутов
+              title: contentData.title || 'Новый маршрут',
+              description: contentData.description || '',
+              isPending: true,
+              status: 'pending',
+              // Сохраняем оригинальный ID черновика для дальнейшей работы
+              metadata: { draftId: id, draftStatus: draft.status }
+            } as Route;
+          })
+          .filter(route => route.points.length >= 2); // Только маршруты с минимум 2 точками
+
+        setPendingRouteDrafts(routeDrafts);
+      } catch (error) {
+        console.error('Ошибка загрузки черновиков маршрутов:', error);
+      }
+    };
+
+    loadPendingRoutes();
+
+    // Подписываемся на изменения черновиков
+    const interval = setInterval(loadPendingRoutes, 10000); // Обновляем каждые 10 секунд
+
+    return () => {
+      clearInterval(interval);
+    };
+  }, [user?.id]);
+  const { addRoutePoint, removeRoutePoint, routePoints: routePointsFromContext } = routePlannerContext;
+  
+  // Используем store для управления панелями (если нужно)
+  // const setLeftContent = useContentStore((state) => state.setLeftContent);
   
   // Состояние для фасада карт - только Яндекс!
   const currentMapProvider = 'yandex';
   const [facadeMarkers, setFacadeMarkers] = useState<MapMarker[]>([]);
   const [facadeRoutes, setFacadeRoutes] = useState<Route[]>([]);
+  const [pendingRouteDrafts, setPendingRouteDrafts] = useState<Route[]>([]);
+  
+  // Получаем выбранные регионы для фильтрации
+  const { selectedRegions } = useRegionsStore();
+  
+  // Подписка на события из календаря
+  const openEvents = useEventsStore((state) => state.openEvents);
+  const selectedEvent = useEventsStore((state) => state.selectedEvent);
+  const setSelectedEvent = useEventsStore((state) => state.setSelectedEvent);
+  
+  // Обработчик клика на маркеры событий
+  useEffect(() => {
+    const handleMarkerClick = (event: CustomEvent) => {
+      const markerData = event.detail?.marker;
+      if (markerData && (markerData as any).isEvent && (markerData as any).eventData) {
+        // Это маркер события - открываем событие в детальном просмотре
+        const eventData = (markerData as any).eventData;
+        setSelectedEvent(eventData);
+      }
+    };
+
+    window.addEventListener('marker-click', handleMarkerClick as EventListener);
+    return () => {
+      window.removeEventListener('marker-click', handleMarkerClick as EventListener);
+    };
+  }, [setSelectedEvent]);
+  
+  // Получаем состояние layout для проверки двухоконного режима
+  const layoutContext = useLayoutState();
+  const { leftContent, rightContent } = layoutContext || { leftContent: null, rightContent: null };
   const [routeStats, setRouteStats] = useState<{ distanceText: string; durationText: string } | null>(null);
   const [routeGeometry, setRouteGeometry] = useState<Array<[number, number]>>([]);
   const [isMapReady, setIsMapReady] = useState(false);
@@ -212,22 +438,18 @@ const Planner: React.FC<PlannerProps> = () => {
   // Подписка на метрики маршрута после готовности карты
   useEffect(() => {
     if (!isMapReady) return;
-    mapFacade.onRouteStats?.((stats) => {
+    mapFacade.onRouteStats?.((stats: { distanceText: string; durationText: string }) => {
       setRouteStats({ distanceText: stats.distanceText, durationText: stats.durationText });
     });
     try {
       (mapFacade as any).onRouteGeometry?.((coords: Array<[number, number]>) => {
-        console.log('📍 Planner: Получена геометрия маршрута, точек:', coords?.length || 0);
         if (coords && Array.isArray(coords) && coords.length > 1) {
           setRouteGeometry(coords);
-          console.log('✅ Planner: Геометрия маршрута сохранена в состояние');
       } else {
-          console.warn('⚠️ Planner: Пустая или невалидная геометрия маршрута');
           setRouteGeometry([]);
         }
       });
     } catch (err) {
-      console.error('❌ Ошибка подписки на геометрию маршрута:', err);
     }
   }, [isMapReady]);
   
@@ -297,13 +519,6 @@ const Planner: React.FC<PlannerProps> = () => {
     return () => unregisterPanel();
   }, [registerPanel, unregisterPanel]);
 
-  // Отладочная информация
-  useEffect(() => {
-    console.log('🔧 Favorites context:', favorites);
-    console.log('🔧 Favorite places:', (favorites as any)?.favoritePlaces);
-    console.log('🔧 Facade markers:', facadeMarkers);
-    console.log('🔧 Facade routes:', facadeRoutes);
-  }, [favorites, facadeMarkers, facadeRoutes]);
 
   // СИНХРОНИЗАЦИЯ СОСТОЯНИЙ
   useEffect(() => {
@@ -312,39 +527,280 @@ const Planner: React.FC<PlannerProps> = () => {
       const routePoints: [number, number][] = facadeMarkers
         .filter(m => m.lat !== undefined && m.lon !== undefined)
         .map(m => [m.lat!, m.lon!]);
-      const route: Route = {
-        id: `auto-route-${Date.now()}`,
-        points: routePoints,
-        color: '#10B981'
-      };
       
+      // Создаем маршрут только если точек достаточно
+      if (routePoints.length >= 2) {
+        const route: Route = {
+          id: `auto-route-${Date.now()}`,
+          points: routePoints,
+          color: '#10B981'
+        };
+        
+        setFacadeRoutes(prev => {
+          // Удаляем старые автоматические маршруты
+          const filtered = prev.filter(r => !r.id?.startsWith('auto-route-'));
+          // Добавляем новый маршрут только если его еще нет
+          const exists = filtered.some(r => 
+            r.points.length === route.points.length &&
+            r.points.every((p: [number, number], i: number) => p[0] === route.points[i][0] && p[1] === route.points[i][1])
+          );
+          const next = exists ? filtered : [...filtered, route];
+          // Если массив не изменился по содержимому — возвращаем прежний, чтобы избежать лишних ререндеров
+          if (next.length === prev.length && next.every((r, i) => r === prev[i])) {
+            return prev;
+          }
+          return next;
+        });
+      }
+    } else {
+      // Удаляем автоматические маршруты, если меток меньше 2
       setFacadeRoutes(prev => {
-        // Удаляем старые автоматические маршруты
         const filtered = prev.filter(r => !r.id?.startsWith('auto-route-'));
-        return [...filtered, route];
+        if (filtered.length === prev.length) return prev;
+        return filtered;
       });
     }
   }, [facadeMarkers]);
+
+  // Синхронизация routePointsFromContext с facadeMarkers
+  useEffect(() => {
+    const markersToKeep: MapMarker[] = [];
+    const routePointIds = new Set<string>();
+    
+    // Добавляем маркеры из routePointsFromContext
+    if (routePointsFromContext && routePointsFromContext.length > 0) {
+      routePointsFromContext.forEach(rp => {
+        routePointIds.add(rp.id);
+        
+        // Если это событие (ID начинается с 'event-'), используем данные события
+        const isEvent = rp.id?.startsWith('event-');
+        const eventId = isEvent ? rp.id.replace('event-', '') : null;
+        const event = isEvent ? openEvents.find(e => e.id.toString() === eventId) : null;
+        
+        if (event) {
+          // Для событий используем их оригинальные данные
+          const category = getCategoryById(event.categoryId);
+          const colorMap: { [key: string]: string } = {
+            'bg-red-500': '#ef4444', 'bg-orange-500': '#f97316', 'bg-sky-500': '#0ea5e9',
+            'bg-emerald-500': '#10b981', 'bg-violet-500': '#8b5cf6', 'bg-amber-500': '#f59e0b',
+            'bg-pink-500': '#ec4899', 'bg-fuchsia-500': '#d946ef', 'bg-indigo-500': '#6366f1',
+            'bg-lime-500': '#84cc16', 'bg-cyan-500': '#06b6d4', 'bg-yellow-400': '#facc15',
+            'bg-rose-500': '#f43f5e', 'bg-purple-600': '#9333ea', 'bg-orange-400': '#fb923c',
+            'bg-teal-500': '#14b8a6', 'bg-blue-400': '#60a5fa', 'bg-neutral-800': '#262626'
+          };
+          const categoryColor = category?.color ? (colorMap[category.color] || '#6b7280') : '#6b7280';
+          
+          markersToKeep.push({
+            id: rp.id,
+            lat: rp.latitude,
+            lon: rp.longitude,
+            title: rp.title || event.title,
+            category: 'event',
+            description: rp.description || event.description,
+            isEvent: true,
+            eventData: event,
+            color: categoryColor
+          } as MapMarker);
+        } else {
+          // Для обычных точек маршрута
+          markersToKeep.push({
+            id: rp.id,
+            lat: rp.latitude,
+            lon: rp.longitude,
+            title: rp.title || 'Точка маршрута',
+            category: 'route-point',
+            description: rp.description
+          } as MapMarker);
+        }
+      });
+    }
+    
+    // Сохраняем также открытые события, которые не в маршруте (для отображения на карте)
+    // Показываем маркеры событий только при двухоконном режиме и когда событие открыто в детальном просмотре
+    const isTwoPanelMode = leftContent && rightContent;
+    const shouldShowEventMarkers = isTwoPanelMode && selectedEvent !== null;
+    
+    if (shouldShowEventMarkers) {
+      openEvents.forEach(event => {
+        // Фильтрация по выбранным регионам
+        if (selectedRegions.length > 0 && event.location) {
+          const eventRegionId = getRegionIdByName(event.location);
+          if (!eventRegionId || !selectedRegions.includes(eventRegionId)) {
+            return; // Пропускаем событие, если его регион не выбран
+          }
+        }
+        
+        const routePointId = `event-${event.id}`;
+        const isInRoute = routePointIds.has(routePointId);
+        
+        if (!isInRoute && event.latitude != null && event.longitude != null && !isNaN(event.latitude) && !isNaN(event.longitude)) {
+        // Это открытое событие, которое не добавлено в маршрут
+        const category = getCategoryById(event.categoryId);
+        const colorMap: { [key: string]: string } = {
+          'bg-red-500': '#ef4444', 'bg-orange-500': '#f97316', 'bg-sky-500': '#0ea5e9',
+          'bg-emerald-500': '#10b981', 'bg-violet-500': '#8b5cf6', 'bg-amber-500': '#f59e0b',
+          'bg-pink-500': '#ec4899', 'bg-fuchsia-500': '#d946ef', 'bg-indigo-500': '#6366f1',
+          'bg-lime-500': '#84cc16', 'bg-cyan-500': '#06b6d4', 'bg-yellow-400': '#facc15',
+          'bg-rose-500': '#f43f5e', 'bg-purple-600': '#9333ea', 'bg-orange-400': '#fb923c',
+          'bg-teal-500': '#14b8a6', 'bg-blue-400': '#60a5fa', 'bg-neutral-800': '#262626'
+        };
+        const categoryColor = category?.color ? (colorMap[category.color] || '#6b7280') : '#6b7280';
+        
+        markersToKeep.push({
+          id: `event-${event.id}`,
+          lat: event.latitude,
+          lon: event.longitude,
+          title: event.title,
+          category: 'event',
+          description: event.description,
+          isEvent: true,
+          eventData: event,
+          color: categoryColor
+        } as MapMarker);
+        }
+      });
+    }
+    
+    // Обновляем facadeMarkers полностью
+    setFacadeMarkers(markersToKeep);
+  }, [routePointsFromContext, openEvents, selectedEvent, leftContent, rightContent, selectedRegions]);
+
+  // Автоматическое центрирование карты на главном городе региона при изменении selectedRegions
+  useEffect(() => {
+    if (selectedRegions.length > 0) {
+      // Берем первый выбранный регион (обычно это домашний регион)
+      const primaryRegion = selectedRegions[0];
+      const cityInfo = getRegionCity(primaryRegion);
+      if (cityInfo) {
+        try {
+          // Используем setCenter с зумом через провайдер напрямую
+          const provider = (mapFacade as any).providers?.[(mapFacade as any).currentProvider];
+          if (provider && typeof provider.setCenter === 'function') {
+            provider.setCenter(cityInfo.coordinates, cityInfo.zoom);
+          } else {
+            mapFacade.setCenter(cityInfo.coordinates);
+            // Устанавливаем зум отдельно, если доступен
+            if (provider?.map?.setZoom) {
+              provider.map.setZoom(cityInfo.zoom);
+            }
+          }
+        } catch (error) {
+          // Игнорируем ошибки центрирования карты
+        }
+      }
+    }
+  }, [selectedRegions]);
+
+  // Автоматическое управление событиями в маршруте при смене selectedEvent
+  useEffect(() => {
+    if (!selectedEvent) return;
+    
+    const currentEventId = `event-${selectedEvent.id}`;
+    
+    // Находим все точки маршрута, которые являются событиями (ID начинается с 'event-')
+    const eventRoutePoints = routePointsFromContext?.filter(rp => rp.id?.startsWith('event-')) || [];
+    
+    // Удаляем все события из маршрута, кроме текущего выбранного
+    eventRoutePoints.forEach(rp => {
+      if (rp.id !== currentEventId) {
+        // Это другое событие - удаляем его из маршрута
+        removeRoutePoint(rp.id);
+      }
+    });
+    
+    // Добавляем текущее событие в маршрут, если его там еще нет и у него есть координаты
+    const isAlreadyInRoute = eventRoutePoints.some(rp => rp.id === currentEventId);
+    if (!isAlreadyInRoute && 
+        selectedEvent.latitude != null && 
+        selectedEvent.longitude != null && 
+        !isNaN(selectedEvent.latitude) && 
+        !isNaN(selectedEvent.longitude)) {
+      // Автоматически добавляем событие в маршрут
+      addRoutePoint({
+        id: currentEventId,
+        latitude: selectedEvent.latitude,
+        longitude: selectedEvent.longitude,
+        title: selectedEvent.title,
+        description: selectedEvent.description || undefined
+      });
+    }
+  }, [selectedEvent, routePointsFromContext, removeRoutePoint, addRoutePoint]);
+
+  // Центрирование карты на выбранное событие
+  useEffect(() => {
+    if (!isMapReady || !selectedEvent) return;
+    
+    // Проверяем, что у события есть валидные координаты
+    if (selectedEvent.latitude == null || selectedEvent.longitude == null || 
+        isNaN(selectedEvent.latitude) || isNaN(selectedEvent.longitude)) {
+      return;
+    }
+    
+    // Проверяем, что координаты в пределах России
+    if (!isWithinRussiaBounds(selectedEvent.latitude, selectedEvent.longitude)) {
+      return;
+    }
+    
+    // Центрируем карту на событие с задержкой для гарантии готовности карты
+    const timer = setTimeout(() => {
+      try {
+        // Используем setCenter с зумом 14 для комфортного просмотра события
+        // YandexAdapter поддерживает zoom как второй параметр
+        const provider = (mapFacade as any).providers?.[(mapFacade as any).currentProvider];
+        if (provider && typeof provider.setCenter === 'function') {
+          provider.setCenter([selectedEvent.latitude, selectedEvent.longitude], 14);
+        } else {
+          mapFacade.setCenter([selectedEvent.latitude, selectedEvent.longitude]);
+        }
+      } catch (error) {
+        // Игнорируем ошибки центрирования карты
+      }
+    }, 100);
+    
+    return () => clearTimeout(timer);
+  }, [selectedEvent, isMapReady]);
+
+  // Обработчик добавления события в маршрут
+  const handleAddEventToRoute = useCallback((event: MockEvent) => {
+    // Проверяем на null/undefined, а не на falsy значения (0 - валидная координата)
+    if (event.latitude == null || event.longitude == null || isNaN(event.latitude) || isNaN(event.longitude)) {
+      alert('❌ У события нет координат для добавления в маршрут');
+      return;
+    }
+
+    // Добавляем событие как точку маршрута в контекст
+    // useEffect автоматически синхронизирует routePointsFromContext с facadeMarkers
+    addRoutePoint({
+      id: `event-${event.id}`,
+      latitude: event.latitude,
+      longitude: event.longitude,
+      title: event.title,
+      description: event.description || undefined
+    });
+
+    // Открываем настройки маршрута, чтобы пользователь увидел добавленную точку
+    setSettingsOpen(true);
+    
+    alert(`✅ Событие "${event.title}" добавлено в маршрут!`);
+  }, [addRoutePoint]);
+
+  // УБРАНО: Маркеры событий теперь добавляются через синхронизацию routePointsFromContext с facadeMarkers
+  // FacadeMap автоматически отрисовывает маркеры из facadeMarkers, поэтому не нужно добавлять их напрямую через mapFacade
 
   // Очистка при смене провайдера - убрано, так как только Яндекс
 
   // Стабильный обработчик клика по карте (без зависимости от состояния)
   const handleMapClick = useCallback((coordinates: [number, number]) => {
-    console.log('🔧 Клик по карте через фасад:', coordinates);
-    setFacadeMarkers(prev => {
-      const nextIndex = prev.length + 1;
-      const newMarker: MapMarker = {
-        id: `marker-${Date.now()}`,
-        lat: coordinates[0],
-        lon: coordinates[1],
-        title: `Точка ${nextIndex}`,
-        type: 'other'
-      };
-      // Добавляем на карту сразу, не дожидаясь рендера
-      try { mapFacade.addMarker(newMarker); } catch {}
-      return [...prev, newMarker];
+    // Добавляем точку в routePointsFromContext - useEffect синхронизирует с facadeMarkers
+    const pointId = `marker-${Date.now()}`;
+    addRoutePoint({
+      id: pointId,
+      latitude: coordinates[0],
+      longitude: coordinates[1],
+      title: `Точка ${(routePointsFromContext?.length || 0) + 1}`,
+      description: undefined
     });
-  }, []);
+  }, [addRoutePoint, routePointsFromContext]);
 
   // НОВЫЕ ФУНКЦИИ ДЛЯ МАРШРУТОВ
   // Ключ для принудительной переинициализации карты при удалении маршрутов
@@ -389,7 +845,6 @@ const Planner: React.FC<PlannerProps> = () => {
 
   const handleRouteToggle = useCallback((routeData: any, checked: boolean) => {
     const rid = String(routeData?.id || '');
-    console.log('🔧 Переключаем маршрут:', { rid, checked });
     if (!rid) return;
 
     setSelectedRouteIds(prev => {
@@ -431,8 +886,8 @@ const Planner: React.FC<PlannerProps> = () => {
         return;
       }
       const r: Route = { id: `fav-route-${rid}`, points, color: '#8B5CF6' };
+      // Добавляем в состояние - FacadeMap автоматически отрисует через useEffect
       setFacadeRoutes(prev => [...prev, r]);
-      try { mapFacade.drawRoute(r); } catch {}
     } else {
       // Удаляем из состояния и принудительно перерисовываем карту
       setFacadeRoutes(prev => prev.filter(r => r.id !== `fav-route-${rid}`));
@@ -444,9 +899,134 @@ const Planner: React.FC<PlannerProps> = () => {
     }
   }, [extractRoutePoints]);
 
-  const handleBuildRouteFromFavorites = useCallback((markerIds: string[]) => {
-    console.log('🔧 Строим маршрут из избранного:', markerIds);
+  // Пример использования: кнопка "Построить маршрут" в UI вызывает buildAndSetRoute(routePoints)
+  const { setRoutePoints } = routePlannerContext;
+	const [isBuilding, setIsBuilding] = useState(false);
+
+	// Нормализует любую форму точки в [lat, lon] (как числа)
+	const normalizePoint = (p: unknown): [number, number] | null => {
+ 	if (!p) return null;
+ 	// Возможные формы: {latitude, longitude}, {lat, lng}, [lat, lon], [lon, lat]
+ 	let lat: number | undefined;
+ 	let lon: number | undefined;
+ 	if (Array.isArray(p)) {
+ 		const a = Number(p[0]);
+ 		const b = Number(p[1]);
+ 		lat = a; lon = b;
+ 		// Если похоже на [lon, lat] (первое число вне диапазона широты), попробуем поменять
+ 		 if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+ 			// Попытка поменять порядок (lon, lat -> lat, lon)
+ 			if (Number.isFinite(b) && b >= -90 && b <= 90 && Number.isFinite(a)) {
+ 				lat = b;
+ 				lon = a;
+ 			}
+ 		}
+ 	} else if (typeof p === 'object' && p !== null) {
+ 		lat = Number((p as any).latitude ?? (p as any).lat);
+ 		lon = Number((p as any).longitude ?? (p as any).lng ?? (p as any).lon);
+ 	} else {
+ 		return null;
+ 	}
+ 	if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+ 	if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+ 	return [lat, lon];
+ };
+
+ // Приводим возвращаемую полилинию к форме [lat, lon]
+ const normalizePolyline = (poly: any[]): [number, number][] => {
+ 	if (!Array.isArray(poly)) return [];
+ 	const out: [number, number][] = [];
+ 	for (const p of poly) {
+ 		if (!Array.isArray(p) || p.length < 2) continue;
+ 		const a = Number(p[0]), b = Number(p[1]);
+ 		if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+ 		// Если похоже на [lon, lat] (a в [-180..180] и b в [-90..90] и a вне диапазона широты) — поменять местами
+ 		if (a >= -180 && a <= 180 && (a < -90 || a > 90) && b >= -90 && b <= 90) {
+ 			out.push([b, a]);
+ 		} else {
+ 			out.push([a, b]);
+ 		}
+ 	}
+ 	return out;
+ };
+
+// Единая функция построения маршрута - используется только при явных действиях пользователя
+const buildAndSetRoute = useCallback(async (points: any[]): Promise<Route | null> => {
+  if (!Array.isArray(points) || points.length < 2) {
+    return null;
+  }
+  
+  setIsBuilding(true);
+  try {
+    // Нормализуем входные точки в [lat, lon] как числа
+    const normalized = points
+      .map((p: unknown) => normalizePoint(p))
+      .filter((p): p is [number, number] => p !== null) as [number, number][];
     
+    if (normalized.length < 2) {
+      return null;
+    }
+
+    // Проверяем валидность всех координат
+    const allValid = normalized.every(([lat, lon]) => 
+      Number.isFinite(lat) && Number.isFinite(lon) &&
+      lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
+    );
+    
+    if (!allValid) {
+      return null;
+    }
+
+    // Для routing service нужен формат [lon, lat]
+    const orsPoints = normalized.map(([lat, lon]) => [lon, lat] as [number, number]);
+
+    // Попытка запросить маршрут через routing-сервис
+    let builtPolyline: [number, number][] | null = null;
+    try {
+      const result = await getRoutePolyline(orsPoints, 'driving-car');
+      if (Array.isArray(result) && result.length >= 2) {
+        builtPolyline = normalizePolyline(result);
+      }
+    } catch {
+      // Ошибка запроса - используем fallback ниже
+    }
+
+    // Fallback: соединяем точки прямой линией без запроса к сервису
+    if (!builtPolyline || builtPolyline.length < 2) {
+      builtPolyline = normalized;
+    }
+
+    // Создаем Route объект и добавляем в состояние
+    const route: Route = {
+      id: `route-${Date.now()}`,
+      points: builtPolyline,
+      color: '#3B82F6'
+    };
+
+    // Добавляем маршрут в состояние - FacadeMap отрисует его через props
+    setFacadeRoutes(prev => {
+      // Удаляем старые авто-маршруты
+      const filtered = prev.filter(r => !r.id?.startsWith('auto-route-'));
+      return [...filtered, route];
+    });
+
+    // Сохраняем точки в контекст планировщика
+    setRoutePoints?.(normalized.map((p, idx) => ({
+      id: String(idx + 1),
+      latitude: p[0],
+      longitude: p[1],
+      title: `Точка ${idx + 1}`
+    })));
+
+    return route;
+  } catch {
+    return null;
+  } finally {
+    setIsBuilding(false);
+  }
+}, [setRoutePoints, setFacadeRoutes]);
+
+  const handleBuildRouteFromFavorites = useCallback(async (markerIds: string[]) => {
     const selectedMarkers = markerIds
       .map(id => (favorites as any)?.favoritePlaces?.find((m: any) => m.id === id))
       .filter((m): m is MarkerData => Boolean(m));
@@ -456,30 +1036,30 @@ const Planner: React.FC<PlannerProps> = () => {
       return;
     }
     
-    // Строим маршрут через фасад
-    const routePoints: [number, number][] = selectedMarkers.map(m => [Number(m.latitude), Number(m.longitude)]);
-    const route: Route = {
-      id: `route-${Date.now()}`,
-      points: routePoints,
-      color: '#3B82F6'
-    };
+    // Используем единую функцию buildAndSetRoute
+    const routePoints = selectedMarkers.map(m => [Number(m.latitude), Number(m.longitude)]);
+    const route = await buildAndSetRoute(routePoints);
     
-    setFacadeRoutes(prev => [...prev, route]);
-    mapFacade.drawRoute(route);
-    
+    if (route) {
     alert(`✅ Маршрут построен из ${selectedMarkers.length} точек!`);
-  }, [favorites]);
+    }
+  }, [favorites, buildAndSetRoute]);
 
   const handleClearAllClickMarkers = useCallback(() => {
-    console.log('🔧 Очищаем все метки');
+    try {
+      const internalApi = (mapFacade as any).INTERNAL?.api;
+      if (internalApi && internalApi.clear) {
+        internalApi.clear();
+      }
+    } catch {
+      // Игнорируем ошибки
+    }
     setFacadeMarkers([]);
     setFacadeRoutes([]);
-    mapFacade.clear();
     alert('✅ Карта очищена');
   }, []);
 
   const handleFinalSaveRoute = useCallback(async (routeData: RouteCreationData) => {
-    console.log('🔧 Сохраняем маршрут:', routeData);
     
     if (!user || !token) {
       alert('❌ Необходимо войти в систему');
@@ -507,7 +1087,6 @@ const Planner: React.FC<PlannerProps> = () => {
             });
             ensuredMarkerIds.push(created.id);
           } catch (e: any) {
-            console.warn('⚠️ Не удалось создать маркер, продолжим без waypoints:', e?.response?.data || e?.message);
             markerCreationFailed = true;
             break;
           }
@@ -548,11 +1127,9 @@ const Planner: React.FC<PlannerProps> = () => {
           order_index: index
         }))
       };
-      console.log('📦 Payload /routes (minimal):', payload);
       const newRoute = await createRoute(payload, token);
       
       alert('✅ Маршрут сохранен!');
-      console.log('Сохраненный маршрут:', newRoute);
 
       // Добавляем в избранное для отображения в ЛК и назначения ролей
       try {
@@ -587,10 +1164,74 @@ const Planner: React.FC<PlannerProps> = () => {
       } catch {}
     } catch (error: any) {
       const serverMsg = error?.response?.data?.message || error?.response?.data?.error || error?.message;
-      console.error('❌ Ошибка сохранения маршрута:', serverMsg, error?.response?.data);
       alert(`❌ Ошибка сохранения маршрута: ${serverMsg || 'Server error'}`);
     }
   }, [user, token, facadeMarkers, routeStats]);
+
+  // Сохранение маршрута офлайн
+  const handleSaveRouteOffline = useCallback(async (routeData: RouteCreationData) => {
+    if (!user?.id) {
+      alert('Для сохранения офлайн необходимо авторизоваться');
+      return;
+    }
+
+    try {
+      // Получаем точки маршрута из facadeMarkers
+      const points = facadeMarkers
+        .filter(m => m.lat !== undefined && m.lon !== undefined)
+        .map(m => ({
+          latitude: m.lat!,
+          longitude: m.lon!,
+          title: m.title || `Точка ${facadeMarkers.indexOf(m) + 1}`
+        }));
+
+      if (points.length < 2) {
+        alert('Для сохранения маршрута нужно минимум 2 точки');
+        return;
+      }
+
+      // Получаем трек из routeGeometry, если есть
+      let track: GeoJSON.Feature<GeoJSON.LineString> | null = null;
+      if (routeGeometry && routeGeometry.length >= 2) {
+        track = {
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: routeGeometry.map(([lat, lon]) => [lon, lat]) // GeoJSON использует [lon, lat]
+          },
+          properties: {}
+        };
+      }
+
+      // Получаем regionId
+      const regionId = 'default';
+
+      // Сохраняем в IndexedDB
+      await offlineContentStorage.addDraft({
+        contentType: 'route',
+        contentData: {
+          title: routeData.title,
+          description: routeData.description || '',
+          points: points,
+          waypoints: [],
+          totalDistance: 0, // Будет вычислено при отправке
+          estimatedDuration: 0, // Будет вычислено при отправке
+          tags: routeData.tags || []
+        },
+        track: track,
+        hasTrack: !!track,
+        hasImages: false,
+        status: 'draft',
+        regionId: regionId
+      });
+
+      alert('✅ Маршрут сохранён офлайн! Он будет отправлен автоматически при появлении интернета.');
+      setShowTitleModal(false);
+    } catch (error: any) {
+      console.error('Ошибка сохранения маршрута офлайн:', error);
+      alert(`❌ Ошибка сохранения: ${error.message || 'Неизвестная ошибка'}`);
+    }
+  }, [user, facadeMarkers, routeGeometry, routeStats, setShowTitleModal]);
 
   // Подготовка названий и показ модалки
   const openTitleModalAndSuggest = useCallback(() => {
@@ -612,7 +1253,6 @@ const Planner: React.FC<PlannerProps> = () => {
       setIsCustomTitle(false);
       setShowTitleModal(true);
     } catch (e) {
-      console.error('❌ Не удалось подготовить варианты названий', e);
       setTitleSuggestions([]);
       setRouteTitleInput(`Маршрут ${new Date().toLocaleDateString()}`);
       setIsCustomTitle(false);
@@ -622,13 +1262,15 @@ const Planner: React.FC<PlannerProps> = () => {
 
   // Функция удаления маркера через фасад
   const handleRemoveMarker = (markerId: string) => {
-    console.log('🔧 Удаляем маркер через фасад:', markerId);
     try { if (markerId) mapFacade.removeMarker(markerId); } catch {}
     setFacadeMarkers(prev => prev.filter(m => m.id !== markerId));
+    // Также удаляем из routePoints контекста, если это точка маршрута
+    if (removeRoutePoint) {
+      removeRoutePoint(markerId);
+    }
   };
 
-  const handleMoveToPlanner = (ids: string[]) => {
-    console.log('🔧 Переносим метки из избранного:', ids);
+  const handleMoveToPlanner = async (ids: string[]) => {
     
     // Получаем метки из избранного
     const favoritePlaces = (favorites as any)?.favoritePlaces || [];
@@ -636,102 +1278,76 @@ const Planner: React.FC<PlannerProps> = () => {
       .map(id => favoritePlaces.find((m: any) => m.id === id))
       .filter((m): m is MarkerData => Boolean(m));
     
-    console.log('🔧 Найденные метки:', selectedMarkers);
     
     if (selectedMarkers.length === 0) {
       alert('❌ Не найдено меток для переноса');
           return;
         }
 
-    // Добавляем метки, корректируя возможную путаницу lat/lon по границам РФ
+    // Добавляем метки в routePointsFromContext, корректируя возможную путаницу lat/lon по границам РФ
     selectedMarkers.forEach(marker => {
       let lat = Number(marker.latitude);
       let lon = Number(marker.longitude);
 
       if (isNaN(lat) || isNaN(lon)) {
-        console.error('❌ Неверные координаты для метки:', marker);
         return;
       }
 
       // Если пара (lat, lon) вне РФ, а (lon, lat) внутри РФ — считаем, что была путаница местами
       if (!isWithinRussiaBounds(lat, lon) && isWithinRussiaBounds(lon, lat)) {
-        console.warn('↔️ Обнаружена перепутанная пара координат, меняем местами:', { before: [lat, lon], after: [lon, lat] });
         const tmp = lat; lat = lon; lon = tmp;
       }
 
-      const facadeMarker: MapMarker = {
+      // Добавляем точку в routePointsFromContext - useEffect синхронизирует с facadeMarkers
+      addRoutePoint({
         id: marker.id,
-        lat,
-        lon,
-               title: marker.title,
-        type: 'other'
-      };
-
-      console.log('🔧 Добавляем метку из избранного (через состояние):', facadeMarker);
-      setFacadeMarkers(prev => [...prev, facadeMarker]);
-      // Не добавляем напрямую в mapFacade, чтобы избежать двойного добавления; отрисует FacadeMap по изменению props
+        latitude: lat,
+        longitude: lon,
+        title: marker.title || 'Место из избранного',
+        description: undefined
+      });
     });
     
-    // Если есть 2+ метки, строим маршрут
-    if (selectedMarkers.length >= 2) {
-      const routePoints: [number, number][] = selectedMarkers.map(m => [Number(m.latitude), Number(m.longitude)]);
-      const route: Route = {
-        id: `route-${Date.now()}`,
-        points: routePoints,
-        color: '#3B82F6'
-      };
-      
-      console.log('🔧 Строим маршрут:', route);
-      setFacadeRoutes(prev => [...prev, route]);
-      // Рендер маршрута выполнит FacadeMap по props
-    }
+    // Маршрут будет построен автоматически через useEffect, который следит за facadeMarkers
     
     // Открываем настройки и показываем добавленные точки
     setSettingsOpen(true);
     alert(`✅ ${selectedMarkers.length} меток добавлено в маршрут`);
   };
 
-  // ОБРАБОТЧИКИ ДЛЯ ИЗБРАННОГО
   const handleFavoriteToggle = useCallback((markerId: string) => {
-    console.log('🔧 Переключаем избранное:', markerId);
     // TODO: Реализовать переключение избранного
   }, []);
 
   const handleLoadRoute = useCallback((routeId: string) => {
-    console.log('🔧 Загружаем маршрут:', routeId);
     // TODO: Реализовать загрузку маршрута из избранного
   }, []);
 
-  // ОБРАБОТЧИКИ ДЛЯ МОДАЛЬНЫХ ОКОН
   const handleCoordinateSubmit = useCallback((lat: number, lon: number) => {
-    console.log('🔧 Добавляем точку по координатам:', { lat, lon });
-    
-    const newMarker: MapMarker = {
-      id: `marker-${Date.now()}`,
-      lat,
-      lon,
+    // Добавляем точку в routePointsFromContext - useEffect синхронизирует с facadeMarkers
+    const pointId = `marker-${Date.now()}`;
+    addRoutePoint({
+      id: pointId,
+      latitude: lat,
+      longitude: lon,
       title: `Точка ${lat.toFixed(4)}, ${lon.toFixed(4)}`,
-      type: 'other'
-    };
-    
-    setFacadeMarkers(prev => [...prev, newMarker]);
-    mapFacade.addMarker(newMarker);
+      description: undefined
+    });
     setShowCoordinateInput(false);
-  }, []);
+  }, [addRoutePoint]);
 
   const handleSearchSubmit = useCallback((address: string, coordinates: [number, number]) => {
-    console.log('🔧 Добавляем точку по адресу:', { address, coordinates });
-    const newMarker: MapMarker = {
-      id: `marker-${Date.now()}`,
-      lat: coordinates[0],
-      lon: coordinates[1],
+    // Добавляем точку в routePointsFromContext - useEffect синхронизирует с facadeMarkers
+    const pointId = `marker-${Date.now()}`;
+    addRoutePoint({
+      id: pointId,
+      latitude: coordinates[0],
+      longitude: coordinates[1],
       title: address,
-      type: 'other'
-    };
-    setFacadeMarkers(prev => [...prev, newMarker]);
-    try { mapFacade.addMarker(newMarker); } catch {}
+      description: undefined
+    });
     setShowSearchForm(false);
-  }, []);
+  }, [addRoutePoint]);
 
   // Перестановка точек маршрута из списка в настройках
   const handleReorderPoints = useCallback((newOrder: string[]) => {
@@ -744,24 +1360,15 @@ const Planner: React.FC<PlannerProps> = () => {
       reorderedLocal = reordered;
       return reordered;
     });
-    // Перестраиваем авто-маршрут согласно новому порядку
-    setTimeout(() => {
+    // Перестраиваем маршрут согласно новому порядку через buildAndSetRoute
       if (reorderedLocal.length >= 2) {
-        const route: Route = {
-          id: `auto-route-${Date.now()}`,
-          points: reorderedLocal
+      const routePoints = reorderedLocal
             .filter(m => m.lat !== undefined && m.lon !== undefined)
-            .map(m => [m.lat!, m.lon!]),
-          color: '#10B981'
-        };
-        setFacadeRoutes(prev => {
-          const filtered = prev.filter(r => !r.id?.startsWith('auto-route-'));
-          return [...filtered, route];
-        });
-        try { mapFacade.drawRoute(route); } catch {}
-      }
-    }, 0);
-  }, []);
+        .map(m => [m.lat!, m.lon!]);
+      buildAndSetRoute(routePoints);
+    }
+  }, [buildAndSetRoute]);
+
 
   return (
     <>
@@ -769,69 +1376,13 @@ const Planner: React.FC<PlannerProps> = () => {
       <div className="page-main-area">
         <div className="page-content-wrapper">
           <div className="page-main-panel relative">
-            {/* Кнопки управления по бокам */}
-            <div 
-              className="page-side-buttons left"
-              style={{
-                '--left-button-size': '47px',
-                '--left-button-border-width': '2px',
-                '--left-button-border-color': '#8E9093',
-                '--left-button-bg': '#ffffff',
-                // ВЫРАВНИВАНИЕ ПО ВЕРТИКАЛИ И РАЗДВИГАНИЕ
-    top: '55%',            // поднимите/опустите блок целиком (например, '45%' / '55%')
-    transform: 'translateY(-50%)',
-    gap: '14px'            // расстояние между двумя левыми кнопками
-              } as React.CSSProperties}
-            >
-              {/* Настройки карты (вверху) */}
-              <button
-                className="page-side-button left"
-                onClick={() => setSettingsOpen(true)}
-                title="Настройки карты"
-              >
-                <FaCog className="text-gray-600" size={20} />
-              </button>
-
-            </div>
-            
-            {/* Правая группа кнопок с настраиваемыми переменными для страницы Planner */}
-            <div
-              className="page-side-buttons right"
-              style={{
-                '--right-top': '57%',
-                '--right-translateY': '-50%',
-                '--right-offset': '17px',
-                '--right-gap': '15px',
-                '--right-button-size': '47px',
-                '--right-button-border-width': '2px',
-                '--right-button-border-color': '#8E9093',
-                '--right-button-bg': '#ffffff',
-              } as React.CSSProperties}
-            >
-              <button
-                className="page-side-button right"
-                onClick={() => setFavoritesOpen(true)}
-                title="Избранное"
-              >
-                <FivePointStar color="#EE8E1D" size={20} />
-                {(favorites as any)?.favoritePlaces?.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-yellow-500 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center">
-                    {(favorites as any)?.favoritePlaces?.length}
-                  </span>
-                )}
-              </button>
-
-              {/* Кнопка "Порядок следования" убрана - функциональность перенесена в настройки маршрута */}
-            </div>
+            {/* Старые кнопки удалены - теперь используется PlannerActionButtons */}
 
             {/* Основной контент */}
             <div className="h-full relative flex flex-col">
               <div className="map-content-container flex-1 flex flex-col min-h-0">
               {/* Заголовок контента */}
-              <StableHeader 
-                showZonesLayer={showZonesLayer} 
-                setShowZonesLayer={setShowZonesLayer}
-              />
+                      <StableHeader />
               
               {/* Область карты */}
                 <div className="map-area flex-1 min-h-0">
@@ -846,13 +1397,31 @@ const Planner: React.FC<PlannerProps> = () => {
                       </div>
                     )}
                     
+                    {/* Селектор регионов - overlay на карте */}
+                    <div className="absolute top-4 left-4 z-[9999]">
+                      <RegionSelector />
+                    </div>
+                    
+                    {/* Стеклянная колонка кнопок действий */}
+                    <PlannerActionButtons
+                      onSettingsClick={() => setSettingsOpen(true)}
+                      onFavoritesClick={() => setFavoritesOpen(true)}
+                      favoritesCount={(favorites as any)?.favoritePlaces?.length || 0}
+                      onLayersClick={() => setShowZonesLayer(!showZonesLayer)}
+                      showZonesLayer={showZonesLayer}
+                      onClearMapClick={handleClearAllClickMarkers}
+                      onSaveRouteClick={() => openTitleModalAndSuggest()}
+                      markersCount={facadeMarkers.length}
+                      hasMarkersOrRoutes={facadeMarkers.length > 0 || facadeRoutes.length > 0}
+                    />
+                    
                   {/* Карта через фасад */}
                   <FacadeMap 
                     key={mapResetKey}
                     onMapReady={handleFacadeMapReady}
                     onMapClick={handleMapClick}
                     markers={facadeMarkers}
-                    routes={facadeRoutes}
+                    routes={[...facadeRoutes, ...pendingRouteDrafts]}
                     provider={currentMapProvider}
                   />
                   {routeStats && (
@@ -872,13 +1441,22 @@ const Planner: React.FC<PlannerProps> = () => {
               </div>
             </div>
 
-            {/* Левая выдвигающаяся панель с настройками */}
-            <div 
-              className={`page-slide-panel left ${settingsOpen ? 'open' : ''}`}
+            {/* Левая выдвигающаяся панель с настройками в стиле стекла */}
+            <GlassPanel
+              isOpen={settingsOpen}
+              onClose={() => setSettingsOpen(false)}
+              position="left"
+              width="400px"
+              closeOnOverlayClick={true}
+              showCloseButton={false}
+              className="planner-settings-panel"
             >
-              <div className="page-slide-panel-content">
-                {/* Аккордеон настроек - растянутый на всю панель */}
-                <div className="w-full h-full flex flex-col">
+              <GlassHeader
+                title="Настройки маршрута"
+                onClose={() => setSettingsOpen(false)}
+                showCloseButton={true}
+              />
+              <div className="planner-accordion-container" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
                   <PlannerAccordion
                     onBuildRoute={(points) => {
                       if (points && points.length > 0) {
@@ -923,23 +1501,15 @@ const Planner: React.FC<PlannerProps> = () => {
                       canBuildRoute: facadeMarkers.length >= 2
                     }}
                   />
-                  
-                  {/* Метки теперь отображаются в PlannerAccordion в секции "Метки маршрута" */}
                 </div>
-              </div>
-            </div>
+            </GlassPanel>
 
-            {/* Правая выдвигающаяся панель с избранным */}
-            <div 
-              className={`page-slide-panel right ${favoritesOpen ? 'open' : ''}`}
-            >
-              <div className="page-slide-panel-content">
+            {/* Правая выдвигающаяся панель с избранным - использует GlassPanel внутри */}
                   <FavoritesPanel
                     favorites={normalizedFavorites}
                     routes={normalizedRoutes}
                     isVip={false}
                     onRemove={(id) => {
-                      console.log('🔧 Удаляем из избранного:', id);
                       (favorites as any)?.removeFavoritePlace?.(id);
                     }}
                     onClose={() => setFavoritesOpen(false)}
@@ -956,26 +1526,8 @@ const Planner: React.FC<PlannerProps> = () => {
                     onSelectedRouteIdsChange={setSelectedRouteIds}
                   isOpen={favoritesOpen}
                   />
-              </div>
-            </div>
 
-            {/* Кнопки управления - центр снизу */}
-            <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-3">
-        <button
-          onClick={handleClearAllClickMarkers}
-                className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600"
-              >
-                Очистить карту
-        </button>
-              {facadeMarkers.length >= 2 && (
-        <button
-          onClick={() => openTitleModalAndSuggest()}
-                  className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600"
-                >
-                  Сохранить маршрут
-        </button>
-      )}
-    </div>
+            {/* Старые кнопки удалены - теперь в стеклянном меню PlannerActionButtons */}
 
             {/* Модальные окна */}
             {showCoordinateInput && (
@@ -1083,9 +1635,44 @@ const Planner: React.FC<PlannerProps> = () => {
                     className="w-full p-2 border rounded mb-4"
                     placeholder={`Маршрут ${new Date().toLocaleDateString()}`}
                   />
-                  <div className="flex justify-end gap-2">
+                  <div className="flex justify-end gap-2 flex-wrap">
                     <button onClick={() => setShowTitleModal(false)} className="px-3 py-2 bg-gray-200 rounded">Отмена</button>
       <button
+                      onClick={() => {
+                        const favoriteIds: Set<string> = new Set<string>(
+                          (((favorites as any)?.favoritePlaces || []) as any[]).map((p: any) => String(p.id))
+                        );
+                        const points: TitlePoint[] = facadeMarkers
+                          .filter(m => m.lat !== undefined && m.lon !== undefined)
+                          .map(m => ({
+                            id: m.id,
+                            name: m.title,
+                            coordinates: [m.lat!, m.lon!],
+                            type: classifyPoint(m.title, m.id, favoriteIds)
+                          }));
+                        const needModeration = requiresModeration(routeTitleInput, isCustomTitle, points);
+                        const selectedTags: string[] = [
+                          ...(useForBlogs ? ['blog'] : []),
+                          ...(useForPosts ? ['post'] : []),
+                          ...(useForEvents ? ['event'] : [])
+                        ];
+                        const payload: RouteCreationData = {
+                          title: routeTitleInput,
+                          description: needModeration ? 'Черновик: требуется модерация названия' : '',
+                          category: 'other',
+                          purpose: 'personal',
+                          tags: selectedTags,
+                          visibility: 'private',
+                          isTemplate: false
+                        };
+                        handleSaveRouteOffline(payload);
+                      }}
+                      className="px-3 py-2 bg-blue-600 text-white rounded flex items-center gap-2"
+                    >
+                      <FaCloud />
+                      Сохранить офлайн
+                    </button>
+                    <button
         onClick={() => {
                         const favoriteIds: Set<string> = new Set<string>(
                           (((favorites as any)?.favoritePlaces || []) as any[]).map((p: any) => String(p.id))
@@ -1147,6 +1734,37 @@ const Planner: React.FC<PlannerProps> = () => {
           </div>
         </div>
       </div>
+
+      {/* Кнопка модерации для админа */}
+      {isAdmin && !showModerationModal && (
+        <button
+          onClick={() => setShowModerationModal(true)}
+          className="fixed right-4 top-20 z-40 bg-orange-500 text-white px-4 py-2 rounded-lg shadow-lg hover:bg-orange-600 transition-colors flex items-center gap-2"
+          title="Модерация маршрутов"
+        >
+          <span>📋</span>
+          <span>Модерация</span>
+          {moderationCount > 0 && (
+            <span className="ml-1 px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">
+              {moderationCount}
+            </span>
+          )}
+        </button>
+      )}
+
+      {/* Модальное окно модерации */}
+      {isAdmin && (
+        <AdminModerationModal
+          isOpen={showModerationModal}
+          onClose={() => setShowModerationModal(false)}
+          contentType="route"
+          onContentApproved={(contentId) => {
+            // Обновляем счётчик
+            const counts = getPendingContentCounts();
+            setModerationCount(counts.route);
+          }}
+        />
+      )}
     </MirrorGradientContainer>
     </>
   );

@@ -6,6 +6,7 @@ import {
 } from 'react-icons/fa';
 import { CATEGORIES } from '../../constants/categories';
 import { markerService } from '../../services/markerService';
+import { GlassPanel, GlassHeader, GlassAccordion, GlassButton, GlassInput } from '../Glass';
 
 const HEADER_FOOTER_BG = '#dadada';
 const HEADER_FOOTER_TEXT = '#222';
@@ -16,9 +17,9 @@ const Wrapper = styled.div`
   border-radius: 16px;
   box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
   border: 2px solid ${SECTION_BORDER};
-  max-width: 270px;
+  max-width: 220px;
   width: 100%;
-  min-width: 220px;
+  min-width: 200px;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -31,12 +32,12 @@ const Wrapper = styled.div`
 const CultureInfo = styled.div`
   background: linear-gradient(135deg, #e8f5e8, #f0f8f0);
   border: 1px solid #c3e6c3;
-  border-radius: 12px;
-  padding: 10px 12px;
-  margin: 8px 12px;
-  font-size: 12px;
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin: 4px 0 8px 0;
+  font-size: 11px;
   color: #2d5a2d;
-  line-height: 1.4;
+  line-height: 1.3;
   
   .culture-title {
     font-weight: 600;
@@ -98,6 +99,7 @@ const SectionTitle = styled.div`
   font-weight: 600;
   font-size: 0.98em;
   padding: 0 0 0 2px;
+  text-align: center;
 `;
 
 const CheckCircle = styled.span<{ completed: boolean }>`
@@ -134,27 +136,30 @@ const Chevron = styled.div`
 
 const SectionContent = styled.div`
   background: #f8f9fa;
-  padding: 16px;
+  padding: 6px;
   border-top: 1px solid #e9ecef;
+  margin-bottom: 2px;
 `;
 
 const Label = styled.label`
   display: block;
   font-weight: 600;
   color: #333;
-  margin-bottom: 6px;
-  font-size: 0.9em;
+  margin-bottom: 1px;
+  font-size: 0.7em;
+  text-align: center;
+  line-height: 1.2;
 `;
 
 const Input = styled.input<{ $hasError?: boolean }>`
   width: 100%;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 0.9em;
+  padding: 2px 4px;
+  border-radius: 2px;
+  font-size: 0.7em;
   background: ${props => props.$hasError ? '#fdf2f2' : '#fff'};
   color: #333;
   border: ${props => props.$hasError ? '1px solid #fecaca' : '1px solid #d1d5db'};
-  margin-bottom: 6px;
+  margin-bottom: 1px;
   
   &:focus {
     outline: none;
@@ -165,13 +170,13 @@ const Input = styled.input<{ $hasError?: boolean }>`
 
 const Select = styled.select<{ $hasError?: boolean }>`
   width: 100%;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 0.9em;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-size: 0.8em;
   background: ${props => props.$hasError ? '#fdf2f2' : '#fff'};
   color: #333;
   border: ${props => props.$hasError ? '1px solid #fecaca' : '1px solid #d1d5db'};
-  margin-bottom: 6px;
+  margin-bottom: 2px;
   
   &:focus {
     outline: none;
@@ -182,14 +187,14 @@ const Select = styled.select<{ $hasError?: boolean }>`
 
 const Textarea = styled.textarea`
   width: 100%;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 0.9em;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-size: 0.8em;
   background: #fff;
   color: #333;
   border: 1px solid #d1d5db;
-  margin-bottom: 6px;
-  min-height: 60px;
+  margin-bottom: 2px;
+  min-height: 20px;
   resize: vertical;
   
   &:focus {
@@ -217,18 +222,18 @@ const HelpText = styled.div`
 
 const Footer = styled.div`
   background: ${HEADER_FOOTER_BG};
-  padding: 16px;
+  padding: 8px;
   display: flex;
-  gap: 12px;
+  gap: 6px;
   justify-content: flex-end;
   border-bottom-left-radius: 16px;
   border-bottom-right-radius: 16px;
 `;
 
 const Button = styled.button<{ primary?: boolean; secondary?: boolean }>`
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 0.9em;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.8em;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -340,6 +345,8 @@ interface ElegantAccordionFormProps {
   coords: [number, number];
   onSubmit?: (data: any) => void;
   onCancel?: () => void;
+  showCultureMessage?: boolean;
+  onCultureMessageClose?: () => void;
   discoveredPlace?: {
     name: string;
     address: string;
@@ -352,6 +359,8 @@ interface ElegantAccordionFormProps {
 export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
   onSubmit,
   onCancel,
+  showCultureMessage: showCultureMessageProp = false,
+  onCultureMessageClose,
   discoveredPlace
 }) => {
   const [openIdx, setOpenIdx] = useState<number | null>(null); // Все меню закрыты по умолчанию
@@ -363,7 +372,6 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
     photoUrls: '',
     address: ''
   });
-  const [showCultureMessage, setShowCultureMessage] = useState<boolean>(true); // Показывать ли сообщение о культуре меток
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false); // Показывать ли выпадающий список с предложениями
   const [photoMode, setPhotoMode] = useState<'upload' | 'collection' | 'link'>('link');
   const [userPhotos, setUserPhotos] = useState<string[]>([]);
@@ -531,8 +539,7 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
         const uploadPromises = uploadedFiles.map(async (file) => {
           const formData = new FormData();
           formData.append('image', file);
-          const API_ORIGIN = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_ORIGIN) || 'http://localhost:3002';
-          const response = await fetch(`${API_ORIGIN}/api/upload/image`, {
+          const response = await fetch('/api/upload/image', {
             method: 'POST',
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -549,7 +556,6 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
         const uploadedUrls = await Promise.all(uploadPromises);
         photoUrls = [...photoUrls, ...uploadedUrls.filter(url => url !== null)];
       } catch (error) {
-        console.error('Ошибка загрузки файлов:', error);
       }
     }
     
@@ -565,47 +571,36 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
   };
 
   return (
-    <Wrapper>
-      <form onSubmit={handleSubmit}>
-        <AccordionBox>
-          <Header>Добавить метку</Header>
-          
-          {/* Информационный блок о культуре меток - показывается только при первой загрузке */}
-          {showCultureMessage && (
-          <CultureInfo>
-            <div className="culture-title">
-              🎯 Культура меток
-            </div>
-            <div className="culture-text">
-              Добавляйте места с уважением к реальности. Название должно быть достоверным и понятным для всех путешественников.
-            </div>
-          </CultureInfo>
-          )}
+    <GlassPanel
+      isOpen={true}
+      onClose={onCancel || (() => {})}
+      position="center"
+      width="220px"
+      closeOnOverlayClick={true}
+      showCloseButton={false}
+      className="add-marker-panel"
+    >
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', height: '100%', maxHeight: '42vh' }}>
+        <GlassHeader
+          title="Добавить метку"
+          onClose={onCancel || (() => {})}
+          showCloseButton={false}
+        />
+        <div style={{ flex: 1, overflow: 'hidden', padding: '3px 10px 6px 10px', maxHeight: 'calc(42vh - 45px)', textAlign: 'center' }}>
           
           {fields.map((field, idx) => (
             <React.Fragment key={field.key}>
-              <AccordionSection
-                active={openIdx === idx}
-                onClick={() => {
+              <GlassAccordion
+                title={field.label}
+                defaultOpen={openIdx === idx}
+                onToggle={(isOpen) => {
                   // Если кликаем на "Название", скрываем сообщение о культуре
-                  if (field.key === 'title') {
-                    setShowCultureMessage(false);
+                  if (field.key === 'title' && onCultureMessageClose) {
+                    onCultureMessageClose();
                   }
-                  setOpenIdx(openIdx === idx ? null : idx);
+                  setOpenIdx(isOpen ? idx : null);
                 }}
               >
-                <IconBox active={openIdx === idx}>
-                  {field.icon}
-                </IconBox>
-                <SectionTitle>
-                  {field.label}
-                </SectionTitle>
-                <CheckCircle completed={isCompleted(field.key)} />
-                <Chevron>
-                  {openIdx === idx ? <FaChevronUp /> : <FaChevronDown />}
-                </Chevron>
-              </AccordionSection>
-              {openIdx === idx && (
                 <SectionContent>
                   {/* Поле "Название" - обычное поле с возможностью геопоиска */}
                   {field.key === 'title' && (
@@ -614,16 +609,16 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                       
                                             {/* Информация об обнаруженном месте - показываем только если найдено */}
                       {discoveredPlace && (
-                        <div style={{ marginBottom: '12px' }}>
-                          <Label style={{ fontSize: '0.85em', color: '#666', marginBottom: '4px' }}>
+                        <div style={{ marginBottom: '6px' }}>
+                          <Label style={{ fontSize: '0.75em', color: '#666', marginBottom: '2px' }}>
                             🔍 Найдено место:
                           </Label>
                           <div style={{
                             background: '#f8f9fa',
                             border: '1px solid #e9ecef',
-                            borderRadius: '6px',
-                            padding: '8px',
-                            fontSize: '0.8em',
+                            borderRadius: '4px',
+                            padding: '4px',
+                            fontSize: '0.75em',
                             color: '#666'
                           }}>
                             <div><strong>Название:</strong> {discoveredPlace.name}</div>
@@ -671,10 +666,10 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                               right: 0,
                               background: 'white',
                               border: '1px solid #e2e8f0',
-                              borderRadius: '6px',
+                              borderRadius: '4px',
                               boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
                               zIndex: 1000,
-                              maxHeight: '200px',
+                              maxHeight: '150px',
                               overflowY: 'auto'
                             }}
                           >
@@ -682,10 +677,11 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                             {discoveredPlace && (
                               <div
                                 style={{
-                                  padding: '8px 12px',
+                                  padding: '4px 6px',
                                   cursor: 'pointer',
                                   borderBottom: '1px solid #f1f5f9',
-                                  background: '#f8fafc'
+                                  background: '#f8fafc',
+                                  fontSize: '0.75em'
                                 }}
                                 onClick={() => {
                                   setForm((prev: any) => ({
@@ -709,9 +705,10 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                             {/* Ручной ввод */}
                             <div
                               style={{
-                                padding: '8px 12px',
+                                padding: '4px 6px',
                                 cursor: 'pointer',
-                                background: '#fef3c7'
+                                background: '#fef3c7',
+                                fontSize: '0.75em'
                               }}
                               onClick={() => {
                                 setForm((prev: any) => ({
@@ -747,18 +744,19 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                       <Label>Фото (опционально)</Label>
                       
                       {/* Переключатель режима добавления фото */}
-                      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                      <div style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
                         <button
                           type="button"
                           onClick={() => setPhotoMode('upload')}
                           style={{
-                            padding: '6px 12px',
+                            padding: '1px 4px',
                             background: photoMode === 'upload' ? '#3498db' : '#f0f0f0',
                             color: photoMode === 'upload' ? '#fff' : '#333',
                             border: 'none',
-                            borderRadius: 6,
+                            borderRadius: 2,
                             cursor: 'pointer',
-                            fontSize: 12
+                            fontSize: 8,
+                            lineHeight: '1.1'
                           }}
                         >
                           📤 Файл
@@ -767,13 +765,14 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                           type="button"
                           onClick={() => setPhotoMode('collection')}
                           style={{
-                            padding: '6px 12px',
+                            padding: '1px 4px',
                             background: photoMode === 'collection' ? '#3498db' : '#f0f0f0',
                             color: photoMode === 'collection' ? '#fff' : '#333',
                             border: 'none',
-                            borderRadius: 6,
+                            borderRadius: 2,
                             cursor: 'pointer',
-                            fontSize: 12
+                            fontSize: 8,
+                            lineHeight: '1.1'
                           }}
                         >
                           🖼️ Коллекция
@@ -782,13 +781,14 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                           type="button"
                           onClick={() => setPhotoMode('link')}
                           style={{
-                            padding: '6px 12px',
+                            padding: '1px 4px',
                             background: photoMode === 'link' ? '#3498db' : '#f0f0f0',
                             color: photoMode === 'link' ? '#fff' : '#333',
                             border: 'none',
-                            borderRadius: 6,
+                            borderRadius: 2,
                             cursor: 'pointer',
-                            fontSize: 12
+                            fontSize: 8,
+                            lineHeight: '1.1'
                           }}
                         >
                           🔗 Ссылка
@@ -803,21 +803,21 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                             accept="image/*"
                             multiple
                             onChange={handleFileUpload}
-                            style={{ marginBottom: 12, fontSize: 12 }}
+                            style={{ marginBottom: 6, fontSize: 10 }}
                           />
                           {uploadedFiles.length > 0 && (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
                               {uploadedFiles.map((file, index) => (
                                 <div key={index} style={{ position: 'relative' }}>
                                   <img
                                     src={URL.createObjectURL(file)}
                                     alt={file.name}
                                     style={{
-                                      width: 60,
-                                      height: 60,
+                                      width: 40,
+                                      height: 40,
                                       objectFit: 'cover',
-                                      borderRadius: 6,
-                                      border: '2px solid #3498db'
+                                      borderRadius: 3,
+                                      border: '1px solid #3498db'
                                     }}
                                   />
                                   <button
@@ -825,16 +825,16 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                                     onClick={() => removePhoto(index, 'uploaded')}
                                     style={{
                                       position: 'absolute',
-                                      top: -8,
-                                      right: -8,
+                                      top: -6,
+                                      right: -6,
                                       background: '#ff4444',
                                       color: '#fff',
                                       border: 'none',
                                       borderRadius: '50%',
-                                      width: 20,
-                                      height: 20,
+                                      width: 16,
+                                      height: 16,
                                       cursor: 'pointer',
-                                      fontSize: 12
+                                      fontSize: 10
                                     }}
                                   >
                                     ×
@@ -850,21 +850,21 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                       {photoMode === 'collection' && (
                         <div>
                           {isLoadingPhotos ? (
-                            <div style={{ padding: 20, textAlign: 'center', color: '#666', fontSize: 12 }}>
+                            <div style={{ padding: 10, textAlign: 'center', color: '#666', fontSize: 10 }}>
                               Загрузка фото...
                             </div>
                           ) : userPhotos.length === 0 ? (
-                            <div style={{ padding: 12, textAlign: 'center', color: '#666', background: '#f8f8f8', borderRadius: 6, fontSize: 11 }}>
+                            <div style={{ padding: 6, textAlign: 'center', color: '#666', background: '#f8f8f8', borderRadius: 3, fontSize: 10 }}>
                               У вас пока нет загруженных фото. Загрузите фото в других маркерах, чтобы использовать их здесь.
                             </div>
                           ) : (
                             <div style={{
                               display: 'grid',
                               gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))',
-                              gap: 8,
-                              maxHeight: '200px',
+                              gap: 4,
+                              maxHeight: '150px',
                               overflowY: 'auto',
-                              padding: 8,
+                              padding: 4,
                               background: '#f8f8f8',
                               borderRadius: 6
                             }}>
@@ -906,7 +906,7 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                                       display: 'flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',
-                                      fontSize: 12,
+                                      fontSize: 10,
                                       fontWeight: 'bold'
                                     }}>
                                       ✓
@@ -917,7 +917,7 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                             </div>
                           )}
                           {selectedPhotos.length > 0 && (
-                            <div style={{ marginTop: 8, fontSize: 11, color: '#666' }}>
+                            <div style={{ marginTop: 4, fontSize: 10, color: '#666' }}>
                               Выбрано фото: {selectedPhotos.length}
                             </div>
                           )}
@@ -927,7 +927,7 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                       {/* Режим ввода ссылки */}
                       {photoMode === 'link' && (
                         <div>
-                          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                          <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
                             <Input
                               type="text"
                               placeholder="Вставьте ссылку на фото"
@@ -939,29 +939,29 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                                   handlePhotoLinkAdd();
                                 }
                               }}
-                              style={{ fontSize: 12 }}
+                              style={{ fontSize: 10 }}
                             />
                             <Button
                               type="button"
                               onClick={handlePhotoLinkAdd}
-                              style={{ fontSize: 12, padding: '8px 12px' }}
+                              style={{ fontSize: 10, padding: '4px 6px' }}
                             >
                               Добавить
                             </Button>
                           </div>
                           {selectedPhotos.length > 0 && (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                               {selectedPhotos.map((url, index) => (
                                 <div key={index} style={{ position: 'relative' }}>
                                   <img
                                     src={url}
                                     alt={`Фото ${index + 1}`}
                                     style={{
-                                      width: 60,
-                                      height: 60,
+                                      width: 40,
+                                      height: 40,
                                       objectFit: 'cover',
-                                      borderRadius: 6,
-                                      border: '2px solid #3498db'
+                                      borderRadius: 3,
+                                      border: '1px solid #3498db'
                                     }}
                                     onError={(e) => {
                                       (e.target as HTMLImageElement).style.display = 'none';
@@ -972,16 +972,16 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                                     onClick={() => removePhoto(index, 'selected')}
                                     style={{
                                       position: 'absolute',
-                                      top: -8,
-                                      right: -8,
+                                      top: -6,
+                                      right: -6,
                                       background: '#ff4444',
                                       color: '#fff',
                                       border: 'none',
                                       borderRadius: '50%',
-                                      width: 20,
-                                      height: 20,
+                                      width: 16,
+                                      height: 16,
                                       cursor: 'pointer',
-                                      fontSize: 12
+                                      fontSize: 10
                                     }}
                                   >
                                     ×
@@ -1044,20 +1044,31 @@ export const ElegantAccordionForm: React.FC<ElegantAccordionFormProps> = ({
                     </>
                   )}
                 </SectionContent>
-              )}
+              </GlassAccordion>
             </React.Fragment>
           ))}
+        </div>
           
-          <Footer>
-            <Button type="button" onClick={onCancel} secondary>
-              Отмена
-            </Button>
-            <Button type="submit" primary>
-              Добавить
-            </Button>
-          </Footer>
-        </AccordionBox>
+        <div style={{ padding: '2px 8px', borderTop: '1px solid rgba(255, 255, 255, 0.2)', display: 'flex', gap: '3px', flexShrink: 0 }}>
+          <GlassButton
+            type="button"
+            onClick={onCancel || (() => {})}
+            variant="secondary"
+            fullWidth
+            style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 600, lineHeight: '1.3' }}
+          >
+            Отмена
+          </GlassButton>
+          <GlassButton
+            type="submit"
+            variant="primary"
+            fullWidth
+            style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 600, lineHeight: '1.3' }}
+          >
+            Добавить
+          </GlassButton>
+        </div>
       </form>
-    </Wrapper>
+    </GlassPanel>
   );
 };

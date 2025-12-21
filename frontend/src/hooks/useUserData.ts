@@ -36,7 +36,6 @@ export const useUserData = (userId?: string): UserData => {
 
       // Если это профиль друга (не текущего пользователя), используем тестовые данные
       if (userId && userId !== auth.user?.id) {
-        console.log(`Загружаем тестовые данные для друга ${userId}`);
         setData({
           posts: generateTestPosts(userId),
           blogs: [],
@@ -52,7 +51,7 @@ export const useUserData = (userId?: string): UserData => {
         // Загружаем данные параллельно
         const [blogsData, routesData, postsData] = await Promise.allSettled([
           getUserBlogs(),
-          getRoutes(auth.token),
+          getRoutes(),
           listPosts({ limit: 50 })
         ]);
 
@@ -153,7 +152,6 @@ export const useUserData = (userId?: string): UserData => {
         });
 
       } catch (error) {
-        console.error('Ошибка загрузки данных пользователя:', error);
         setData(prev => ({
           ...prev,
           loading: false,

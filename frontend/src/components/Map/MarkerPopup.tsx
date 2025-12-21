@@ -36,8 +36,10 @@ import { useNavigate, useInRouterContext } from 'react-router-dom';
 import { FEATURES } from '../../config/features';
 import apiClient from '../../api/apiClient';
 import { useLayoutState } from '../../contexts/LayoutContext';
+import { useContentStore, ContentType } from '../../stores/contentStore';
 import { getMarkerVisualClasses } from '../../utils/visualStates';
 import { useFavorites } from '../../contexts/FavoritesContext';
+import ModerationBadge from '../Moderation/ModerationBadge';
 
 interface MarkerPopupProps {
   marker: MarkerData;
@@ -142,7 +144,8 @@ const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, o
     
     return result || address; // Если не удалось отформатировать, возвращаем оригинал
   };
-  const setRightContent = layoutContext?.setRightContent;
+  // Используем store для управления панелями
+  const openRightPanel = useContentStore((state) => state.openRightPanel);
 
   const currentUserId = "test_creator_id";
   const numericRating = summary.avg || 0;
@@ -200,9 +203,7 @@ const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, o
         const existingRooms = await searchResponse.json();
         if (existingRooms.length > 0) {
           // Чат уже существует, открываем его
-          if (setRightContent) {
-            setRightContent('chat');
-          }
+            openRightPanel('chat');
           if (navigate) navigate(`/chat?room=${existingRooms[0].id}`);
           return;
         }
@@ -230,9 +231,7 @@ const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, o
         const result = await response.json();
         
         // Автоматически открываем чат-панель
-        if (setRightContent) {
-          setRightContent('chat');
-        }
+          openRightPanel('chat');
         
         // Переходим на страницу чата
         if (navigate) navigate(`/chat?room=${result.id}`);
@@ -582,6 +581,12 @@ const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, o
               </div>
               
               <div style={{ marginBottom: '12px' }}>
+                {/* Бейдж модерации */}
+                {(marker.status === 'pending' || (marker as any).is_pending) && (
+                  <div style={{ marginBottom: '8px' }}>
+                    <ModerationBadge status="pending" />
+                  </div>
+                )}
                 {marker.address && (
                   <MetaInfo>
                     <span>Адрес: {formatAddress(marker.address)}</span>

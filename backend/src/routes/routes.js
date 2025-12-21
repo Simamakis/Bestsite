@@ -170,6 +170,21 @@ router.post('/routes', authenticateToken, async (req, res) => {
     waypoints = [] // массив точек маршрута: [{ marker_id, order_index, ... }]
   } = req.body;
 
+  // Проверяем роль пользователя - только админ может создавать сразу активные маршруты
+  let userRole = 'registered';
+  let isAdmin = false;
+  try {
+    const userResult = await pool.query('SELECT role FROM users WHERE id = $1', [userId]);
+    userRole = userResult.rows[0]?.role || 'registered';
+    isAdmin = userRole === 'admin';
+  } catch (err) {
+    console.warn('Ошибка проверки роли пользователя:', err);
+  }
+  
+  // Устанавливаем статус: админ может сразу 'active', остальные - 'pending' (требуют модерации)
+  const finalStatus = isAdmin ? 'active' : 'pending';
+  console.log(`📊 Статус маршрута: ${finalStatus} (пользователь: ${userRole}, админ: ${isAdmin})`);
+
   try {
     // Проверка российских границ для маршрута
     const boundsValidation = validateRouteBounds(route_data);
@@ -202,13 +217,32 @@ router.post('/routes', authenticateToken, async (req, res) => {
             const metadata = { restrictedZones: zones };
             // Обновляем route_data с metadata
             const updatedRouteData = route_data ? { ...route_data, metadata } : { metadata };
+            // Проверяем наличие колонки status
+            const checkStatus = await pool.query(`
+              SELECT column_name 
+              FROM information_schema.columns 
+              WHERE table_name = 'travel_routes' AND column_name = 'status'
+            `);
+            const hasStatus = checkStatus.rows.length > 0;
+            
             // Пересоздаём маршрут с обновлёнными данными
-            const routeResult = await pool.query(
-              `INSERT INTO travel_routes (
-                creator_id, title, description, start_date, end_date, transport_type, route_data, total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags, created_at, updated_at
-              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW(),NOW()) RETURNING *`,
-              [userId, title, description, start_date, end_date, transport_type, JSON.stringify(updatedRouteData), total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags]
-            );
+            let query, values;
+            if (hasStatus) {
+              query = `
+                INSERT INTO travel_routes (
+                  creator_id, title, description, start_date, end_date, transport_type, route_data, total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags, status, created_at, updated_at
+                ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),NOW()) RETURNING *
+              `;
+              values = [userId, title, description, start_date, end_date, transport_type, JSON.stringify(updatedRouteData), total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags, finalStatus];
+            } else {
+              query = `
+                INSERT INTO travel_routes (
+                  creator_id, title, description, start_date, end_date, transport_type, route_data, total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags, created_at, updated_at
+                ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW(),NOW()) RETURNING *
+              `;
+              values = [userId, title, description, start_date, end_date, transport_type, JSON.stringify(updatedRouteData), total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags];
+            }
+            const routeResult = await pool.query(query, values);
             const route = routeResult.rows[0];
             // Вставляем точки маршрута (waypoints)
             for (const wp of waypoints) {
@@ -224,15 +258,46 @@ router.post('/routes', authenticateToken, async (req, res) => {
         }
       }
     }
+    // Проверяем наличие колонки status
+    const checkStatus = await pool.query(`
+      SELECT column_name 
+      FROM information_schema.columns 
+      WHERE table_name = 'travel_routes' AND column_name = 'status'
+    `);
+    const hasStatus = checkStatus.rows.length > 0;
+    
     // 1. Вставляем маршрут
-    const routeResult = await pool.query(
-      `INSERT INTO travel_routes (
-        creator_id, title, description, start_date, end_date, transport_type, route_data, total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags, created_at, updated_at
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW(),NOW()) RETURNING *`,
-      [userId, title, description, start_date, end_date, transport_type, route_data, total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags]
-    );
+    let query, values;
+    if (hasStatus) {
+      query = `
+        INSERT INTO travel_routes (
+          creator_id, title, description, start_date, end_date, transport_type, route_data, total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags, status, created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),NOW()) RETURNING *
+      `;
+      values = [userId, title, description, start_date, end_date, transport_type, route_data, total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags, finalStatus];
+    } else {
+      query = `
+        INSERT INTO travel_routes (
+          creator_id, title, description, start_date, end_date, transport_type, route_data, total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags, created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW(),NOW()) RETURNING *
+      `;
+      values = [userId, title, description, start_date, end_date, transport_type, route_data, total_distance, estimated_duration, estimated_cost, difficulty_level, is_public, tags];
+    }
+    const routeResult = await pool.query(query, values);
     
     const route = routeResult.rows[0];
+    
+    // Автоматический анализ ИИ только для pending контента
+    if (finalStatus === 'pending' && hasStatus) {
+      try {
+        const { autoAnalyzeContent } = await import('../middleware/autoModeration.js');
+        autoAnalyzeContent('routes', route.id, route).catch(err => {
+          console.error('Ошибка автоматического анализа маршрута:', err);
+        });
+      } catch (err) {
+        console.warn('Не удалось запустить автоматический анализ маршрута:', err.message);
+      }
+    }
     
     // 2. Вставляем точки маршрута (waypoints)
     for (const wp of waypoints) {

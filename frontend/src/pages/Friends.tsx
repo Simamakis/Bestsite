@@ -50,12 +50,17 @@ const Friends: React.FC = () => {
         friendsApi.getOutgoingRequests(currentUserId)
       ]);
 
-      setFriends(friendsData);
-      setIncomingRequests(incomingData);
-      setOutgoingRequests(outgoingData);
+      // Защита от null: используем пустые массивы, если API вернул null
+      setFriends(Array.isArray(friendsData) ? friendsData : []);
+      setIncomingRequests(Array.isArray(incomingData) ? incomingData : []);
+      setOutgoingRequests(Array.isArray(outgoingData) ? outgoingData : []);
       setError(null);
     } catch (err) {
       setError('Ошибка загрузки данных');
+      // Устанавливаем пустые массивы при ошибке
+      setFriends([]);
+      setIncomingRequests([]);
+      setOutgoingRequests([]);
       } finally {
       setLoading(false);
     }
@@ -67,10 +72,12 @@ const Friends: React.FC = () => {
     setLoading(true);
     try {
       const users = await friendsApi.searchUsers(currentUserId, searchQuery);
-      setSearchedUsers(users);
+      // Защита от null: используем пустой массив, если API вернул null
+      setSearchedUsers(Array.isArray(users) ? users : []);
       setError(null);
     } catch (err) {
       setError('Ошибка поиска пользователей');
+      setSearchedUsers([]);
       } finally {
       setLoading(false);
     }
@@ -171,7 +178,7 @@ const Friends: React.FC = () => {
               }`}
             >
               <Users className="w-4 h-4 inline mr-2" />
-              Друзья ({friends.length})
+              Друзья ({friends?.length || 0})
             </button>
             <button
               onClick={() => setActiveTab('requests')}
@@ -182,7 +189,7 @@ const Friends: React.FC = () => {
               }`}
             >
               <UserCheck className="w-4 h-4 inline mr-2" />
-              Заявки ({incomingRequests.length})
+              Заявки ({incomingRequests?.length || 0})
             </button>
             <button
               onClick={() => setActiveTab('search')}
@@ -217,7 +224,7 @@ const Friends: React.FC = () => {
           {activeTab === 'friends' && !loading && (
             <div>
               <h2 className="text-xl font-semibold mb-4">Мои друзья</h2>
-              {friends.length === 0 ? (
+              {(friends?.length || 0) === 0 ? (
                 <div className="text-center py-8 text-gray-500">
                   <Users className="w-16 h-16 mx-auto mb-4 text-gray-300" />
                   <p>У вас пока нет друзей</p>
@@ -266,7 +273,7 @@ const Friends: React.FC = () => {
               {/* Входящие заявки */}
               <div className="mb-6">
                 <h3 className="text-lg font-medium mb-3 text-green-600">Входящие заявки</h3>
-                {incomingRequests.length === 0 ? (
+                {(incomingRequests?.length || 0) === 0 ? (
                   <p className="text-gray-500 text-center py-4">Нет входящих заявок</p>
                 ) : (
                   <div className="space-y-3">
@@ -308,7 +315,7 @@ const Friends: React.FC = () => {
               {/* Исходящие заявки */}
               <div>
                 <h3 className="text-lg font-medium mb-3 text-blue-600">Исходящие заявки</h3>
-                {outgoingRequests.length === 0 ? (
+                {(outgoingRequests?.length || 0) === 0 ? (
                   <p className="text-gray-500 text-center py-4">Нет исходящих заявок</p>
                 ) : (
                   <div className="space-y-3">
@@ -362,7 +369,7 @@ const Friends: React.FC = () => {
               </div>
 
               {/* Результаты поиска */}
-              {searchedUsers.length > 0 && (
+              {(searchedUsers?.length || 0) > 0 && (
                 <div className="space-y-3">
                   {searchedUsers.map((user) => (
                     <div key={user.id} className="flex items-center justify-between p-3 border border-gray-200 rounded-lg bg-gray-50">
@@ -408,7 +415,7 @@ const Friends: React.FC = () => {
                 </div>
               )}
 
-              {searchQuery && searchedUsers.length === 0 && !loading && (
+              {searchQuery && (searchedUsers?.length || 0) === 0 && !loading && (
                 <div className="text-center py-8 text-gray-500">
                   <Search className="w-12 h-12 mx-auto mb-4 text-gray-300" />
                   <p>Пользователи не найдены</p>

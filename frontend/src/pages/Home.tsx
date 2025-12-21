@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLayoutState } from '../contexts/LayoutContext';
+import { useContentStore } from '../stores/contentStore';
 import { RUSSIA_TOURIST_ATTRACTIONS } from '../config/russia';
 import { FEATURES } from '../config/features';
 import RussiaContent from '../components/RussiaContent/index';
@@ -21,7 +22,8 @@ const Home: React.FC = () => {
     );
   }
 
-  const { setLeftContent } = layoutContext;
+  // Используем store для управления панелями (если нужно)
+  // const setLeftContent = useContentStore((state) => state.setLeftContent);
 
   const handleNavigateToMap = () => {
     // Панели управляются через сайдбар; здесь только навигация

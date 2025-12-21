@@ -172,7 +172,7 @@ class YandexAdapter implements UnifiedMapMethods {
     return this.map;
   }
 
-  setCenter(coord: [number, number]): void {
+  setCenter(coord: [number, number], zoom?: number): void {
     if (!this.map) {
       console.warn('⚠️ Попытка установить центр до инициализации карты');
       return;
@@ -180,13 +180,16 @@ class YandexAdapter implements UnifiedMapMethods {
     // Яндекс ожидает [lat, lon]
     const [lat, lng] = coord;
     const yandexCoords: [number, number] = [lat, lng];
-    console.log('🔧 Устанавливаем центр карты:', { app: [lat, lng], yandex: yandexCoords });
-    // Устанавливаем центр и комфортный зум
+    console.log('🔧 Устанавливаем центр карты:', { app: [lat, lng], yandex: yandexCoords, zoom });
+    // Устанавливаем центр и зум (если указан)
+    const targetZoom = zoom !== undefined ? zoom : 10;
     try {
-      this.map.setCenter(yandexCoords, 10);
+      this.map.setCenter(yandexCoords, targetZoom);
     } catch {
       this.map.setCenter(yandexCoords);
-      try { this.map.setZoom?.(10); } catch {}
+      if (zoom !== undefined) {
+        try { this.map.setZoom?.(targetZoom); } catch {}
+      }
     }
     // Проверяем реальный центр после установки
     setTimeout(() => {
@@ -1411,6 +1414,56 @@ class MapFacade {
       center: this.getCenter() || [55.751244, 37.618423],
       zoom: 10
     });
+  }
+
+  // Методы для обратной совместимости
+  getMap(): any {
+    const provider = this.providers[this.currentProvider] as any;
+    return provider?.map || null;
+  }
+
+  setView(center: [number, number], zoom: number): void {
+    const provider = this.providers[this.currentProvider] as any;
+    if (provider?.setView) {
+      provider.setView(center, zoom);
+    } else if (provider?.map) {
+      // Fallback для провайдеров без setView
+      this.setCenter(center);
+      if (provider.map.setZoom) {
+        provider.map.setZoom(zoom);
+      }
+    }
+  }
+
+  // INTERNAL для обратной совместимости
+  get INTERNAL() {
+    const provider = this.providers[this.currentProvider] as any;
+    const map = provider?.map || null;
+    const internalState = {
+      get api() {
+        return map ? { mapInstance: map, map } : null;
+      },
+      get container() {
+        return map?.container || null;
+      },
+      get routeLayerGroup() {
+        return null; // Управляется через адаптеры
+      },
+      get markerLayerGroup() {
+        return null; // Управляется через адаптеры
+      },
+      externalMarkers: (this as any)._externalMarkers || [],
+      routeStatsHandlers: (this as any)._routeStatsHandlers || [],
+      pendingClickHandler: (this as any)._pendingClickHandler || null,
+      _clickSubscription: (this as any)._clickSubscription || null,
+      get _initialized() {
+        return !!map;
+      },
+      set _initialized(value: boolean) {
+        // Игнорируем установку
+      }
+    };
+    return internalState;
   }
 }
 

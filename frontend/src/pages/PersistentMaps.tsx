@@ -4,27 +4,15 @@ import { Suspense } from 'react';
 import { LazyMap, LazyPlanner } from '../components/LazyComponents';
 import { PageLoadingFallback, MapLoadingFallback } from '../components/LoadingFallback';
 
-// Загружаем карту только при первом переходе
+// УНИФИЦИРОВАННАЯ ЗАГРУЗКА - один компонент загрузки для всех случаев
 const PersistentMaps: React.FC = () => {
   const location = useLocation();
-  // Загружаем компоненты сразу при монтировании, чтобы избежать проблем с инициализацией
-  const [hasLoadedMap, setHasLoadedMap] = useState(false);
-  const [hasLoadedPlanner, setHasLoadedPlanner] = useState(false);
   
   const isMap = location.pathname === '/map';
   const isPlanner = location.pathname === '/planner';
 
-  // Загружаем компоненты сразу при первом переходе на соответствующую страницу
-  // Упрощенная логика: загружаем сразу, без дополнительных проверок
-  useEffect(() => {
-    if (isMap && !hasLoadedMap) {
-      setHasLoadedMap(true);
-    }
-    if (isPlanner && !hasLoadedPlanner) {
-      setHasLoadedPlanner(true);
-    }
-  }, [isMap, isPlanner, hasLoadedMap, hasLoadedPlanner]);
-
+  // УБИРАЕМ двойную логику загрузки - используем только Suspense
+  // Suspense сам управляет состоянием загрузки, не нужно дублировать
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       {/* Используем visibility вместо display для лучшей производительности */}
@@ -35,18 +23,10 @@ const PersistentMaps: React.FC = () => {
         height: '100%',
         pointerEvents: isMap ? 'auto' : 'none'
       }}>
-        {hasLoadedMap ? (
-          <Suspense fallback={<MapLoadingFallback />}>
-            <LazyMap />
-          </Suspense>
-        ) : (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Загрузка карты...</p>
-            </div>
-          </div>
-        )}
+        {/* ЕДИНЫЙ компонент загрузки через Suspense */}
+        <Suspense fallback={<MapLoadingFallback />}>
+          <LazyMap />
+        </Suspense>
       </div>
       <div style={{ 
         visibility: isPlanner ? 'visible' : 'hidden',
@@ -55,18 +35,10 @@ const PersistentMaps: React.FC = () => {
         height: '100%',
         pointerEvents: isPlanner ? 'auto' : 'none'
       }}>
-        {hasLoadedPlanner ? (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <LazyPlanner />
-          </Suspense>
-        ) : (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Загрузка планировщика...</p>
-            </div>
-          </div>
-        )}
+        {/* ЕДИНЫЙ компонент загрузки через Suspense */}
+        <Suspense fallback={<PageLoadingFallback />}>
+          <LazyPlanner />
+        </Suspense>
       </div>
     </div>
   );

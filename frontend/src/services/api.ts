@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'http://localhost:3002/api', // Прямое подключение к бэкенду
+  baseURL: '/api', // Используем относительный путь через Vite proxy
 });
 
 // Добавляем токен из localStorage в каждый запрос

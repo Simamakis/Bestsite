@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useMemo, useCallback } from 'react';
+import { useContentStore, ContentType } from '../stores/contentStore';
 
 type ContentId = string | null;
 
@@ -37,8 +38,9 @@ interface MarkerDataForBlog {
 }
 
 interface LayoutContextType {
-  leftContent: ContentId;
-  rightContent: ContentId;
+  // Состояние панелей теперь берется из store (для обратной совместимости)
+  leftContent: ContentType;
+  rightContent: ContentType;
   chatWindows: ChatWindow[];
   routeDataForBlog: RouteDataForBlog | null;
   markerDataForBlog: MarkerDataForBlog | null;
@@ -46,8 +48,15 @@ interface LayoutContextType {
   currentRouteId: number | null;
   currentMarkerId: number | null;
   currentEventId: number | null;
+  // Методы управления панелями теперь делегируются в store
   setLeftContent: (id: ContentId) => void;
   setRightContent: (id: ContentId) => void;
+  openLeftPanel: (id: ContentId) => void;
+  closeLeftPanel: () => void;
+  openRightPanel: (id: ContentId) => void;
+  closeRightPanel: () => void;
+  toggleLeftPanel: (id: ContentId) => void;
+  toggleRightPanel: (id: ContentId) => void;
   addChatWindow: (userId: string, username: string) => void;
   removeChatWindow: (id: string) => void;
   setRouteDataForBlog: (data: RouteDataForBlog | null) => void;
@@ -58,17 +67,20 @@ interface LayoutContextType {
 const LayoutContext = createContext<LayoutContextType | undefined>(undefined);
 
 export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Загружаем состояние из localStorage при инициализации
-  // При загрузке приложения на главной странице автоматически активируем посты
-  const [leftContent, setLeftContent] = useState<ContentId>(null);
-  const [rightContent, setRightContent] = useState<ContentId>(() => {
-    // Если мы на главной странице, автоматически активируем посты
-    if (typeof window !== 'undefined' && (window.location.pathname === '/' || window.location.pathname === '/posts')) {
-      return 'posts';
-    }
-    return null;
-  });
+  // Используем store для управления панелями
+  const leftContent = useContentStore((state) => state.leftContent);
+  const rightContent = useContentStore((state) => state.rightContent);
+  const setLeftContentStore = useContentStore((state) => state.setLeftContent);
+  const setRightContentStore = useContentStore((state) => state.setRightContent);
+  const openLeftPanelStore = useContentStore((state) => state.openLeftPanel);
+  const closeLeftPanelStore = useContentStore((state) => state.closeLeftPanel);
+  const openRightPanelStore = useContentStore((state) => state.openRightPanel);
+  const closeRightPanelStore = useContentStore((state) => state.closeRightPanel);
+  const toggleLeftPanelStore = useContentStore((state) => state.toggleLeftPanel);
+  const toggleRightPanelStore = useContentStore((state) => state.toggleRightPanel);
+  const resetAllPanelsStore = useContentStore((state) => state.resetAllPanels);
   
+  // Локальные состояния для вспомогательных функций
   const [chatWindows, setChatWindows] = useState<ChatWindow[]>([]);
   const [routeDataForBlog, setRouteDataForBlog] = useState<RouteDataForBlog | null>(null);
   const [markerDataForBlog, setMarkerDataForBlog] = useState<MarkerDataForBlog | null>(null);
@@ -79,35 +91,55 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [currentMarkerId, setCurrentMarkerId] = useState<number | null>(null);
   const [currentEventId, setCurrentEventId] = useState<number | null>(null);
 
-  // Мемоизированные функции для предотвращения лишних перерендеров
+  // Обертки для обратной совместимости - делегируем в store
   const memoizedSetLeftContent = useCallback((id: ContentId) => {
-    setLeftContent(id);
-  }, []);
+    setLeftContentStore(id as ContentType);
+  }, [setLeftContentStore]);
 
   const memoizedSetRightContent = useCallback((id: ContentId) => {
-    console.log('🚀 setRightContent called:', id);
-    setRightContent(id);
-  }, []);
+    setRightContentStore(id as ContentType);
+  }, [setRightContentStore]);
 
-  // Панели не сохраняются в localStorage - они управляются только через Sidebar
+  const openLeftPanel = useCallback((id: ContentId) => {
+    openLeftPanelStore(id as ContentType);
+  }, [openLeftPanelStore]);
 
-  const addChatWindow = (userId: string, username: string) => {
+  const closeLeftPanel = useCallback(() => {
+    closeLeftPanelStore();
+  }, [closeLeftPanelStore]);
+
+  const openRightPanel = useCallback((id: ContentId) => {
+    openRightPanelStore(id as ContentType);
+  }, [openRightPanelStore]);
+
+  const closeRightPanel = useCallback(() => {
+    closeRightPanelStore();
+  }, [closeRightPanelStore]);
+
+  const toggleLeftPanel = useCallback((id: ContentId) => {
+    toggleLeftPanelStore(id as ContentType);
+  }, [toggleLeftPanelStore]);
+
+  const toggleRightPanel = useCallback((id: ContentId) => {
+    toggleRightPanelStore(id as ContentType);
+  }, [toggleRightPanelStore]);
+
+  const addChatWindow = useCallback((userId: string, username: string) => {
     const newChat: ChatWindow = {
       id: `chat-${Date.now()}`,
       userId,
       username
     };
     setChatWindows(prev => [...prev, newChat]);
-  };
+  }, []);
 
-  const removeChatWindow = (id: string) => {
+  const removeChatWindow = useCallback((id: string) => {
     setChatWindows(prev => prev.filter(chat => chat.id !== id));
-  };
+  }, []);
 
-  const resetAllPanels = () => {
-    setLeftContent(null);
-    setRightContent(null);
-  };
+  const resetAllPanels = useCallback(() => {
+    resetAllPanelsStore();
+  }, [resetAllPanelsStore]);
 
   const contextValue = useMemo(() => ({
     leftContent,
@@ -121,6 +153,12 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     currentEventId,
     setLeftContent: memoizedSetLeftContent,
     setRightContent: memoizedSetRightContent,
+    openLeftPanel,
+    closeLeftPanel,
+    openRightPanel,
+    closeRightPanel,
+    toggleLeftPanel,
+    toggleRightPanel,
     addChatWindow,
     removeChatWindow,
     setRouteDataForBlog,
@@ -138,10 +176,15 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     currentEventId,
     memoizedSetLeftContent,
     memoizedSetRightContent,
+    openLeftPanel,
+    closeLeftPanel,
+    openRightPanel,
+    closeRightPanel,
+    toggleLeftPanel,
+    toggleRightPanel,
     addChatWindow,
     removeChatWindow,
     setRouteDataForBlog,
-    setMarkerDataForBlog,
     resetAllPanels,
   ]);
 
@@ -155,10 +198,11 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 export const useLayoutState = () => {
   const context = useContext(LayoutContext);
   if (!context) {
-    // Возвращаем заглушку вместо undefined для предотвращения блокировки рендеринга
+    // Возвращаем заглушку с использованием store для обратной совместимости
+    const store = useContentStore.getState();
     return {
-      leftContent: null,
-      rightContent: null,
+      leftContent: store.leftContent,
+      rightContent: store.rightContent,
       chatWindows: [],
       routeDataForBlog: null,
       markerDataForBlog: null,
@@ -167,16 +211,22 @@ export const useLayoutState = () => {
       currentMarkerId: null,
       currentEventId: null,
       setLeftContent: (id: ContentId) => { 
-        console.warn('⚠️ LayoutContext не инициализирован - setLeftContent:', id);
+        store.setLeftContent(id as ContentType);
       },
       setRightContent: (id: ContentId) => { 
-        console.warn('⚠️ LayoutContext не инициализирован - setRightContent:', id);
+        store.setRightContent(id as ContentType);
       },
+      openLeftPanel: (id: ContentId) => store.openLeftPanel(id as ContentType),
+      closeLeftPanel: () => store.closeLeftPanel(),
+      openRightPanel: (id: ContentId) => store.openRightPanel(id as ContentType),
+      closeRightPanel: () => store.closeRightPanel(),
+      toggleLeftPanel: (id: ContentId) => store.toggleLeftPanel(id as ContentType),
+      toggleRightPanel: (id: ContentId) => store.toggleRightPanel(id as ContentType),
       addChatWindow: () => {},
       removeChatWindow: () => {},
       setRouteDataForBlog: () => {},
       setMarkerDataForBlog: () => {},
-      resetAllPanels: () => {},
+      resetAllPanels: () => store.resetAllPanels(),
     };
   }
   return context;

@@ -10,6 +10,7 @@ const { fetchCityBBox } = require('../wayatom-parser/utils/geocoder');
 const eventParser = require('./parsers/eventParser');
 const databaseService = require('./services/databaseService');
 const logger = require('../wayatom-parser/utils/logger');
+const { getUniqueEventsForCity, getAllCitiesWithEvents } = require('./parsers/uniqueEvents');
 
 class EventsParser {
   constructor() {
@@ -17,8 +18,8 @@ class EventsParser {
   }
 
   async start() {
-    );
-    );
+    logger.info(chalk.blue('🚀 Запуск парсера событий...'));
+    logger.info(chalk.gray('─────────────────────────────────────'));
 
     try {
       await this.loadProgress();
@@ -31,7 +32,10 @@ class EventsParser {
 
   async showMainMenu() {
     const choices = [
-      { name: '🏙️  Парсить события для города', value: 'parse_city_events' },
+      { name: '🚀 Парсить ВСЕ города с событиями (автоматически)', value: 'parse_all_cities' },
+      { name: '🌍 Парсить ВСЕ города из конфигурации (включая районные центры)', value: 'parse_all_cities_config' },
+      { name: '🔍 Показать все города с реальными событиями', value: 'show_cities_with_events' },
+      { name: '🏙️  Парсить события для конкретного города', value: 'parse_city_events' },
       { name: '📊 Показать прогресс', value: 'show_progress' },
       { name: '📋 Список всех городов', value: 'list_cities' },
       { name: '🔄 Сбросить прогресс', value: 'reset_progress' },
@@ -48,6 +52,15 @@ class EventsParser {
     ]);
 
     switch (action) {
+      case 'parse_all_cities':
+        await this.parseAllCitiesWithEvents(false);
+        break;
+      case 'parse_all_cities_config':
+        await this.parseAllCitiesWithEvents(true);
+        break;
+      case 'show_cities_with_events':
+        await this.showCitiesWithRealEvents();
+        break;
       case 'parse_city_events':
         await this.selectCityToParse();
         break;
@@ -61,7 +74,7 @@ class EventsParser {
         await this.resetProgress();
         break;
       case 'exit':
-        );
+        logger.info(chalk.yellow('👋 До свидания!'));
         process.exit(0);
     }
   }
@@ -70,19 +83,27 @@ class EventsParser {
     const progress = await this.loadProgress();
     const flat = this.flattenCities(citiesConfig);
     
-    // Фильтруем города, которые еще не обработаны
-    const availableCities = flat.filter(city => !progress.completed.includes(city.key));
+    // Фильтруем города, которые еще не обработаны И имеют реальные события
+    const availableCities = flat.filter(city => {
+      const hasEvents = getUniqueEventsForCity(city.name);
+      return !progress.completed.includes(city.key) && hasEvents && hasEvents.length > 0;
+    });
     
     if (availableCities.length === 0) {
-      );
+      logger.info(chalk.yellow('⚠️  Нет городов с реальными событиями для парсинга!'));
+      logger.info(chalk.gray('   Используйте опцию "Показать все города с реальными событиями" для просмотра доступных городов.'));
       await this.showMainMenu();
       return;
     }
 
-    const choices = availableCities.map(city => ({
-      name: `${city.name} (${city.subject}) - приоритет: ${city.priority}`,
-      value: city.key
-    }));
+    const choices = availableCities.map(city => {
+      const events = getUniqueEventsForCity(city.name);
+      const eventsCount = events ? events.length : 0;
+      return {
+        name: `${city.name} (${city.subject}) - ${eventsCount} реальных событий`,
+        value: city.key
+      };
+    });
 
     const { cityKey } = await inquirer.prompt([
       {
@@ -95,7 +116,7 @@ class EventsParser {
 
     const cityConfig = flat.find(city => city.key === cityKey);
     if (!cityConfig) {
-      );
+      logger.error(chalk.red('❌ Город не найден!'));
       await this.showMainMenu();
       return;
     }
@@ -104,16 +125,16 @@ class EventsParser {
   }
 
   async parseCityEvents(cityConfig) {
-    );
+    logger.info(chalk.cyan(`\n🏙️  Начинаем парсинг для: ${cityConfig.name}, ${cityConfig.subject}`));
     
     try {
       // Получаем bbox для города
       let bbox = cityConfig.bounds;
       if (!bbox) {
-        );
+        logger.info(chalk.gray('📍 Получаем границы города...'));
         bbox = await fetchCityBBox(cityConfig.name);
         if (!bbox) {
-          );
+          logger.error(chalk.red('❌ Не удалось получить границы города!'));
           await this.showMainMenu();
           return;
         }
@@ -129,7 +150,7 @@ class EventsParser {
       progress.last_updated = new Date().toISOString();
       await this.saveProgress(progress);
 
-      );
+      logger.info(chalk.green(`✅ Парсинг завершен! Добавлено событий: ${eventsCount}`));
       
     } catch (error) {
       logger.error(`Ошибка парсинга событий для ${cityConfig.name}: ${error.message}`);
@@ -142,20 +163,199 @@ class EventsParser {
     const progress = await this.loadProgress();
     const flat = this.flattenCities(citiesConfig);
     
-    );
-    );
-    );
-    );
-    );
-    );
+    logger.info(chalk.blue('\n📊 Прогресс парсинга:'));
+    logger.info(chalk.gray('─────────────────────────────────────'));
+    logger.info(chalk.white(`Всего городов: ${flat.length}`));
+    logger.info(chalk.white(`Обработано: ${progress.completed.length}`));
+    logger.info(chalk.white(`Всего событий: ${progress.total_events}`));
+    logger.info(chalk.white(`Последнее обновление: ${new Date(progress.last_updated).toLocaleString('ru-RU')}`));
     
     if (progress.completed.length > 0) {
-      );
+      logger.info(chalk.green('\n✅ Обработанные города:'));
       progress.completed.forEach(cityKey => {
         const city = flat.find(c => c.key === cityKey);
         if (city) {
-          );
+          logger.info(chalk.gray(`   • ${city.name}, ${city.subject}`));
         }
+      });
+    }
+
+    await this.showMainMenu();
+  }
+
+  async parseAllCitiesWithEvents(includeAllCities = false) {
+    logger.info(chalk.blue('\n🚀 Начинаем автоматический парсинг городов...'));
+    logger.info(chalk.gray('─────────────────────────────────────\n'));
+    
+    const progress = await this.loadProgress();
+    const flat = this.flattenCities(citiesConfig);
+    let totalAdded = 0;
+    let skipped = 0;
+    let citiesToProcess = [];
+    
+    if (includeAllCities) {
+      // Парсим ВСЕ города из конфигурации, включая районные центры
+      logger.info(chalk.cyan('📋 Режим: парсинг всех городов из конфигурации (включая районные центры)'));
+      citiesToProcess = flat.filter(city => !progress.completed.includes(city.key));
+    } else {
+      // Парсим только города с уникальными событиями
+      const allCitiesWithEvents = getAllCitiesWithEvents();
+      
+      if (allCitiesWithEvents.length === 0) {
+        logger.info(chalk.yellow('⚠️  Нет городов с реальными событиями в базе'));
+        await this.showMainMenu();
+        return;
+      }
+      
+      logger.info(chalk.green(`✅ Найдено ${allCitiesWithEvents.length} городов с событиями для парсинга\n`));
+      
+      // Преобразуем в формат cityConfig
+      for (const cityData of allCitiesWithEvents) {
+        // Находим город в конфигурации
+        // Сначала ищем точное совпадение по названию
+        let cityConfig = flat.find(c => c.name === cityData.name);
+        
+        // Если не нашли, ищем через getUniqueEventsForCity (для городов с разными названиями)
+        if (!cityConfig) {
+          cityConfig = flat.find(c => {
+            const events = getUniqueEventsForCity(c.name);
+            // Проверяем, что события совпадают (сравниваем по первому событию)
+            if (events && events.length > 0 && cityData.events && cityData.events.length > 0) {
+              return events[0]?.title === cityData.events[0]?.title;
+            }
+            return false;
+          });
+        }
+        
+        // Если город не найден в конфигурации, создаем минимальный конфиг на лету
+        if (!cityConfig) {
+          // Определяем субъект по названию города (базовая логика)
+          let subject = 'Не указан';
+          const subjectMap = {
+            'Астрахань': 'Астраханская область',
+            'Суздаль': 'Владимирская область',
+            'Кострома': 'Костромская область',
+            'Муром': 'Владимирская область',
+            'Москва': 'Москва',
+            'Санкт-Петербург': 'Санкт-Петербург',
+            'Казань': 'Республика Татарстан',
+            'Нижний Новгород': 'Нижегородская область',
+            'Екатеринбург': 'Свердловская область',
+            'Новосибирск': 'Новосибирская область',
+            'Ростов-на-Дону': 'Ростовская область',
+            'Краснодар': 'Краснодарский край',
+            'Сочи': 'Краснодарский край',
+            'Ярославль': 'Ярославская область',
+            'Владимир': 'Владимирская область',
+            'Волгоград': 'Волгоградская область',
+            'Воронеж': 'Воронежская область',
+            'Пермь': 'Пермский край',
+            'Уфа': 'Республика Башкортостан',
+            'Челябинск': 'Челябинская область',
+            'Магнитогорск': 'Челябинская область',
+            'Омск': 'Омская область',
+            'Тюмень': 'Тюменская область',
+            'Самара': 'Самарская область',
+            'Саратов': 'Саратовская область',
+            'Иркутск': 'Иркутская область',
+            'Красноярск': 'Красноярский край',
+            'Хабаровск': 'Хабаровский край',
+            'Барнаул': 'Алтайский край',
+            'Калининград': 'Калининградская область'
+          };
+          
+          subject = subjectMap[cityData.name] || 'Не указан';
+          
+          // Создаем минимальный конфиг
+          cityConfig = {
+            key: cityData.name.toLowerCase().replace(/\s+/g, '_'),
+            name: cityData.name,
+            subject: subject,
+            priority: 3,
+            bounds: null
+          };
+          
+          logger.info(chalk.yellow(`⚠️  Город "${cityData.name}" не найден в конфигурации, создаем временный конфиг`));
+        }
+        
+        citiesToProcess.push(cityConfig);
+      }
+    }
+    
+    // Обрабатываем все города
+    for (const cityConfig of citiesToProcess) {
+      // Проверяем, не обработан ли уже
+      if (progress.completed.includes(cityConfig.key)) {
+        logger.info(chalk.gray(`⏭️  ${cityConfig.name} уже обработан, пропускаем`));
+        skipped++;
+        continue;
+      }
+      
+      try {
+        logger.info(chalk.cyan(`\n🏙️  Обрабатываем: ${cityConfig.name}, ${cityConfig.subject}`));
+        // Если includeAllCities = true, разрешаем генерацию событий для городов без уникальных событий
+        const addedCount = await eventParser.parseCityEvents(cityConfig, cityConfig.bounds, includeAllCities);
+        totalAdded += addedCount;
+        
+        if (addedCount > 0) {
+          // Обновляем прогресс
+          progress.completed.push(cityConfig.key);
+          progress.total_events += addedCount;
+          progress.last_updated = new Date().toISOString();
+          await this.saveProgress(progress);
+        }
+      } catch (error) {
+        logger.error(chalk.red(`❌ Ошибка при обработке ${cityConfig.name}: ${error.message}`));
+      }
+    }
+    
+    logger.info(chalk.green(`\n✅ Автоматический парсинг завершен!`));
+    logger.info(chalk.white(`   Обработано городов: ${citiesToProcess.length - skipped}`));
+    logger.info(chalk.white(`   Добавлено событий: ${totalAdded}`));
+    logger.info(chalk.white(`   Пропущено: ${skipped}`));
+    
+    await this.showMainMenu();
+  }
+
+  async showCitiesWithRealEvents() {
+    // Получаем все города с событиями напрямую из базы
+    const allCitiesWithEvents = getAllCitiesWithEvents();
+    const flat = this.flattenCities(citiesConfig);
+    
+    logger.info(chalk.blue('\n🔍 Города с реальными уникальными событиями:'));
+    logger.info(chalk.gray('─────────────────────────────────────'));
+    
+    if (allCitiesWithEvents.length === 0) {
+      logger.info(chalk.yellow('⚠️  Нет городов с реальными событиями в базе'));
+    } else {
+      let totalEvents = 0;
+      const citiesWithInfo = [];
+      
+      allCitiesWithEvents.forEach(cityData => {
+        // Находим субъект для города
+        const cityInConfig = flat.find(c => {
+          const events = getUniqueEventsForCity(c.name);
+          return events && events.length > 0 && cityData.name === c.name;
+        });
+        
+        const subject = cityInConfig ? cityInConfig.subject : 'Не указан';
+        totalEvents += cityData.events.length;
+        
+        citiesWithInfo.push({
+          name: cityData.name,
+          subject: subject,
+          events: cityData.events
+        });
+      });
+      
+      logger.info(chalk.green(`\n✅ Найдено ${citiesWithInfo.length} городов с ${totalEvents} реальными событиями:\n`));
+      
+      citiesWithInfo.forEach(city => {
+        logger.info(chalk.cyan(`📍 ${city.name}, ${city.subject} - ${city.events.length} событий:`));
+        city.events.forEach(event => {
+          logger.info(chalk.white(`   • ${event.title} (${event.category})`));
+        });
+        logger.info('');
       });
     }
 
@@ -166,11 +366,13 @@ class EventsParser {
     const progress = await this.loadProgress();
     const flat = this.flattenCities(citiesConfig);
     
-    );
+    logger.info(chalk.blue('\n📋 Список всех городов:'));
+    logger.info(chalk.gray('─────────────────────────────────────'));
     
     flat.forEach(city => {
       const status = progress.completed.includes(city.key) ? '✅' : '⏳';
-      `));
+      const hasEvents = getUniqueEventsForCity(city.name) ? '✨' : '';
+      logger.info(chalk.white(`${status} ${hasEvents} ${city.name}, ${city.subject} (приоритет: ${city.priority})`));
     });
 
     await this.showMainMenu();
@@ -195,7 +397,7 @@ class EventsParser {
       };
       
       await this.saveProgress(defaultProgress);
-      );
+      logger.info(chalk.green('✅ Прогресс сброшен!'));
     }
 
     await this.showMainMenu();
@@ -219,7 +421,14 @@ class EventsParser {
       });
     });
     
-    return flat.sort((a, b) => a.priority - b.priority);
+    // Сортируем по алфавиту по названию города
+    return flat.sort((a, b) => {
+      const nameA = a.name.toLowerCase();
+      const nameB = b.name.toLowerCase();
+      if (nameA < nameB) return -1;
+      if (nameA > nameB) return 1;
+      return 0;
+    });
   }
 
   async loadProgress() {
@@ -249,7 +458,7 @@ class EventsParser {
 if (require.main === module) {
   const parser = new EventsParser();
   parser.start().catch(error => {
-    , error);
+    logger.error(chalk.red('💥 Критическая ошибка:'), error);
     process.exit(1);
   });
 }

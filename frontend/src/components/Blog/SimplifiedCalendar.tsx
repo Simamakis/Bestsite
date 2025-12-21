@@ -166,7 +166,7 @@ const SimplifiedCalendar: React.FC<SimplifiedCalendarProps> = ({
           title: apiEvent.title,
           description: apiEvent.description || '',
           date: new Date(apiEvent.start_date).toISOString(),
-          location: apiEvent.location || '',
+          location: typeof apiEvent.location === 'string' ? apiEvent.location : (apiEvent.location?.address || ''),
           latitude: 0,
           longitude: 0,
           category: apiEvent.category || 'other',

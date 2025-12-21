@@ -171,29 +171,73 @@ export const EventsListModal: React.FC<EventsListModalProps> = ({
                   </div>
                 </div>
 
-                {/* Основная информация */}
+                {/* Основная информация с фото */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center text-gray-600">
-                      <Clock className="w-4 h-4 mr-2 text-blue-500" />
-                      <span className="text-sm">{formatDate(event.start_date)}</span>
+                  {/* Левая колонка: фото и информация под ним */}
+                  <div className="space-y-3">
+                    {/* Главное фото события */}
+                    <div className="relative w-full h-48 rounded-lg overflow-hidden bg-gray-200">
+                      {(() => {
+                        const eventAny = event as any;
+                        // Получаем главное фото (приоритет: cover_image_url > image_url > первое из photo_urls)
+                        let mainPhoto: string | null = null;
+                        if (eventAny.cover_image_url) {
+                          mainPhoto = eventAny.cover_image_url;
+                        } else if (event.image_url) {
+                          mainPhoto = event.image_url;
+                        } else if (eventAny.photo_urls) {
+                          let allPhotos: string[] = [];
+                          if (Array.isArray(eventAny.photo_urls)) {
+                            allPhotos = eventAny.photo_urls.filter(Boolean);
+                          } else if (typeof eventAny.photo_urls === 'string') {
+                            allPhotos = eventAny.photo_urls.split(',').map((s: string) => s.trim()).filter(Boolean);
+                          }
+                          if (allPhotos.length > 0) {
+                            mainPhoto = allPhotos[0];
+                          }
+                        }
+                        
+                        return mainPhoto ? (
+                          <img 
+                            src={mainPhoto} 
+                            alt={event.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">
+                            <div className="text-center">
+                              <div className="text-2xl mb-2">📷</div>
+                              <div>Фото сюда вставлять</div>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                     
-                    {event.location?.address && (
+                    {/* Дата и адрес под фото */}
+                    <div className="space-y-2">
                       <div className="flex items-center text-gray-600">
-                        <MapPin className="w-4 h-4 mr-2 text-red-500" />
-                        <span className="text-sm line-clamp-1">{event.location.address}</span>
+                        <Clock className="w-4 h-4 mr-2 text-blue-500" />
+                        <span className="text-sm">{formatDate(event.start_date)}</span>
                       </div>
-                    )}
+                      
+                      {event.location?.address && (
+                        <div className="flex items-center text-gray-600">
+                          <MapPin className="w-4 h-4 mr-2 text-red-500" />
+                          <span className="text-sm line-clamp-1">{event.location.address}</span>
+                        </div>
+                      )}
 
-                    {event.attendees_count && (
-                      <div className="flex items-center text-gray-600">
-                        <Users className="w-4 h-4 mr-2 text-green-500" />
-                        <span className="text-sm">{event.attendees_count} участников</span>
-                      </div>
-                    )}
+                      {event.attendees_count && (
+                        <div className="flex items-center text-gray-600">
+                          <Users className="w-4 h-4 mr-2 text-green-500" />
+                          <span className="text-sm">{event.attendees_count} участников</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
+                  {/* Правая колонка: описание */}
                   <div className="space-y-2">
                     {event.description && (
                       <p className="text-gray-600 text-sm line-clamp-3">

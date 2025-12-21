@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useFavorites } from '../contexts/FavoritesContext';
 import { getMarkerVisualClasses, getRouteVisualClasses, getEventVisualClasses } from '../utils/visualStates';
-import { FaUser, FaCog, FaSignOutAlt, FaTrophy, FaMapMarkedAlt, FaStar, FaChartLine, FaTimes, FaCamera, FaUsers, FaEnvelope, FaChevronDown, FaFileAlt } from 'react-icons/fa';
+import { FaUser, FaCog, FaSignOutAlt, FaTrophy, FaMapMarkedAlt, FaStar, FaChartLine, FaTimes, FaCamera, FaUsers, FaEnvelope, FaChevronDown, FaFileAlt, FaBell, FaCloud, FaChartBar } from 'react-icons/fa';
+import { moderationNotificationsService } from '../services/moderationNotificationsService';
 import { blogDraftBus } from '../utils/blogDraftBus';
 import { RouteData } from '../types/route';
 import { getRoutes } from '../api/routes';
@@ -12,6 +13,9 @@ import { useFriends } from '../hooks/useFriends';
 import FriendProfile from './Profile/FriendProfile';
 import ProfileCenter from './Profile/ProfileCenter';
 import CategoryButton from './CategoryButton';
+import { useAnalyticsConsent } from '../hooks/useAnalyticsConsent';
+import OfflineDraftsPanel from './Posts/OfflineDraftsPanel';
+import { offlineContentStorage } from '../services/offlineContentStorage';
 // import { getUserBlogs } from '../api/blogs';
 // import { Blog } from '../types/blog';
 
@@ -74,6 +78,8 @@ const ProfilePanel: React.FC<ProfilePanelProps> = ({ onClose }) => {
   const { user, logout, updateUserAvatar } = auth;
   const favoritesStats = favorites.getFavoritesStats();
   const [activeTab, setActiveTab] = useState<'profile' | 'friends' | 'achievements' | 'favorites' | 'posts' | 'settings'>('profile');
+  const [showDraftsPanel, setShowDraftsPanel] = useState(false);
+  const [draftsCount, setDraftsCount] = useState(0);
   const [profileImage, setProfileImage] = useState<string | null>(user?.avatar_url || null);
   const [tempProfileImage, setTempProfileImage] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -94,6 +100,10 @@ const ProfilePanel: React.FC<ProfilePanelProps> = ({ onClose }) => {
   const [selectedFriend, setSelectedFriend] = useState<any>(null);
   const [userPosts, setUserPosts] = useState<PostDTO[]>([]);
   const [postsLoading, setPostsLoading] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(
+    moderationNotificationsService.isEnabled()
+  );
+  const { isTrackingEnabled, setAnalyticsOptOut, isLoading: isAnalyticsLoading } = useAnalyticsConsent();
 
 
   // Загрузка постов пользователя при открытии вкладки "Мои посты"
@@ -172,6 +182,26 @@ const ProfilePanel: React.FC<ProfilePanelProps> = ({ onClose }) => {
     };
     load();
   }, [activeTab, activeFavCategory, auth.token]);
+
+  // Загружаем счётчик черновиков
+  useEffect(() => {
+    const loadDraftsCount = async () => {
+      try {
+        await offlineContentStorage.init();
+        const count = await offlineContentStorage.getDraftsCount();
+        setDraftsCount(count);
+      } catch (error) {
+        console.error('Ошибка загрузки счётчика черновиков:', error);
+      }
+    };
+
+    loadDraftsCount();
+    
+    // Обновляем счётчик каждые 5 секунд
+    const interval = setInterval(loadDraftsCount, 5000);
+    
+    return () => clearInterval(interval);
+  }, []);
 
   const tabs = [
     { id: 'profile', label: 'Профиль', icon: <FaUser /> },
@@ -1197,6 +1227,29 @@ const ProfilePanel: React.FC<ProfilePanelProps> = ({ onClose }) => {
               <span className="text-sm text-gray-600">{userPosts.length} публикаций</span>
             </div>
 
+            {/* Кнопка черновиков */}
+            {draftsCount > 0 && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <FaCloud className="text-blue-600 text-xl" />
+                    <div>
+                      <div className="font-semibold text-gray-800">Черновики</div>
+                      <div className="text-sm text-gray-600">
+                        У вас {draftsCount} {draftsCount === 1 ? 'черновик' : draftsCount < 5 ? 'черновика' : 'черновиков'} для отправки
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setShowDraftsPanel(true)}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                  >
+                    Открыть
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
               <div className="p-6">
                 {postsLoading ? (
@@ -1269,6 +1322,79 @@ const ProfilePanel: React.FC<ProfilePanelProps> = ({ onClose }) => {
                   readOnly
                 />
               </div>
+              
+              {/* Настройки уведомлений */}
+              <div className="border-t border-gray-200 pt-4 mt-4">
+                <h5 className="text-sm font-semibold text-gray-800 mb-3 flex items-center">
+                  <FaBell className="mr-2" />
+                  Уведомления
+                </h5>
+                <div className="space-y-3">
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <div className="flex-1">
+                      <div className="text-sm font-medium text-gray-700">
+                        Получать уведомления о модерации
+                      </div>
+                      <div className="text-xs text-gray-500 mt-1">
+                        Уведомления о статусе вашего контента (одобрено/отклонено)
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={notificationsEnabled}
+                      onChange={(e) => {
+                        const enabled = e.target.checked;
+                        setNotificationsEnabled(enabled);
+                        moderationNotificationsService.setEnabled(enabled);
+                      }}
+                      className="ml-4 w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Конфиденциальность и аналитика */}
+              <div className="border-t border-gray-200 pt-4 mt-4">
+                <h5 className="text-sm font-semibold text-gray-800 mb-3 flex items-center">
+                  <FaChartBar className="mr-2" />
+                  Конфиденциальность и аналитика
+                </h5>
+                <div className="space-y-3">
+                  <label className="flex items-start justify-between cursor-pointer">
+                    <div className="flex-1 pr-4">
+                      <div className="text-sm font-medium text-gray-700 mb-1">
+                        Помогать улучшать ГеоБлог
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        Мы собираем анонимные данные об использовании: как вы работаете с картой, создаете посты, используете офлайн-режим. Это помогает нам делать сервис удобнее.
+                      </div>
+                      <div className="text-xs text-gray-400 mt-2 italic">
+                        Можно изменить в любой момент
+                      </div>
+                    </div>
+                    <div className="flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={isTrackingEnabled}
+                        disabled={isAnalyticsLoading}
+                        onChange={async (e) => {
+                          const enabled = e.target.checked;
+                          try {
+                            await setAnalyticsOptOut(!enabled);
+                            // Обновляем профиль пользователя в контексте
+                            // AuthContext автоматически обновит профиль при следующей загрузке
+                          } catch (error) {
+                            console.error('Ошибка обновления настройки аналитики:', error);
+                            alert('Не удалось обновить настройку. Попробуйте позже.');
+                          }
+                        }}
+                        className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      />
+                    </div>
+                  </label>
+                </div>
+              </div>
+              
               <button
                 onClick={handleLogout}
                 className="w-full flex items-center justify-center space-x-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
@@ -1290,6 +1416,16 @@ const ProfilePanel: React.FC<ProfilePanelProps> = ({ onClose }) => {
            onClose={() => setSelectedFriend(null)}
          />
        )}
+
+       {/* Панель черновиков */}
+       <OfflineDraftsPanel
+         isOpen={showDraftsPanel}
+         onClose={() => {
+           setShowDraftsPanel(false);
+           // Обновляем счётчик после закрытия
+           offlineContentStorage.getDraftsCount().then(setDraftsCount);
+         }}
+       />
      </>
    );
  };

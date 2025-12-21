@@ -20,6 +20,8 @@ import { isGuidePost, getSimplePostText } from '../../utils/postUtils';
 import GuideInline from './GuideInline';
 import PostReactions, { PostReactionComponent } from './PostReactions';
 import { toggleReaction } from '../../services/postsService';
+import { useAuth } from '../../contexts/AuthContext';
+import ModerationBadge from '../Moderation/ModerationBadge';
 
 interface PostCardProps {
   post: PostDTO;
@@ -412,6 +414,9 @@ const PostCard: React.FC<PostCardProps> = ({
     return null;
   };
 
+  const { user } = useAuth() || { user: null } as any;
+  const isAdmin = user?.role === 'admin';
+  
   const guidePost = isGuidePost(post);
   const displayText = guidePost ? getSimplePostText(post) : (post.body || '');
   
@@ -424,8 +429,29 @@ const PostCard: React.FC<PostCardProps> = ({
     else if (onClick) onClick();
   };
 
+  const getStatusBadge = () => {
+    // Показываем бейдж статуса для админа и для автора поста (если статус не active)
+    if (!post.status || post.status === 'active') return null;
+    
+    // Для админа показываем всегда, для автора - только если пост на модерации или отклонен
+    const isAuthor = user?.id === post.author_id;
+    if (!isAdmin && !isAuthor) return null;
+    
+    return (
+      <div style={{
+        position: 'absolute',
+        top: '12px',
+        right: '12px',
+        zIndex: 10
+      }}>
+        <ModerationBadge status={post.status as 'pending' | 'active' | 'rejected' | 'revision'} />
+      </div>
+    );
+  };
+
   return (
-    <PostContainer template={template} isGuide={guidePost || hasTitle} onClick={handleCardClick}>
+    <PostContainer template={template} isGuide={guidePost || hasTitle} onClick={handleCardClick} style={{ position: 'relative' }}>
+      {getStatusBadge()}
       {/* Хедер поста */}
       <PostHeader isGuide={useGradientHeader}>
         {useGradientHeader ? (

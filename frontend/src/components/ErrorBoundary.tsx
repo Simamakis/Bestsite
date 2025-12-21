@@ -37,7 +37,6 @@ class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     // Логируем ошибку в консоль
-    console.error('❌ ErrorBoundary поймал ошибку:', error, errorInfo);
     
     // Сохраняем информацию об ошибке в состоянии
     this.setState({

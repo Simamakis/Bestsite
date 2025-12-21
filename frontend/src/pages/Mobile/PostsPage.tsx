@@ -57,7 +57,6 @@ const PostsPage: React.FC = () => {
           setPosts(response.data || []);
         }
       } catch (error) {
-        console.error('Ошибка загрузки контента:', error);
         if (!cancelled) {
           setPosts([]);
         }
@@ -85,7 +84,6 @@ const PostsPage: React.FC = () => {
           : post
       ));
     } catch (error) {
-      console.error('Ошибка при лайке:', error);
     }
   };
 

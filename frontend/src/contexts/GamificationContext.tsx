@@ -8,7 +8,7 @@
  * - Достижения
  */
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { UserLevel, DailyGoal, Achievement, GamificationStats, XPParams, XPResult } from '../types/gamification';
 import { gamificationFacade } from '../services/gamificationFacade';
@@ -71,7 +71,6 @@ export const GamificationProvider: React.FC<GamificationProviderProps> = ({ chil
         setFeatures(response.data?.features || getActiveFeatures(1));
       } catch (error: any) {
         // Не блокируем приложение при ошибках загрузки feature flags
-        console.error('Failed to load features:', error);
         setFeatures(getActiveFeatures(1)); // Fallback к этапу 1
       }
     };
@@ -104,10 +103,10 @@ export const GamificationProvider: React.FC<GamificationProviderProps> = ({ chil
       if (achievementsData) setAchievements(achievementsData);
       if (statsData) setStats(statsData);
     } catch (error) {
-      console.error('GamificationProvider.loadGamificationData error:', error);
       // Не блокируем приложение при ошибках загрузки данных геймификации
     }
   };
+
 
   // Загрузка уровня пользователя
   const loadUserLevel = async (): Promise<UserLevel | null> => {
@@ -133,7 +132,6 @@ export const GamificationProvider: React.FC<GamificationProviderProps> = ({ chil
       const totalXP = data?.totalXP || 0;
       return createUserLevelFromTotalXP(totalXP);
     } catch (error) {
-      console.error('GamificationProvider.loadUserLevel error:', error);
       return createUserLevelFromTotalXP(0);
     }
   };
@@ -151,7 +149,6 @@ export const GamificationProvider: React.FC<GamificationProviderProps> = ({ chil
       const response = await apiClient.get(`/gamification/daily-goals`);
       return response.data?.goals || [];
     } catch (error) {
-      console.error('GamificationProvider.loadDailyGoals error:', error);
       return [];
     }
   };
@@ -164,7 +161,6 @@ export const GamificationProvider: React.FC<GamificationProviderProps> = ({ chil
       const response = await apiClient.get(`/gamification/achievements`);
       return response.data?.achievements || [];
     } catch (error) {
-      console.error('GamificationProvider.loadAchievements error:', error);
       return [];
     }
   };
@@ -177,7 +173,6 @@ export const GamificationProvider: React.FC<GamificationProviderProps> = ({ chil
       const response = await apiClient.get(`/gamification/stats`);
       return response.data;
     } catch (error) {
-      console.error('GamificationProvider.loadStats error:', error);
       return null;
     }
   };
@@ -210,12 +205,50 @@ export const GamificationProvider: React.FC<GamificationProviderProps> = ({ chil
   };
 
   // Обновить уровень
-  const refreshLevel = async (): Promise<void> => {
+  const refreshLevel = useCallback(async (): Promise<void> => {
     const newLevel = await loadUserLevel();
     if (newLevel) {
       setUserLevel(newLevel);
     }
-  };
+  }, [auth?.user?.id]); // Зависимость от user.id, так как loadUserLevel использует auth
+
+  // Слушаем событие одобрения контента для обновления уровня и достижений
+  useEffect(() => {
+    const handleContentApproved = async (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const { contentType, contentId, authorId } = customEvent.detail;
+      
+      // Если это наш контент, обновляем уровень и достижения
+      if (authorId === auth?.user?.id) {
+        console.log('💰 Обновляем уровень и достижения после одобрения контента:', contentId);
+        
+        // Небольшая задержка, чтобы БД успела обновиться
+        setTimeout(async () => {
+          try {
+            // Обновляем уровень
+            await refreshLevel();
+            
+            // Обновляем достижения
+            const updatedAchievements = await loadAchievements();
+            setAchievements(updatedAchievements);
+            
+            // Обновляем статистику
+            const updatedStats = await loadStats();
+            if (updatedStats) setStats(updatedStats);
+            
+            console.log('✅ Уровень и достижения обновлены после одобрения контента');
+          } catch (error) {
+            console.error('❌ Ошибка обновления уровня и достижений:', error);
+          }
+        }, 1500);
+      }
+    };
+
+    window.addEventListener('content-approved', handleContentApproved);
+    return () => {
+      window.removeEventListener('content-approved', handleContentApproved);
+    };
+  }, [auth?.user?.id, refreshLevel]);
 
   // Выполнить цель
   const completeGoal = async (goalId: string): Promise<void> => {
@@ -231,7 +264,6 @@ export const GamificationProvider: React.FC<GamificationProviderProps> = ({ chil
       // Обновляем уровень
       await refreshLevel();
     } catch (error) {
-      console.error('GamificationProvider.completeGoal error:', error);
     }
   };
 
@@ -248,7 +280,6 @@ export const GamificationProvider: React.FC<GamificationProviderProps> = ({ chil
         refreshLevel(),
       ]);
     } catch (error) {
-      console.error('GamificationProvider.claimDailyReward error:', error);
     }
   };
 

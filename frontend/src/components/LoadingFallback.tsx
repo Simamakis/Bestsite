@@ -1,22 +1,22 @@
 import React from 'react';
 
-// Fallback компоненты для Suspense
-export const PageLoadingFallback: React.FC = () => (
-  <div className="min-h-screen flex items-center justify-center">
+// ЕДИНЫЙ компонент загрузки для всех случаев - одинаковый стиль везде
+const UnifiedLoadingFallback: React.FC<{ message?: string }> = ({ message = 'Загрузка...' }) => (
+  <div className="min-h-screen flex items-center justify-center bg-gray-50">
     <div className="text-center">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-      <p className="mt-4 text-gray-600">Загрузка страницы...</p>
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+      <p className="text-gray-600 text-lg">{message}</p>
     </div>
   </div>
 );
 
+// Fallback компоненты для Suspense - все используют единый компонент
+export const PageLoadingFallback: React.FC = () => (
+  <UnifiedLoadingFallback message="Загрузка страницы..." />
+);
+
 export const MapLoadingFallback: React.FC = () => (
-  <div className="h-screen flex items-center justify-center bg-gray-100">
-    <div className="text-center">
-      <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto"></div>
-      <p className="mt-4 text-gray-600">Загрузка карты...</p>
-    </div>
-  </div>
+  <UnifiedLoadingFallback message="Загрузка карты..." />
 );
 
 export const BlogLoadingFallback: React.FC = () => (

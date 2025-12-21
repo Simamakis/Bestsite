@@ -49,29 +49,69 @@ export interface UpdateRouteDto {
   }>;
 }
 
-export async function getRoutes(token: string): Promise<RouteData[]> {
-  const res = await apiClient.get('/routes', {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined
-  });
+export async function getRoutes(token?: string): Promise<RouteData[]> {
+  // Проверяем наличие токена перед запросом
+  const actualToken = token || localStorage.getItem('token');
+  if (!actualToken) {
+    // Для гостей возвращаем пустой массив без запроса к API
+    return [];
+  }
+  
+  try {
+    const res = await apiClient.get('/routes');
+    return res.data || [];
+  } catch (error: any) {
+    // Если 401 (Unauthorized) - это нормально для гостей, возвращаем пустой массив
+    if (error.response?.status === 401) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+export async function createRoute(data: CreateRouteDto, token?: string): Promise<RouteData> {
+  const actualToken = token || localStorage.getItem('token');
+  
+  // Если нет токена, сохраняем в localStorage как черновик для гостей
+  if (!actualToken) {
+    const { saveDraft } = await import('../services/guestDrafts');
+    const draft = saveDraft('route', data);
+    
+    // Возвращаем объект маршрута с префиксом draft
+    return {
+      id: `draft:${draft.id}`,
+      title: data.title,
+      description: data.description || '',
+      points: data.waypoints?.map((wp, idx) => ({
+        id: wp.marker_id || `point-${idx}`,
+        latitude: 0, // Координаты будут в route_data
+        longitude: 0,
+        title: `Точка ${idx + 1}`,
+        description: ''
+      })) || [],
+      totalDistance: data.total_distance,
+      estimatedDuration: data.estimated_duration,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      is_draft: true
+    } as any;
+  }
+  
+  const res = await apiClient.post('/routes', data);
   return res.data;
 }
 
-export async function createRoute(data: CreateRouteDto, token: string): Promise<RouteData> {
-  const res = await apiClient.post('/routes', data, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined
-  });
+export async function updateRoute(id: string, data: UpdateRouteDto, token?: string): Promise<RouteData> {
+  if (!token) {
+    throw new Error('Токен авторизации требуется для обновления маршрута');
+  }
+  const res = await apiClient.put(`/routes/${id}`, data);
   return res.data;
 }
 
-export async function updateRoute(id: string, data: UpdateRouteDto, token: string): Promise<RouteData> {
-  const res = await apiClient.put(`/routes/${id}`, data, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined
-  });
-  return res.data;
-}
-
-export async function deleteRoute(id: string, token: string): Promise<void> {
-  await apiClient.delete(`/routes/${id}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined
-  });
+export async function deleteRoute(id: string, token?: string): Promise<void> {
+  if (!token) {
+    throw new Error('Токен авторизации требуется для удаления маршрута');
+  }
+  await apiClient.delete(`/routes/${id}`);
 } 

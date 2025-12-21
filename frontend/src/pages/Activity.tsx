@@ -192,7 +192,7 @@ const Activity: React.FC = () => {
             </div>
 
             {/* Левая выдвигающаяся панель с фильтрами */}
-            <div className={`page-slide-panel left ${leftPanelOpen ? 'open' : ''}`}>
+            <div className={`page-slide-panel left dark-glass ${leftPanelOpen ? 'open' : ''}`}>
               <div className="page-slide-panel-content">
                 <Suspense fallback={<div className="text-center p-4">Загрузка фильтров...</div>}>
                   <LazyActivityFiltersPanel
@@ -205,7 +205,7 @@ const Activity: React.FC = () => {
             </div>
 
             {/* Правая выдвигающаяся панель с настройками */}
-            <div className={`page-slide-panel right ${rightPanelOpen ? 'open' : ''}`}>
+            <div className={`page-slide-panel right dark-glass ${rightPanelOpen ? 'open' : ''}`}>
               <div className="page-slide-panel-header right">
                 <h2 className="text-xl font-semibold">Настройки</h2>
                 <button

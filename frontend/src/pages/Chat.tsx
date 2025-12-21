@@ -9,7 +9,7 @@ import '../styles/GlobalStyles.css';
 import '../styles/PageLayout.css';
 
 // API URL для загрузки комнат
-const API_BASE_URL = 'http://localhost:3002';
+const API_BASE_URL = ''; // Используем относительный путь через Vite proxy
 
 // Демо-пользователь для временного использования
 const DEMO_USER: User = {
@@ -49,7 +49,6 @@ const Chat = () => {
       // Загружаем активные комнаты
       const activeResponse = await fetch(`${API_BASE_URL}/api/chat/hashtag-rooms`);
       if (!activeResponse.ok) {
-        console.warn(`⚠️ Chat API недоступен: ${activeResponse.status}`);
         // Возвращаем пустой массив вместо ошибки
         setRooms([]);
         return;

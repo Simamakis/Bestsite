@@ -5,7 +5,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { cn } from '../../lib/utils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 interface MobileFavoritesPanelProps {
   isOpen: boolean;
@@ -15,6 +15,7 @@ interface MobileFavoritesPanelProps {
 const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onClose }) => {
   const favorites = useFavorites();
   const navigate = useNavigate();
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState<'places' | 'routes' | 'events' | 'posts'>('places');
 
   const favoritePlaces = favorites?.favoritePlaces || [];
@@ -28,12 +29,29 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
   };
 
   const handleItemClick = (type: 'place' | 'route' | 'event' | 'post', id: string) => {
+    const currentPath = location.pathname;
+    
     switch (type) {
       case 'place':
-        navigate(`/map?marker=${id}`);
+        // Если мы на /planner или /map, остаёмся на текущей странице и добавляем параметр marker
+        if (currentPath === '/planner' || currentPath === '/map') {
+          const params = new URLSearchParams(location.search);
+          params.set('marker', id);
+          navigate(`${currentPath}?${params.toString()}`);
+        } else {
+          // Иначе переходим на /map
+          navigate(`/map?marker=${id}`);
+        }
         break;
       case 'route':
-        navigate(`/planner?route=${id}`);
+        // Если мы на /planner, остаёмся на текущей странице
+        if (currentPath === '/planner') {
+          const params = new URLSearchParams(location.search);
+          params.set('route', id);
+          navigate(`${currentPath}?${params.toString()}`);
+        } else {
+          navigate(`/planner?route=${id}`);
+        }
         break;
       case 'event':
         navigate(`/calendar?event=${id}`);
@@ -55,36 +73,36 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
     >
       <Card
         className={cn(
-          "fixed right-0 top-0 bottom-0 w-[85%] max-w-sm bg-white shadow-xl z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto",
-          isOpen ? "translate-x-0" : "translate-x-full"
+          "fixed left-0 right-0 bottom-0 bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto max-h-[70vh] rounded-t-2xl",
+          isOpen ? "translate-y-0" : "translate-y-full"
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-col h-full">
-          {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b border-border sticky top-0 bg-white z-10">
+        <div className="flex flex-col">
+          {/* Header - компактный */}
+          <div className="flex items-center justify-between p-3 border-b border-gray-200 sticky top-0 bg-white z-10">
             <div className="flex items-center gap-2">
               <Star className="w-5 h-5 text-yellow-500 fill-yellow-500" />
-              <h2 className="text-lg font-semibold">Избранное</h2>
+              <h2 className="text-base font-semibold text-gray-800">Избранное</h2>
               {getTotalCount() > 0 && (
-                <Badge className="bg-yellow-500 text-white">{getTotalCount()}</Badge>
+                <Badge className="bg-yellow-500 text-white text-xs">{getTotalCount()}</Badge>
               )}
             </div>
             <Button
               variant="ghost"
               size="icon"
               onClick={onClose}
-              className="h-8 w-8"
+              className="h-8 w-8 text-gray-600 hover:text-gray-800"
             >
               <X className="h-4 w-4" />
             </Button>
           </div>
 
-          {/* Tabs */}
-          <div className="flex border-b border-gray-200 sticky top-[57px] bg-white z-10 gap-1 px-2 py-2">
+          {/* Tabs - в стиле ActionButtons */}
+          <div className="flex gap-2 p-3 border-b border-gray-200">
             <button
               className={cn(
-                "flex-1 py-2 px-2 text-sm font-medium transition-all duration-300 rounded-lg relative",
+                "flex-1 py-2 px-2 text-sm font-medium transition-all duration-300 rounded-xl relative",
                 "bg-gray-100 text-gray-800 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200",
                 activeTab === 'places' && "bg-gray-200 border-gray-300 shadow-lg"
               )}
@@ -93,14 +111,14 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
               <MapPin className="inline-block w-4 h-4 mr-1 text-gray-800" />
               <span className="text-gray-800">Места</span>
               {favoritePlaces.length > 0 && (
-                <Badge className="ml-1 bg-yellow-500 text-white text-xs">
-                  {favoritePlaces.length}
+                <Badge className="absolute -top-1 -right-1 bg-yellow-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold min-w-[16px] h-4 px-1">
+                  {favoritePlaces.length > 99 ? '99+' : favoritePlaces.length}
                 </Badge>
               )}
             </button>
             <button
               className={cn(
-                "flex-1 py-2 px-2 text-sm font-medium transition-all duration-300 rounded-lg relative",
+                "flex-1 py-2 px-2 text-sm font-medium transition-all duration-300 rounded-xl relative",
                 "bg-gray-100 text-gray-800 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200",
                 activeTab === 'routes' && "bg-gray-200 border-gray-300 shadow-lg"
               )}
@@ -109,14 +127,14 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
               <Navigation className="inline-block w-4 h-4 mr-1 text-gray-800" />
               <span className="text-gray-800">Маршруты</span>
               {favoriteRoutes.length > 0 && (
-                <Badge className="ml-1 bg-yellow-500 text-white text-xs">
-                  {favoriteRoutes.length}
+                <Badge className="absolute -top-1 -right-1 bg-yellow-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold min-w-[16px] h-4 px-1">
+                  {favoriteRoutes.length > 99 ? '99+' : favoriteRoutes.length}
                 </Badge>
               )}
             </button>
             <button
               className={cn(
-                "flex-1 py-2 px-2 text-sm font-medium transition-all duration-300 rounded-lg relative",
+                "flex-1 py-2 px-2 text-sm font-medium transition-all duration-300 rounded-xl relative",
                 "bg-gray-100 text-gray-800 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200",
                 activeTab === 'events' && "bg-gray-200 border-gray-300 shadow-lg"
               )}
@@ -125,14 +143,14 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
               <Calendar className="inline-block w-4 h-4 mr-1 text-gray-800" />
               <span className="text-gray-800">События</span>
               {favoriteEvents.length > 0 && (
-                <Badge className="ml-1 bg-yellow-500 text-white text-xs">
-                  {favoriteEvents.length}
+                <Badge className="absolute -top-1 -right-1 bg-yellow-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold min-w-[16px] h-4 px-1">
+                  {favoriteEvents.length > 99 ? '99+' : favoriteEvents.length}
                 </Badge>
               )}
             </button>
             <button
               className={cn(
-                "flex-1 py-2 px-2 text-sm font-medium transition-all duration-300 rounded-lg relative",
+                "flex-1 py-2 px-2 text-sm font-medium transition-all duration-300 rounded-xl relative",
                 "bg-gray-100 text-gray-800 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200",
                 activeTab === 'posts' && "bg-gray-200 border-gray-300 shadow-lg"
               )}
@@ -141,15 +159,15 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
               <FileText className="inline-block w-4 h-4 mr-1 text-gray-800" />
               <span className="text-gray-800">Посты</span>
               {favoritePosts.length > 0 && (
-                <Badge className="ml-1 bg-yellow-500 text-white text-xs">
-                  {favoritePosts.length}
+                <Badge className="absolute -top-1 -right-1 bg-yellow-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold min-w-[16px] h-4 px-1">
+                  {favoritePosts.length > 99 ? '99+' : favoritePosts.length}
                 </Badge>
               )}
             </button>
           </div>
 
-          {/* Content */}
-          <div className="flex-1 p-4 overflow-y-auto">
+          {/* Content - компактный список */}
+          <div className="flex-1 p-3 overflow-y-auto">
             {activeTab === 'places' && (
               <div className="space-y-2">
                 {favoritePlaces.length === 0 ? (
@@ -161,7 +179,7 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
                   favoritePlaces.map((place) => (
                     <Card
                       key={place.id}
-                      className="p-3 cursor-pointer bg-gray-100 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200 transition-all duration-300 rounded-xl"
+                      className="p-3 cursor-pointer bg-gray-100 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200 transition-all duration-300 rounded-xl active:scale-95"
                       onClick={() => handleItemClick('place', place.id)}
                     >
                       <div className="flex items-start gap-3">
@@ -192,7 +210,7 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
                   favoriteRoutes.map((route) => (
                     <Card
                       key={route.id}
-                      className="p-3 cursor-pointer bg-gray-100 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200 transition-all duration-300 rounded-xl"
+                      className="p-3 cursor-pointer bg-gray-100 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200 transition-all duration-300 rounded-xl active:scale-95"
                       onClick={() => handleItemClick('route', route.id)}
                     >
                       <div className="flex items-start gap-3">
@@ -223,7 +241,7 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
                   favoriteEvents.map((event) => (
                     <Card
                       key={event.id}
-                      className="p-3 cursor-pointer bg-gray-100 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200 transition-all duration-300 rounded-xl"
+                      className="p-3 cursor-pointer bg-gray-100 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200 transition-all duration-300 rounded-xl active:scale-95"
                       onClick={() => handleItemClick('event', event.id)}
                     >
                       <div className="flex items-start gap-3">
@@ -256,7 +274,7 @@ const MobileFavoritesPanel: React.FC<MobileFavoritesPanelProps> = ({ isOpen, onC
                   favoritePosts.map((post: any) => (
                     <Card
                       key={post.id}
-                      className="p-3 cursor-pointer bg-gray-100 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200 transition-all duration-300 rounded-xl"
+                      className="p-3 cursor-pointer bg-gray-100 border border-gray-200 shadow-md hover:shadow-lg hover:bg-gray-200 transition-all duration-300 rounded-xl active:scale-95"
                       onClick={() => handleItemClick('post', post.id)}
                     >
                       <div className="flex items-start gap-3">

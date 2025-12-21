@@ -105,13 +105,7 @@ const SmartEventSearch: React.FC<SmartEventSearchProps> = ({ isOpen, onClose }) 
 
   return (
     <Wrapper>
-      <Header>
-        <HeaderTitle>Умный поиск событий</HeaderTitle>
-        <CloseButton onClick={onClose}>
-          <X size={20} />
-        </CloseButton>
-      </Header>
-      
+      {/* Заголовок убран - используется GlassHeader из родительского компонента */}
       <AccordionBox>
         <AccordionSection
           active={openSections.search}
@@ -288,59 +282,37 @@ const SmartEventSearch: React.FC<SmartEventSearchProps> = ({ isOpen, onClose }) 
   );
 };
 
-// Styled Components
+// Styled Components - обновлены для матового стекла
 const Wrapper = styled.div`
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
-  border: 2px solid #bcbcbc;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  border: none;
   width: 100%;
   height: 100%;
   padding: 0;
   display: flex;
   flex-direction: column;
-  font-size: 15px;
+  font-size: 16px;
   overflow: hidden;
+  color: #000000;
 `;
 
 const Header = styled.div`
-  background: #dadada;
-  color: #222;
-  font-size: 1.08em;
-  font-weight: bold;
-  padding: 12px 0;
-  border-top-left-radius: 16px;
-  border-top-right-radius: 16px;
-  letter-spacing: 0.01em;
-  text-align: center;
-  position: relative;
+  display: none; /* Заголовок убран - используется GlassHeader */
 `;
 
 const HeaderTitle = styled.div`
-  font-size: 1.08em;
-  font-weight: bold;
-  color: #222;
+  display: none;
 `;
 
 const CloseButton = styled.button`
-  position: absolute;
-  top: 50%;
-  right: 20px;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  font-size: 20px;
-  cursor: pointer;
-  color: #666;
-  
-  &:hover {
-    color: #333;
-  }
+  display: none; /* Кнопка закрытия убрана - используется GlassHeader */
 `;
 
 const AccordionBox = styled.div`
-  background: #fff;
-  border-radius: 16px;
+  background: transparent;
+  border-radius: 0;
   box-shadow: none;
   overflow: hidden;
   border: none;
@@ -348,18 +320,29 @@ const AccordionBox = styled.div`
   height: 100%;
   display: flex;
   flex-direction: column;
+  color: #000000;
+  font-size: 16px;
 `;
 
 const AccordionSection = styled.div<{ active?: boolean }>`
-  background: ${({ active }) => (active ? '#f4f4f4' : '#fff')};
-  color: #222;
+  background: ${({ active }) => active ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.1)'};
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #000000;
   display: flex;
   align-items: center;
-  padding: 0;
-  border-bottom: 1.5px solid #bcbcbc;
-  transition: background 0.2s;
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 4px;
+  transition: all 0.3s ease;
   cursor: pointer;
   position: relative;
+  
+  &:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.3);
+  }
 `;
 
 const IconBox = styled.div<{ active?: boolean }>`
@@ -368,15 +351,16 @@ const IconBox = styled.div<{ active?: boolean }>`
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #888;
+  color: #000000;
   font-size: 1.1em;
 `;
 
 const SectionTitle = styled.div`
   flex: 1;
   font-weight: 600;
-  font-size: 0.98em;
+  font-size: 16px;
   padding: 0 0 0 2px;
+  color: #000000;
 `;
 
 const CheckCircle = styled.span<{ completed: boolean }>`
@@ -403,17 +387,22 @@ const CheckCircle = styled.span<{ completed: boolean }>`
 
 const Chevron = styled.div`
   padding: 0 10px;
-  color: #888;
+  color: #000000;
   font-size: 1em;
   cursor: pointer;
 `;
 
 const SectionContent = styled.div`
-  background: #fff;
-  color: #222;
-  padding: 8px 12px 8px 44px;
-  font-size: 0.95em;
-  border-bottom: 1.5px solid #bcbcbc;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #000000;
+  padding: 12px 16px;
+  font-size: 16px;
+  border-radius: 8px;
+  margin-top: 4px;
+  margin-bottom: 8px;
   animation: fadeIn 0.2s;
   @keyframes fadeIn {
     from { opacity: 0; transform: translateY(-8px);}
@@ -423,54 +412,69 @@ const SectionContent = styled.div`
 
 const Input = styled.input`
   width: 100%;
-  padding: 5px 8px;
+  padding: 10px 12px;
   border-radius: 8px;
-  font-size: 13px;
-  background: #e3e3e3;
-  color: #222;
-  border: none;
-  margin-bottom: 6px;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  color: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  margin-bottom: 8px;
+  transition: all 0.3s ease;
+  
+  &::placeholder {
+    color: rgba(0, 0, 0, 0.5);
+  }
   
   &:focus {
     outline: none;
-    border: 1px solid #3498db;
-    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+    border-color: rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1);
   }
 `;
 
 const CategorySelect = styled.select`
   width: 100%;
-  padding: 5px 8px;
+  padding: 10px 12px;
   border-radius: 8px;
-  font-size: 13px;
-  background: #e3e3e3;
-  color: #222;
-  border: none;
-  margin-bottom: 6px;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  color: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  margin-bottom: 8px;
   min-height: 120px;
+  transition: all 0.3s ease;
   
   &:focus {
     outline: none;
-    border: 1px solid #3498db;
-    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+    border-color: rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1);
   }
 `;
 
 const ClearButton = styled.button`
-  background: #fff !important;
-  color: #222 !important;
-  border: 1.5px solid #bcbcbc;
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  color: #000000 !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
   border-radius: 8px;
-  padding: 7px 16px;
-  font-weight: bold;
-  font-size: 0.98em;
+  padding: 10px 16px;
+  font-weight: 600;
+  font-size: 16px;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: all 0.3s ease;
   
   &:hover {
-    background: #f4f4f4;
-    border-color: #888;
-    color: #222;
+    background: rgba(255, 255, 255, 0.2) !important;
+    border-color: rgba(255, 255, 255, 0.5) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 `;
 
@@ -481,17 +485,21 @@ const DateInputs = styled.div`
 
 const DateInput = styled.input`
   flex: 1;
-  padding: 5px 8px;
+  padding: 10px 12px;
   border-radius: 8px;
-  font-size: 13px;
-  background: #e3e3e3;
-  color: #222;
-  border: none;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  color: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  transition: all 0.3s ease;
 
   &:focus {
     outline: none;
-    border: 1px solid #3498db;
-    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+    border-color: rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1);
   }
 `;
 
@@ -513,20 +521,22 @@ const PopularGrid = styled.div`
 `;
 
 const PopularButton = styled.button`
-  background: #fff !important;
-  color: #222 !important;
-  border: 1.5px solid #bcbcbc;
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  color: #000000 !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
   border-radius: 8px;
-  padding: 7px 12px;
-  font-weight: bold;
-  font-size: 0.98em;
+  padding: 8px 12px;
+  font-weight: 600;
+  font-size: 14px;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: all 0.3s ease;
   
   &:hover {
-    background: #f4f4f4;
-    border-color: #888;
-    color: #222;
+    background: rgba(255, 255, 255, 0.2) !important;
+    border-color: rgba(255, 255, 255, 0.5) !important;
+    transform: translateY(-1px);
   }
 `;
 
@@ -537,10 +547,18 @@ const SearchResults = styled.div`
 `;
 
 const EventCard = styled.div`
-  border: 1px solid #e0e0e0;
+  border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 8px;
   padding: 15px;
-  background: #fafafa;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  transition: all 0.3s ease;
+  
+  &:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.4);
+  }
 `;
 
 const EventTitle = styled.h4`
@@ -567,59 +585,65 @@ const EventActions = styled.div`
 `;
 
 const ActionButton = styled.button`
-  background: #fff !important;
-  color: #222 !important;
-  border: 1.5px solid #bcbcbc;
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  color: #000000 !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
   border-radius: 8px;
-  padding: 7px 16px;
-  font-weight: bold;
-  font-size: 0.98em;
+  padding: 8px 16px;
+  font-weight: 600;
+  font-size: 14px;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: all 0.3s ease;
   
   &:hover {
-    background: #f4f4f4;
-    border-color: #888;
-    color: #222;
+    background: rgba(255, 255, 255, 0.2) !important;
+    border-color: rgba(255, 255, 255, 0.5) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
 `;
 
 const Footer = styled.div`
-  background: #dadada;
-  color: #222;
-  font-weight: bold;
-  padding: 12px 0;
-  border-bottom-left-radius: 16px;
-  border-bottom-right-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  color: #000000;
+  font-weight: 600;
+  padding: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
 `;
 
 const Button = styled.button`
-  background: #fff !important;
-  color: #222 !important;
-  border: 1.5px solid #bcbcbc;
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  color: #000000 !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
   border-radius: 8px;
-  padding: 7px 16px;
-  font-weight: bold;
-  font-size: 0.98em;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 16px;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: all 0.3s ease;
   
-  &:hover {
-    background: #f4f4f4;
-    border-color: #888;
-    color: #222;
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.2) !important;
+    border-color: rgba(255, 255, 255, 0.5) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
   
   &:disabled {
-    opacity: 1;
+    opacity: 0.5;
     cursor: not-allowed;
-    background: #fff !important;
-    color: #222 !important;
-    border: 1.5px solid #bcbcbc;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
   }
 `;
 

@@ -149,6 +149,21 @@ router.post('/markers', authenticateToken, validateMarker, async (req, res) => {
   } = req.body;
   const creator_id = req.user.id;
   
+  // Проверяем роль пользователя - только админ может создавать сразу активные метки
+  let userRole = 'registered';
+  let isAdmin = false;
+  try {
+    const userResult = await pool.query('SELECT role FROM users WHERE id = $1', [creator_id]);
+    userRole = userResult.rows[0]?.role || 'registered';
+    isAdmin = userRole === 'admin';
+  } catch (err) {
+    console.warn('Ошибка проверки роли пользователя:', err);
+  }
+  
+  // Устанавливаем статус: админ может сразу 'active', остальные - 'pending' (требуют модерации)
+  const finalStatus = isAdmin ? 'active' : 'pending';
+  console.log(`📊 Статус метки: ${finalStatus} (пользователь: ${userRole}, админ: ${isAdmin})`);
+  
   // Логируем входящие данные для диагностики
   console.log('📝 POST /api/markers - Входящие данные:', {
     title,
@@ -156,7 +171,8 @@ router.post('/markers', authenticateToken, validateMarker, async (req, res) => {
     latitude: typeof latitude === 'number' ? latitude : `(${typeof latitude}) ${latitude}`,
     longitude: typeof longitude === 'number' ? longitude : `(${typeof longitude}) ${longitude}`,
     photoUrls: typeof photoUrls === 'string' ? `строка: "${photoUrls}"` : `массив: [${Array.isArray(photoUrls) ? photoUrls.join(', ') : 'не массив'}]`,
-    hasPhotoUrls: !!photoUrls
+    hasPhotoUrls: !!photoUrls,
+    status: finalStatus
   });
   
   try {
@@ -234,18 +250,55 @@ router.post('/markers', authenticateToken, validateMarker, async (req, res) => {
       }
     }
 
-    const result = await pool.query(
-      `INSERT INTO map_markers (
-        title, category, description, address, hashtags, photo_urls, 
-        creator_id, latitude, longitude, metadata, marker_type, visibility, is_active,
-        created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, NOW(), NOW()) 
-      RETURNING *`,
-      [title, category, description, address, hashtags_array, photo_urls, 
-       creator_id, latitude, longitude, metadataString, marker_type, visibility]
-    );
+    // Проверяем наличие колонки status
+    const checkStatus = await pool.query(`
+      SELECT column_name 
+      FROM information_schema.columns 
+      WHERE table_name = 'map_markers' AND column_name = 'status'
+    `);
+    const hasStatus = checkStatus.rows.length > 0;
     
-    res.status(201).json(result.rows[0]);
+    let query, values;
+    if (hasStatus) {
+      query = `
+        INSERT INTO map_markers (
+          title, category, description, address, hashtags, photo_urls, 
+          creator_id, latitude, longitude, metadata, marker_type, visibility, is_active, status,
+          created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, $13, NOW(), NOW()) 
+        RETURNING *
+      `;
+      values = [title, category, description, address, hashtags_array, photo_urls, 
+                creator_id, latitude, longitude, metadataString, marker_type, visibility, finalStatus];
+    } else {
+      query = `
+        INSERT INTO map_markers (
+          title, category, description, address, hashtags, photo_urls, 
+          creator_id, latitude, longitude, metadata, marker_type, visibility, is_active,
+          created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, NOW(), NOW()) 
+        RETURNING *
+      `;
+      values = [title, category, description, address, hashtags_array, photo_urls, 
+                creator_id, latitude, longitude, metadataString, marker_type, visibility];
+    }
+    
+    const result = await pool.query(query, values);
+    const createdMarker = result.rows[0];
+    
+    // Автоматический анализ ИИ только для pending контента
+    if (finalStatus === 'pending' && hasStatus) {
+      try {
+        const { autoAnalyzeContent } = await import('../middleware/autoModeration.js');
+        autoAnalyzeContent('markers', createdMarker.id, createdMarker).catch(err => {
+          console.error('Ошибка автоматического анализа метки:', err);
+        });
+      } catch (err) {
+        console.warn('Не удалось запустить автоматический анализ метки:', err.message);
+      }
+    }
+    
+    res.status(201).json(createdMarker);
   } catch (err) {
     res.status(500).json({ message: 'Ошибка при добавлении метки', error: err.message });
   }

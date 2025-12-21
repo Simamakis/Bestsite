@@ -1,30 +1,6 @@
 import React from 'react';
 import styled from 'styled-components';
-
-const LegendModal = styled.div`
-  position: fixed;
-  top: 82px;
-  left: 70px;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.15);
-  padding: 16px 20px;
-  z-index: 2000;
-  min-width: 200px;
-  max-width: 280px;
-  border: 1px solid #e1e5e9;
-`;
-
-const CloseBtn = styled.button`
-  position: absolute;
-  top: 8px;
-  right: 12px;
-  background: none;
-  border: none;
-  font-size: 1.3em;
-  color: #888;
-  cursor: pointer;
-`;
+import { GlassPanel, GlassHeader } from '../Glass';
 
 const LegendRow = styled.div`
   display: flex;
@@ -59,9 +35,21 @@ interface MapLegendProps {
 }
 
 const MapLegend: React.FC<MapLegendProps> = ({ onClose, mapSettings }) => (
-  <LegendModal>
-    <CloseBtn onClick={onClose}>&times;</CloseBtn>
-    <h3 style={{marginBottom: 12, fontSize: '16px'}}>Легенда карты</h3>
+  <GlassPanel
+    isOpen={true}
+    onClose={onClose}
+    position="left"
+    width="300px"
+    closeOnOverlayClick={true}
+    showCloseButton={false}
+    className="map-legend-panel"
+  >
+    <GlassHeader
+      title="Легенда карты"
+      onClose={onClose}
+      showCloseButton={true}
+    />
+    <div style={{ padding: '0 24px 24px 24px' }}>
     
     {/* Основные категории согласно constants/categories.ts */}
     <LegendRow>
@@ -145,7 +133,8 @@ const MapLegend: React.FC<MapLegendProps> = ({ onClose, mapSettings }) => (
         💡 <strong>Совет:</strong> Пробки и велодорожки отображаются как дополнительные слои поверх основной карты.
       </p>
     </div>
-  </LegendModal>
+    </div>
+  </GlassPanel>
 );
 
 export default MapLegend;

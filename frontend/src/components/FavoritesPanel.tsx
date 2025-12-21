@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { MarkerData } from '../types/marker';
 import { 
   FaTrash, 
@@ -22,6 +22,7 @@ import {
 } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { useLayoutState } from '../contexts/LayoutContext';
+import { useContentStore } from '../stores/contentStore';
 import { RouteData, EnhancedRouteData } from '../types/route';
 import { getRoutes, createRoute, deleteRoute, updateRoute } from '../api/routes';
 import { useAuth } from '../contexts/AuthContext';
@@ -31,6 +32,7 @@ import { activityService } from '../services/activityService';
 import ReportButton from './Moderation/ReportButton';
 
 import RouteEditor from './Planner/RouteEditor';
+import { GlassPanel, GlassHeader, GlassButton } from './Glass';
 import './FavoritesPanel.css';
 
 type GroupType = 'all' | 'category';
@@ -69,6 +71,7 @@ const tabOptions = [
 
 const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
   favorites,
+  routes: routesFromProps, // Переименовываем пропс, чтобы избежать конфликта
   isVip,
   onRemove,
   onClose,
@@ -125,7 +128,8 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
   }
 
   const { token } = authContext;
-  const { setLeftContent } = layoutContext;
+  // Используем store для управления панелями (если нужно)
+  // const setLeftContent = useContentStore((state) => state.setLeftContent);
   const { clearDuplicates } = favoritesContext;
   const favoriteEvents = favoritesContext.favoriteEvents || [];
 
@@ -160,31 +164,33 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
   }, [favorites]);
 
   // Инициализируем маршрутами из пропсов (например, из FavoritesContext)
+  // Используем useMemo для предотвращения бесконечного цикла
+  const routesFromPropsMemoized = useMemo(() => {
+    if (!Array.isArray(routesFromProps)) return [];
+    return routesFromProps;
+  }, [routesFromProps?.length, routesFromProps?.map(r => r.id).join(',')]);
+
   useEffect(() => {
-    if (Array.isArray(routes)) {
-      const incoming: RouteData[] = routes;
+    if (routesFromPropsMemoized.length > 0) {
       setRoutes(prev => {
         const byId = new Map<string, RouteData>();
-        [...incoming, ...prev].forEach(r => byId.set(r.id, r));
-        return Array.from(byId.values());
+        [...routesFromPropsMemoized, ...prev].forEach(r => byId.set(r.id, r));
+        const newRoutes = Array.from(byId.values());
+        // Проверяем, действительно ли изменились маршруты
+        const prevIds = JSON.stringify(prev.map(r => r.id).sort());
+        const newIds = JSON.stringify(newRoutes.map(r => r.id).sort());
+        return prevIds === newIds ? prev : newRoutes;
       });
     }
-  }, [routes]);
+  }, [routesFromPropsMemoized]);
 
-  // Загрузка маршрутов при открытии вкладки 'Маршруты'
-  useEffect(() => {
-    if (activeTab === 'routes' && token) {
-      loadRoutes();
-    }
-  }, [activeTab, token]);
-
-  // Функция загрузки маршрутов
-  const loadRoutes = async () => {
+  // Функция загрузки маршрутов (мемоизированная с useCallback)
+  const loadRoutes = useCallback(async () => {
     if (!token) return;
     
     setLoadingRoutes(true);
     try {
-      const loadedRoutes = await getRoutes(token);
+      const loadedRoutes = await getRoutes();
       // Нормализуем точки маршрутов в единое поле route.points
       const byFavId = new Map(favorites.map(m => [String(m.id), m]));
       const normalize = (r: RouteData): RouteData => {
@@ -236,12 +242,10 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
               // Например, если lat > 90, значит это может быть lon
               // Пробуем поменять местами
               if (!latIsInRange && lonIsInRange) {
-                console.warn(`🔧 Координаты точки ${idx} выглядят перепутанными (lat=${lat}, lon=${lon}), пытаемся исправить`);
                 // Пробуем поменять местами, но только если после обмена оба попадают в нужные диапазоны
                 const swappedLat = Number(p?.longitude);
                 const swappedLon = Number(p?.latitude);
                 if (swappedLat >= -90 && swappedLat <= 90 && swappedLon >= -180 && swappedLon <= 180) {
-                  console.log(`✅ Координаты исправлены: lat=${swappedLat}, lon=${swappedLon}`);
                   lat = swappedLat;
                   lon = swappedLon;
               }
@@ -255,7 +259,6 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
               if (fav) {
                 lat = Number(fav.latitude);
                 lon = Number(fav.longitude);
-                console.log(`🔧 Восстановлены координаты из favoritePlaces для точки ${p?.id}:`, { lat, lon });
                 }
               }
             
@@ -277,18 +280,17 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
       };
       const normalizedLoaded = loadedRoutes.map(normalize);
       // Мержим с маршрутами, пришедшими через пропсы
-      const incoming: RouteData[] = routes || [];
+      const incoming: RouteData[] = routesFromPropsMemoized || [];
       const byId = new Map<string, RouteData>();
-      [...incoming.map(normalize), ...normalizedLoaded].forEach(r => byId.set(r.id, r));
+      [...incoming.map(normalize), ...normalizedLoaded].forEach((r: RouteData) => byId.set(r.id, r));
       const finalRoutes = Array.from(byId.values());
-      console.log('🔧 FavoritesPanel: финальные маршруты:', finalRoutes.map(r => ({ id: r.id, title: r.title, points: r.points?.length || 0 })));
       setRoutes(finalRoutes);
 
       // Синхронизируем в FavoritesContext → Личный кабинет (автодобавление)
       try {
         const fr = (favoritesContext as any)?.favoriteRoutes || [];
         const byIdFav = new Set(fr.map((r: any) => String(r.id)));
-        finalRoutes.forEach((r) => {
+        finalRoutes.forEach((r: RouteData) => {
           const rid = String(r.id);
           if (!byIdFav.has(rid)) {
             const pts = (r.points || []).map((p: any, idx: number) => ({ id: p.id || `pt-${idx}` , latitude: Number(p.latitude ?? p?.lat ?? (Array.isArray(p?.coordinates)?p.coordinates[0]:undefined)), longitude: Number(p.longitude ?? p?.lon ?? p?.lng ?? (Array.isArray(p?.coordinates)?p.coordinates[1]:undefined)) }));
@@ -313,11 +315,19 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
         });
       } catch {}
     } catch (error) {
+      console.error('Ошибка загрузки маршрутов:', error);
       setRoutes([]);
     } finally {
       setLoadingRoutes(false);
     }
-  };
+  }, [token, favorites, routesFromPropsMemoized, favoritesContext]);
+
+  // Загрузка маршрутов при открытии вкладки 'Маршруты'
+  useEffect(() => {
+    if (activeTab === 'routes' && token) {
+      loadRoutes();
+    }
+  }, [activeTab, token, loadRoutes]);
 
   // Фильтрация и сортировка маршрутов
   const filteredSortedRoutes = useMemo(() => {
@@ -475,9 +485,7 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
         for (const route of corruptedRoutes) {
           try {
             await deleteRoute(route.id, token);
-            console.log(`Deleted corrupted route: ${route.title}`);
           } catch (error) {
-            console.error(`Failed to delete route ${route.title}:`, error);
           }
         }
         
@@ -486,7 +494,6 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
         setRoutes(prev => prev.filter(route => !corruptedRoutes.some(corrupted => corrupted.id === route.id)));
       }
     } catch (error) {
-      console.error('Error cleaning up routes:', error);
       alert('Ошибка при очистке маршрутов');
     } finally {
       setLoadingRoutes(false);
@@ -868,11 +875,8 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
       try { onSelectedMarkersChange(Array.from(new Set(selectedMarkerIds))); } catch {}
       // Передаём выбранные ID наверх (Map/Planner свяжут точки через контекст RoutePlanner)
       onMoveToPlanner(selectedMarkerIds);
-      try {
-        // Переключаем левую часть лэйаута на planner, не закрывая избранное
-        try { (layoutContext as any)?.setLeftContent?.('planner'); } catch {}
-        navigate('/planner');
-      } catch {}
+      // Переход в планировщик - Sidebar сам откроет панель при навигации
+      navigate('/planner');
     } catch {
       // ignore
     }
@@ -1059,45 +1063,36 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
   }, [activeTab]);
 
   return (
-    <div className="favorites-accordion">
-      {/* Заголовок с кнопкой закрытия */}
-      <div className="favorites-header">
-        <div className="favorites-title">
-          <FaHeart style={{ marginRight: 8, color: '#e74c3c' }} />
-          Избранное
-          {favorites.length > 0 && (
-            <span className="favorites-count">{favorites.length}</span>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            className="favorites-close"
-            onClick={() => window.history.length > 1 ? window.history.back() : onClose()}
-            title="Назад"
-          >
-            <FaArrowLeft />
-          </button>
-          <button 
-            className="favorites-close"
-            onClick={onClose}
-            title="Закрыть"
-          >
-            <FaTimes />
-          </button>
-        </div>
-      </div>
+    <GlassPanel
+      isOpen={isOpen !== false}
+      onClose={onClose}
+      position="right"
+      width="400px"
+      closeOnOverlayClick={true}
+      showCloseButton={false}
+      className="favorites-panel-glass"
+    >
+      {/* Заголовок в стиле стекла */}
+      <GlassHeader
+        title="Избранное"
+        count={favorites.length}
+        onClose={onClose}
+        showCloseButton={true}
+      />
 
-      {/* Вкладки */}
-      <div className="favorites-tabs" style={{ flexShrink: 0 }}>
+      {/* Вкладки в стиле стекла */}
+      <div className="favorites-tabs-glass" style={{ flexShrink: 0, display: 'flex', gap: '8px', padding: '16px 24px', borderBottom: '1px solid rgba(255, 255, 255, 0.2)' }}>
         {tabOptions.map(tab => (
-          <button
+          <GlassButton
             key={tab.key}
-            className={`favorites-tab ${activeTab === tab.key ? 'active' : ''}`}
+            variant={activeTab === tab.key ? 'primary' : 'secondary'}
+            active={activeTab === tab.key}
             onClick={() => setActiveTab(tab.key as any)}
+            size="small"
+            icon={tab.icon}
           >
-            {tab.icon}
             {tab.label}
-          </button>
+          </GlassButton>
         ))}
       </div>
 
@@ -1145,10 +1140,10 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
                     className="search-input"
                   />
                 </div>
-              <div className="search-group" style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label className="search-label">
-                    <FaClipboardList style={{ marginRight: 6 }} />
-                    Группировать:
+              <div className="search-group" style={{ marginBottom: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+                  <label className="search-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                    <FaClipboardList />
+                    <span>Группировать:</span>
                     <select 
                       value={groupBy} 
                       onChange={e => setGroupBy(e.target.value as GroupType)}
@@ -1231,13 +1226,14 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
                             </div>
                               )}
                             </div>
-                            <button
-                              className="remove-btn"
+                            <GlassButton 
+                              size="small" 
                               title="Убрать метку из избранного"
                               onClick={() => { try { (favoritesContext as any).removeFavoritePlace?.(marker.id); } catch {} }}
+                              style={{ color: '#000' }}
                             >
-                              <FaTrash />
-                            </button>
+                              <FaTrash size={14} />
+                            </GlassButton>
                           </div>
                           );
                         })}
@@ -1293,11 +1289,16 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
                               <span className="marker-category">{ev.location || ''}</span>
                     </div>
                           </div>
-                          <button className="remove-btn" title="Убрать из избранного" onClick={() => {
+                          <GlassButton 
+                            size="small" 
+                            title="Убрать из избранного" 
+                            onClick={() => {
                             try { (favoritesContext as any).removeFavoriteEvent?.(ev.id); } catch {}
-                          }}>
-                            <FaTrash />
-                    </button>
+                            }}
+                            style={{ color: '#000' }}
+                          >
+                            <FaTrash size={14} />
+                          </GlassButton>
                   </div>
                       );
                     })}
@@ -1311,9 +1312,9 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
         <>
           <div className="markers-section-direct">
             <div className="search-controls">
-              <div className="search-group" style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label className="search-label">
-                      Сортировка:
+              <div className="search-group" style={{ marginBottom: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+                <label className="search-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                      <span>Сортировка:</span>
             <select
               value={routeSortBy}
                     onChange={e => setRouteSortBy(e.target.value as any)}
@@ -1439,40 +1440,33 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
                       });
                       return (
                       <div key={route.id} className={`route-item ${routeVisualClasses}`}>
-                        <label className="marker-checkbox">
+                        <div className="route-header">
+                          <label className="route-checkbox-top">
                           <input
                             type="checkbox"
                             checked={selectedRouteIds.includes(route.id)}
                             onChange={(e) => {
                               const checked = e.target.checked;
-                              console.log('🔧 FavoritesPanel: вызываем onRouteToggle', { routeId: route.id, checked, mode });
-                              try { onRouteToggle && onRouteToggle(route, checked, mode); } catch (error) { console.error('Ошибка в onRouteToggle:', error); }
+                                try { onRouteToggle && onRouteToggle(route, checked, mode); } catch {}
                             }}
                           />
                           <span className="checkmark"></span>
                         </label>
-                        <div className="route-info">
+                          <div className="route-title-wrapper">
                           <div className="route-title">{route.title || 'Без названия'}</div>
-                          <div className="route-details">
-                            <span className="route-points">{Array.isArray(effectivePoints) ? effectivePoints.length : 0} точек</span>
-                            <span className="route-date">
-                              <FaCalendarAlt style={{ marginRight: 4, color: '#666' }} />
-                              {route.createdAt ? new Date(route.createdAt).toLocaleDateString() : ''}
-                            </span>
+                            <div className="route-points-count">{Array.isArray(effectivePoints) ? effectivePoints.length : 0} точек</div>
                           </div>
-                          {/* Удалено: метрики и предпросмотр точек внутри карточки маршрута
-                              (метрики должны быть только во вкладке "Детали" редактора маршрута) */}
                         </div>
-                        <div className="route-actions">
-                          <button className="action-btn small" onClick={() => onLoadRoute(route, mode)} title="Загрузить маршрут">
-                            <FaCompass />
-                          </button>
-                          <button className="action-btn small" onClick={() => handleEditRoute(route)} title="Редактировать маршрут">
-                            <FaEdit />
-                          </button>
-                          <button className="action-btn small" onClick={() => handleShareRoute(route.id)} title="Поделиться маршрутом">
-                            <FaShare />
-                          </button>
+                        <div className="route-actions-bottom">
+                          <GlassButton size="small" onClick={() => onLoadRoute(route, mode)} title="Загрузить маршрут">
+                            <FaCompass size={14} />
+                          </GlassButton>
+                          <GlassButton size="small" onClick={() => handleEditRoute(route)} title="Редактировать маршрут">
+                            <FaEdit size={14} />
+                          </GlassButton>
+                          <GlassButton size="small" onClick={() => handleShareRoute(route.id)} title="Поделиться маршрутом">
+                            <FaShare size={14} />
+                          </GlassButton>
                           <ReportButton
                             contentId={route.id}
                             contentType="route"
@@ -1481,9 +1475,9 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
                             size="sm"
                             className="action-btn small"
                           />
-                          <button className="remove-btn" onClick={() => handleDeleteRoute(route.id)} title="Удалить маршрут">
-                            <FaTrash />
-                          </button>
+                          <GlassButton size="small" onClick={() => handleDeleteRoute(route.id)} title="Удалить маршрут" style={{ color: '#000' }}>
+                            <FaTrash size={14} />
+                          </GlassButton>
                         </div>
                       </div>
                       );
@@ -1513,29 +1507,9 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
           {activeTab === 'routes' && (
             <>
               <div className="info-text">
-                {selectedRouteIds.length > 0 ? (
+                {selectedRouteIds.length > 0 && (
                   <>✓ Выбрано {selectedRouteIds.length} маршрутов. Используйте нижние действия.</>
-                ) : (
-                  <>Сохранённые маршруты для планирования путешествий</>
-          )}
-        </div>
-              <div style={{ marginTop: '10px', textAlign: 'center' }}>
-              <button 
-                  className="action-btn small" 
-                  onClick={handleCleanupCorruptedRoutes}
-                  style={{ 
-                    backgroundColor: '#ff6b35', 
-                    color: 'white', 
-                    border: 'none',
-                    padding: '8px 16px',
-                    borderRadius: '4px',
-                    cursor: 'pointer',
-                    fontSize: '12px'
-                  }}
-                  title="Найти и удалить поврежденные маршруты"
-                >
-                  🧹 Очистить поврежденные маршруты
-              </button>
+                )}
             </div>
             </>
           )}
@@ -1581,7 +1555,7 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
            onShare={handleShareRoute}
          />
        )}
-    </div>
+    </GlassPanel>
   );
 };
 

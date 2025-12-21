@@ -57,17 +57,29 @@ export interface Participants {
 export interface EventData {
   id: string;
   title: string;
-  description: string;
+  description?: string;
   start_date: string;
-  end_date: string;
-  location: string;
-  category: string;
-  event_type: string;
-  is_public: boolean;
-  creator_id: string;
-  hashtags: string[];
-  is_user_modified: boolean;
-  used_in_blogs: boolean;
+  end_date?: string;
+  start_datetime?: string; // Альтернативное поле для даты/времени
+  end_datetime?: string;
+  location?: string | EventLocation; // Может быть строкой или объектом
+  category?: string;
+  event_type?: string;
+  is_public?: boolean;
+  creator_id?: string;
+  creator_name?: string; // Имя создателя (из JOIN)
+  hashtags?: string[];
+  is_user_modified?: boolean;
+  used_in_blogs?: boolean;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
+  // Поля для фото
+  cover_image_url?: string;
+  image_url?: string;
+  photo_urls?: string | string[]; // Может быть строкой (CSV/JSON) или массивом
+  // Дополнительные поля
+  status?: 'pending' | 'active' | 'rejected' | 'hidden' | 'draft';
+  moderation_reason?: string;
+  latitude?: number;
+  longitude?: number;
 }

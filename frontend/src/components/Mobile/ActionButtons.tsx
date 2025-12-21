@@ -220,7 +220,7 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({ onFavoritesClick }) => {
   const actions = getActionsForPage();
 
   return (
-    <div className="px-4 py-3 bg-background/95 backdrop-blur-sm border-b border-gray-200">
+    <div className="px-4 py-3 bg-transparent">
       <div className="flex justify-between items-center gap-2">
         {actions.map((action) => (
           <button

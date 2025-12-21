@@ -36,20 +36,20 @@ export const MapWrapper = styled.div.attrs(() => ({
     box-shadow: 0 2px 8px rgba(0,0,0,0.2);
   }
 
-  /* Стили для временной метки */
+  /* Стили для временной метки - черно-белая стильная иконка */
   .temp-marker-icon {
-    background-color: rgba(255, 0, 0, 0.6); /* Полупрозрачный красный */
-    width: 25px; /* Немного больше, чтобы была заметнее */
+    background-color: rgba(0, 0, 0, 0.7);
+    width: 25px;
     height: 25px;
     border-radius: 50%;
-    border: 3px solid rgba(255, 255, 255, 0.8); /* Белый контур */
-    box-shadow: 0 0 8px rgba(0, 0, 0, 0.5); /* Небольшая тень */
-    cursor: pointer; /* Указываем, что метка кликабельна */
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.2em; /* Размер иконки, если добавляете */
-    color: white; /* Цвет иконки */
+    font-size: 1.2em;
+    color: white;
     font-weight: bold;
   }
 
@@ -377,37 +377,10 @@ export const Hashtag = styled.span`
   }
 `;
 
+// LegendButton больше не используется - заменен на простую кнопку без фона в Map.tsx
 export const LegendButton = styled.button`
-  position: absolute;
-  bottom: -300px;
-  left: -33px;
-  /* Themeable via CSS variables; falls back to right-button vars, then hardcoded */
-  background: #2980B9;
-  color: var(--legend-icon-color, #3498db);
-  border: var(
-      --legend-border-width,
-      var(--right-button-border-width, 2px)
-    )
-    solid var(
-      --legend-border-color,
-      var(--right-button-border-color, #8E9093)
-    );
-  border-radius: 50%;
-  width: var(--legend-size, var(--right-button-size, 47px));
-  height: var(--legend-size, var(--right-button-size, 47px));
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  font-size: 1.7em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1200;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  &:hover {
-    background: #E2751B;
-    transform: scale(1.1);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-  }
+  /* Устаревший компонент - не используется */
+  display: none;
 `;
 
 export const SearchBarContainer = styled.div`
@@ -469,6 +442,13 @@ export const GlobalMarkerStyles = styled.div`
     transform: scale(1.1);
     z-index: 100;
   }
+  .marker-pending {
+    /* Оранжевая пульсация для меток на модерации */
+    animation: pulse-pending 2s infinite;
+    box-shadow: 0 0 5px 5px rgba(255, 152, 0, 0.5);
+    border: 3px solid #ff9800 !important;
+    z-index: 150;
+  }
   @keyframes pulse {
     0% { box-shadow: 0 0 0 0 rgba(255,165,0,0.7); }
     70% { box-shadow: 0 0 0 10px rgba(255,165,0,0); }
@@ -478,6 +458,11 @@ export const GlobalMarkerStyles = styled.div`
     0% { box-shadow: 0 0 0 0 rgba(142, 68, 173, 0.7); }
     70% { box-shadow: 0 0 0 12px rgba(142, 68, 173, 0); }
     100% { box-shadow: 0 0 0 0 rgba(142, 68, 173, 0); }
+  }
+  @keyframes pulse-pending {
+    0% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0.7); }
+    70% { box-shadow: 0 0 0 10px rgba(255, 152, 0, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0); }
   }
 `;
 

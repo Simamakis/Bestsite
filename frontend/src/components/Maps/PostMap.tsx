@@ -83,20 +83,17 @@ export const PostMap: React.FC<PostMapProps> = ({
   const renderableGeometry = useMemo(() => {
     // ПРИОРИТЕТ 1: Если есть сохранённая geometry в route_data - используем её напрямую (это уже правильный маршрут!)
     if (route?.route_data?.geometry && Array.isArray(route.route_data.geometry) && route.route_data.geometry.length >= 2) {
-      console.log('📍 PostMap: Используем сохранённую geometry из route.route_data, точек:', route.route_data.geometry.length);
       return route.route_data.geometry;
     }
     
     // ПРИОРИТЕТ 2: Используем points из route
     if (route?.points && Array.isArray(route.points) && route.points.length >= 2) {
-      console.log('📍 PostMap: Используем route.points, точек:', route.points.length);
       return route.points;
     }
     
     // ПРИОРИТЕТ 3: Fallback на getRenderableRouteGeometry
     const fallback = getRenderableRouteGeometry(route);
     if (fallback.length >= 2) {
-      console.log('📍 PostMap: Используем fallback geometry, точек:', fallback.length);
     }
     return fallback;
   }, [route]);
@@ -176,7 +173,6 @@ export const PostMap: React.FC<PostMapProps> = ({
         position: { x: markerX, y: markerY }
       });
     } catch (e) {
-      console.warn('Ошибка обновления позиции мини-попапа:', e);
     }
   }, [miniPopup]);
 
@@ -206,7 +202,6 @@ export const PostMap: React.FC<PostMapProps> = ({
       
       standardPopupPositionRef.current = { x: markerX, y: markerY };
     } catch (e) {
-      console.warn('Ошибка обновления позиции стандартного попапа:', e);
     }
   }, [selectedMarkerIdForPopup]);
 
@@ -506,12 +501,10 @@ export const PostMap: React.FC<PostMapProps> = ({
       }
       
       if (!mapElement) {
-        console.error('PostMap: Элемент карты не найден');
         return;
       }
       
       if (mapElement.offsetWidth === 0 || mapElement.offsetHeight === 0) {
-        console.error('PostMap: Элемент карты не имеет размеров');
         return;
       }
       
@@ -533,7 +526,6 @@ export const PostMap: React.FC<PostMapProps> = ({
           mapRef.current = provider?.map || null;
         }, 200);
       } catch (e) {
-        console.error('Failed to init PostMap (MapsGL):', e);
         initializedRef.current = false; // Разрешаем повторную попытку
       }
     };
@@ -638,7 +630,6 @@ export const PostMap: React.FC<PostMapProps> = ({
               color: '#10B981',
               route_data: { geometry: finalGeometry }
             };
-            console.log('📍 PostMap: Используем finalGeometry, точек:', finalGeometry.length);
             
             mapFacade.drawRoute(routeForDrawing);
             
@@ -690,13 +681,12 @@ export const PostMap: React.FC<PostMapProps> = ({
               
               // Используем fitBounds для показа всего маршрута
               // fitBounds принимает массив координат [southWest, northEast]
-              mapFacade.fitBounds([
-                [minLat - latPadding, minLng - lngPadding],
-                [maxLat + latPadding, maxLng + lngPadding]
-              ], { padding: 50 }); // padding 50px со всех сторон
+              mapFacade.fitBounds({
+                southWest: [minLat - latPadding, minLng - lngPadding],
+                northEast: [maxLat + latPadding, maxLng + lngPadding]
+              }, 50); // padding 50px со всех сторон
             }
           } catch (e) {
-            console.warn('Ошибка при центрировании карты для маршрута:', e);
           }
         }
         
@@ -823,10 +813,10 @@ export const PostMap: React.FC<PostMapProps> = ({
                 
                 try {
                   // fitBounds принимает массив координат [southWest, northEast]
-                  mapFacade.fitBounds([
-                    [minLat - latPadding, minLng - lngPadding],
-                    [maxLat + latPadding, maxLng + lngPadding]
-                  ], { padding: 50 });
+                  mapFacade.fitBounds({
+                    southWest: [minLat - latPadding, minLng - lngPadding],
+                    northEast: [maxLat + latPadding, maxLng + lngPadding]
+                  }, 50);
                 } catch (e) {
                   // Игнорируем ошибки fitBounds
                 }
@@ -838,7 +828,6 @@ export const PostMap: React.FC<PostMapProps> = ({
           lastSignatureRef.current = sig;
 
       } catch (e) {
-        console.warn('PostMap render error:', e);
       }
     }, 150); // Увеличиваем задержку до 150ms для надёжности
     

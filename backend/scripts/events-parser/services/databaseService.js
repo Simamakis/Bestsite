@@ -16,9 +16,9 @@ class DatabaseService {
       const query = `
         INSERT INTO events (
           title, description, start_datetime, end_datetime, 
-          location, category, event_type, is_public, creator_id, hashtags
+          location, category, event_type, is_public, creator_id, hashtags, latitude, longitude
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
         ) RETURNING id;
       `;
       
@@ -32,7 +32,9 @@ class DatabaseService {
         eventData.event_type || 'other',
         eventData.is_public,
         eventData.creator_id,
-        eventData.hashtags || []
+        eventData.hashtags || [],
+        eventData.latitude || null,
+        eventData.longitude || null
       ];
       
       const result = await pool.query(query, values);

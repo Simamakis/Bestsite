@@ -90,7 +90,7 @@ const HomePage: React.FC = () => {
                   if (email && password) {
                     try {
                       // Получаем токен через API
-                      const response = await fetch('http://localhost:3002/api/users/login', {
+                      const response = await fetch('/api/users/login', {
                         method: 'POST',
                         headers: {
                           'Content-Type': 'application/json',
@@ -109,10 +109,15 @@ const HomePage: React.FC = () => {
                           window.location.href = '/';
                         }
                       } else {
-                        alert('Ошибка авторизации. Проверьте данные.');
+                        const errorData = await response.json().catch(() => ({ message: 'Ошибка авторизации' }));
+                        alert(errorData.message || 'Ошибка авторизации. Проверьте данные.');
                       }
-                    } catch (error) {
-                      alert('Ошибка авторизации. Проверьте данные.');
+                    } catch (error: any) {
+                      console.error('Ошибка авторизации:', error);
+                      const errorMessage = error.message?.includes('Failed to fetch') || error.code === 'ECONNREFUSED'
+                        ? 'Сервер недоступен. Убедитесь, что бэкенд запущен на порту 3002.'
+                        : 'Ошибка авторизации. Проверьте данные.';
+                      alert(errorMessage);
                     }
                   }
                 }}

@@ -3,7 +3,7 @@
  * Исключены маршруты для предотвращения накруток
  */
 
-// Источники XP (БЕЗ маршрутов)
+// Источники XP (включая все типы контента)
 export type XPSource = 
   | 'post_created'
   | 'post_with_photo'
@@ -11,6 +11,14 @@ export type XPSource =
   | 'marker_created'
   | 'marker_with_photo'
   | 'marker_with_description'
+  | 'event_created'
+  | 'event_with_photo'
+  | 'route_created'
+  | 'route_with_waypoints'
+  | 'blog_created'
+  | 'blog_with_photos'
+  | 'comment_created'
+  | 'chat_created'
   | 'quality_high'
   | 'quality_perfect'
   | 'content_approved'
@@ -24,8 +32,8 @@ export interface XPParams {
   userId: string;
   source: XPSource;
   amount: number;
-  contentId?: string; // ID поста/метки для проверки уникальности
-  contentType?: 'post' | 'marker' | 'event';
+  contentId?: string; // ID контента для проверки уникальности
+  contentType?: 'post' | 'marker' | 'event' | 'route' | 'blog' | 'comment' | 'chat';
   metadata?: {
     hasPhoto?: boolean;
     hasMarker?: boolean;

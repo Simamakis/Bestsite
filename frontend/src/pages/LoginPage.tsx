@@ -28,7 +28,11 @@ export default function LoginPage() {
       await login(data.token);
       navigate('/');
     } catch (err: any) {
-      setError(err.response?.data?.message || err.message || 'Ошибка входа');
+      console.error('Ошибка входа:', err);
+      const errorMessage = err.response?.data?.message || 
+                          err.message || 
+                          (err.code === 'ECONNREFUSED' ? 'Сервер недоступен. Убедитесь, что бэкенд запущен на порту 3002.' : 'Ошибка входа');
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }

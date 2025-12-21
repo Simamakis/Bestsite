@@ -30,6 +30,8 @@ export interface PostDTO {
   content_type?: 'post' | 'guide';
   // Данные конструктора для путеводителей (из блогов)
   constructor_data?: any;
+  // Статус модерации
+  status?: 'pending' | 'active' | 'rejected' | 'revision' | 'hidden';
 }
 
 export interface MapSnapshot {

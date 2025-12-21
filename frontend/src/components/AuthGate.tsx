@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useGuest } from '../contexts/GuestContext';
 import { FaMapMarkerAlt, FaRoute, FaCalendarAlt, FaBlog, FaBook, FaTimes, FaUserPlus, FaSignInAlt } from 'react-icons/fa';
@@ -19,6 +19,7 @@ const AuthGate: React.FC<AuthGateProps> = ({ isOpen, onClose, contentType, conte
   const [showSMSVerification, setShowSMSVerification] = useState(false);
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [pendingUser, setPendingUser] = useState<any>(null);
+  // Очищаем форму при открытии/закрытии модального окна
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -28,6 +29,23 @@ const AuthGate: React.FC<AuthGateProps> = ({ isOpen, onClose, contentType, conte
     last_name: '',
     confirmPassword: ''
   });
+
+  // Очищаем форму при открытии модального окна
+  useEffect(() => {
+    if (isOpen) {
+      setFormData({
+        email: '',
+        password: '',
+        username: '',
+        phone: '',
+        first_name: '',
+        last_name: '',
+        confirmPassword: ''
+      });
+      setError('');
+      setIsLoginMode(true);
+    }
+  }, [isOpen]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -87,7 +105,7 @@ const AuthGate: React.FC<AuthGateProps> = ({ isOpen, onClose, contentType, conte
     try {
       if (isLoginMode) {
         // Для входа используем API напрямую
-        const response = await fetch('http://localhost:3002/api/users/login', {
+        const response = await fetch('/api/users/login', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -96,11 +114,25 @@ const AuthGate: React.FC<AuthGateProps> = ({ isOpen, onClose, contentType, conte
         });
 
         if (!response.ok) {
-          throw new Error('Неверный email или пароль');
+          const errorData = await response.json().catch(() => ({ message: 'Неверный email или пароль' }));
+          throw new Error(errorData.message || 'Неверный email или пароль');
         }
 
         const data = await response.json();
+        if (!data.token) {
+          throw new Error('Токен не получен от сервера');
+        }
         await login(data.token);
+        // Очищаем форму после успешного входа
+        setFormData({
+          email: '',
+          password: '',
+          username: '',
+          phone: '',
+          first_name: '',
+          last_name: '',
+          confirmPassword: ''
+        });
         onClose();
       } else {
         if (formData.password !== formData.confirmPassword) {
@@ -122,11 +154,26 @@ const AuthGate: React.FC<AuthGateProps> = ({ isOpen, onClose, contentType, conte
           setPendingUser(response.user);
           setShowSMSVerification(true);
         } else {
+          // Очищаем форму после успешной регистрации
+          setFormData({
+            email: '',
+            password: '',
+            username: '',
+            phone: '',
+            first_name: '',
+            last_name: '',
+            confirmPassword: ''
+          });
           onClose();
         }
       }
     } catch (err: any) {
-      setError(err.message || 'Произошла ошибка');
+      console.error('Ошибка авторизации:', err);
+      const errorMessage = err.message || 
+                          (err.code === 'ECONNREFUSED' || err.message?.includes('Failed to fetch') 
+                            ? 'Сервер недоступен. Убедитесь, что бэкенд запущен на порту 3002.' 
+                            : 'Произошла ошибка');
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }

@@ -101,7 +101,7 @@ export const getProfile = async (req, res) => {
     const result = await pool.query(
       `SELECT id, email, username, role, first_name, last_name, avatar_url, bio,
               is_verified, is_active, created_at, updated_at, last_login, 
-              subscription_expires_at, settings
+              subscription_expires_at, settings, analytics_opt_out
        FROM users WHERE id = $1`,
       [req.user.id]
     );
@@ -471,7 +471,7 @@ export const confirmPasswordReset = async (req, res) => {
 };
 // Обновление профиля пользователя (валидация теперь в middleware)
 export const updateProfile = async (req, res) => {
-  const { username, email, currentPassword, newPassword } = req.body;
+  const { username, email, currentPassword, newPassword, analytics_opt_out } = req.body;
 
   try {
     // Если меняем пароль, проверяем текущий
@@ -533,6 +533,12 @@ export const updateProfile = async (req, res) => {
       paramCount++;
     }
 
+    if (typeof analytics_opt_out === 'boolean') {
+      updateFields.push(`analytics_opt_out = $${paramCount}`);
+      values.push(analytics_opt_out);
+      paramCount++;
+    }
+
     if (updateFields.length === 0) {
       return res.status(400).json({ 
         message: 'Нет данных для обновления' 
@@ -543,7 +549,7 @@ export const updateProfile = async (req, res) => {
     values.push(req.user.id);
 
     const result = await pool.query(
-      `UPDATE users SET ${updateFields.join(', ')} WHERE id = $${paramCount} RETURNING id, email, username, role, updated_at`,
+      `UPDATE users SET ${updateFields.join(', ')} WHERE id = $${paramCount} RETURNING id, email, username, role, updated_at, analytics_opt_out`,
       values
     );
 

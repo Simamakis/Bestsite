@@ -43,4 +43,8 @@ export interface MarkerData {
   
   // Гостевой черновик (создан без авторизации)
   is_draft?: boolean;
+  
+  // Статус модерации
+  status?: 'pending' | 'active' | 'rejected' | 'revision' | 'hidden';
+  is_pending?: boolean; // Флаг "на модерации" (для обратной совместимости)
 } 

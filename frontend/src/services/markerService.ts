@@ -39,17 +39,9 @@ export const getAllMarkers = async (): Promise<MarkerData[]> => {
 
 export const getMarkerById = async (markerId: string): Promise<MarkerData | null> => {
   try {
-    console.log('🔍 markerService.getMarkerById: Запрос метки с ID:', markerId);
-    console.log('🔍 markerService.getMarkerById: URL запроса:', `/markers/${markerId}`);
     const response = await apiClient.get(`/markers/${markerId}`);
-    console.log('🔍 markerService.getMarkerById: Статус ответа:', response.status);
-    console.log('🔍 markerService.getMarkerById: Данные ответа:', response.data);
-    console.log('🔍 markerService.getMarkerById: Тип данных:', typeof response.data);
     return response.data || null;
   } catch (error: any) {
-    console.error('🔍 markerService.getMarkerById: Ошибка загрузки метки по ID:', error);
-    console.error('🔍 markerService.getMarkerById: Детали ошибки:', error.response?.data);
-    console.error('🔍 markerService.getMarkerById: Статус ошибки:', error.response?.status);
     return null;
   }
 };
@@ -215,6 +207,85 @@ export const createMarker = async (markerData: {
       } as any;
     }
 
+    // Проверяем, является ли пользователь админом
+    let isAdmin = false;
+    try {
+      const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+      if (userStr) {
+        const user = JSON.parse(userStr);
+        isAdmin = user?.role === 'admin';
+      }
+    } catch (e) {
+      // Игнорируем ошибку парсинга
+    }
+
+    // Для не-админов сохраняем локально на модерацию
+    if (!isAdmin) {
+      const { savePendingContent } = await import('./localModerationStorage');
+      const { analyzeContentWithAI } = await import('./aiModerationService');
+      
+      const pendingId = `pending_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const authorName = (() => {
+        try {
+          const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+          if (userStr) {
+            const user = JSON.parse(userStr);
+            return user?.username || user?.email || 'Пользователь';
+          }
+        } catch {}
+        return 'Пользователь';
+      })();
+      
+      const authorId = (() => {
+        try {
+          const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+          if (userStr) {
+            const user = JSON.parse(userStr);
+            return user?.id;
+          }
+        } catch {}
+        return undefined;
+      })();
+
+      // Сохраняем локально
+      savePendingContent({
+        id: pendingId,
+        type: 'marker',
+        data: apiData,
+        created_at: new Date().toISOString(),
+        author_id: authorId,
+        author_name: authorName,
+      });
+
+      // Запускаем ИИ-анализ асинхронно
+      analyzeContentWithAI('marker', pendingId, apiData).catch(err => 
+        console.error('Ошибка ИИ-анализа метки:', err)
+      );
+
+      // Возвращаем метку с флагом "на модерации"
+      return {
+        id: pendingId,
+        title: apiData.title,
+        description: apiData.description || '',
+        latitude: apiData.latitude,
+        longitude: apiData.longitude,
+        category: apiData.category,
+        rating: 0,
+        rating_count: 0,
+        photo_urls: apiData.photoUrls || [],
+        hashtags: Array.isArray(apiData.hashtags) ? apiData.hashtags : [],
+        author_name: authorName,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        likes_count: 0,
+        comments_count: 0,
+        shares_count: 0,
+        is_pending: true, // Флаг "на модерации"
+        status: 'pending',
+      } as any;
+    }
+
+    // Для админов сохраняем сразу в БД
     const response = await apiClient.post('/markers', apiData);
     const marker = response.data;
     

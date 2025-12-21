@@ -2,10 +2,14 @@ export interface MockEvent {
   id: number;
   title: string;
   description: string;
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD (начальная дата)
+  endDate?: string; // YYYY-MM-DD (конечная дата для многодневных событий)
   categoryId: string;
   hashtags: string[];
   location?: string;
+  // Координаты для отображения на карте
+  latitude: number;
+  longitude: number;
 }
 
 export const mockEvents: MockEvent[] = [
@@ -15,7 +19,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Специальные цены на авиабилеты в Париж. Скидка до 30% при бронировании до конца месяца.',
     date: '2024-07-05',
     categoryId: 'flights',
-    hashtags: ['париж', 'авиабилеты', 'скидка']
+    hashtags: ['париж', 'авиабилеты', 'скидка'],
+    latitude: 55.7558,
+    longitude: 37.6173 // Москва, центр
   },
   {
     id: 2,
@@ -23,7 +29,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Роскошный отель в центре Сочи с видом на море. Завтрак включен.',
     date: '2024-07-05',
     categoryId: 'hotels',
-    hashtags: ['сочи', 'отель', 'море']
+    hashtags: ['сочи', 'отель', 'море'],
+    latitude: 43.6028,
+    longitude: 39.7342 // Сочи
   },
   {
     id: 3,
@@ -31,7 +39,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Увлекательная экскурсия по залам Эрмитажа с профессиональным гидом.',
     date: '2024-07-12',
     categoryId: 'tours',
-    hashtags: ['спб', 'эрмитаж', 'культура']
+    hashtags: ['спб', 'эрмитаж', 'культура'],
+    latitude: 59.9398,
+    longitude: 30.3146 // Санкт-Петербург, Эрмитаж
   },
   {
     id: 4,
@@ -39,7 +49,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Изысканная русская кухня в самом сердце Москвы. Столик на террасе.',
     date: '2024-07-12',
     categoryId: 'restaurants',
-    hashtags: ['москва', 'ресторан', 'терраса']
+    hashtags: ['москва', 'ресторан', 'терраса'],
+    latitude: 55.7558,
+    longitude: 37.6173 // Москва, центр
   },
   {
     id: 5,
@@ -47,7 +59,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Комфортный трансфер на премиум автомобиле. Встреча с табличкой.',
     date: '2024-07-15',
     categoryId: 'transport',
-    hashtags: ['трансфер', 'аэропорт', 'комфорт']
+    hashtags: ['трансфер', 'аэропорт', 'комфорт'],
+    latitude: 55.9726,
+    longitude: 37.4146 // Москва, Шереметьево
   },
   {
     id: 6,
@@ -55,7 +69,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Фотосессия на Красной площади с профессиональным фотографом.',
     date: '2024-07-18',
     categoryId: 'attractions',
-    hashtags: ['москва', 'красная площадь', 'фото']
+    hashtags: ['москва', 'красная площадь', 'фото'],
+    latitude: 55.7539,
+    longitude: 37.6208 // Москва, Красная площадь
   },
   {
     id: 7,
@@ -63,7 +79,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Романтический круиз по Неве с ужином и живой музыкой.',
     date: '2024-07-20',
     categoryId: 'tours',
-    hashtags: ['спб', 'нева', 'круиз']
+    hashtags: ['спб', 'нева', 'круиз'],
+    latitude: 59.9343,
+    longitude: 30.3076 // Санкт-Петербург, набережная Невы
   },
   {
     id: 8,
@@ -71,7 +89,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Премьера балета "Лебединое озеро" в Большом театре.',
     date: '2024-07-22',
     categoryId: 'attractions',
-    hashtags: ['москва', 'балет', 'большой театр']
+    hashtags: ['москва', 'балет', 'большой театр'],
+    latitude: 55.7596,
+    longitude: 37.6194 // Москва, Большой театр
   },
   {
     id: 9,
@@ -79,7 +99,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Исторический отель в центре Санкт-Петербурга. Номер класса люкс.',
     date: '2024-07-25',
     categoryId: 'hotels',
-    hashtags: ['спб', 'астория', 'люкс']
+    hashtags: ['спб', 'астория', 'люкс'],
+    latitude: 59.9308,
+    longitude: 30.3156 // Санкт-Петербург, отель Астория
   },
   {
     id: 10,
@@ -87,7 +109,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Знаменитое кафе с авторской кухней и уютной атмосферой.',
     date: '2024-07-25',
     categoryId: 'restaurants',
-    hashtags: ['москва', 'пушкин', 'авторская кухня']
+    hashtags: ['москва', 'пушкин', 'авторская кухня'],
+    latitude: 55.7558,
+    longitude: 37.6173 // Москва, центр
   },
   {
     id: 11,
@@ -95,7 +119,9 @@ export const mockEvents: MockEvent[] = [
     description: 'Прокат автомобилей премиум класса для путешествий по России.',
     date: '2024-07-28',
     categoryId: 'transport',
-    hashtags: ['аренда', 'авто', 'путешествия']
+    hashtags: ['аренда', 'авто', 'путешествия'],
+    latitude: 55.7558,
+    longitude: 37.6173 // Москва, центр
   },
   {
     id: 12,
@@ -103,6 +129,8 @@ export const mockEvents: MockEvent[] = [
     description: 'Двухдневный тур в Казань с посещением Кремля и Кул Шариф.',
     date: '2024-07-30',
     categoryId: 'tours',
-    hashtags: ['казань', 'кремль', 'тур']
+    hashtags: ['казань', 'кремль', 'тур'],
+    latitude: 55.7986,
+    longitude: 49.1064 // Казань, Кремль
   }
 ];

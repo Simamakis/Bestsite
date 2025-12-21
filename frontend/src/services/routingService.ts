@@ -28,11 +28,9 @@ export async function getRoutePolyline(
     throw new Error('Необходимо минимум 2 точки для построения маршрута');
   }
 
-  // Проверяем кэш
   const cacheKey = getCacheKey(points, profile);
   const cached = routeCache.get(cacheKey);
   if (cached) {
-    console.log('📍 ORS: Используем кэшированный маршрут');
     return cached;
   }
 
@@ -43,8 +41,8 @@ export async function getRoutePolyline(
     const orsCoordinates: [number, number][] = points.map(([lat, lng]) => [lng, lat]);
 
     // Используем бэкенд-прокси для ORS API (ВАЖНО: абсолютный адрес на API, а не относительный к 5173)
-    const API_ORIGIN = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_ORIGIN) || 'http://localhost:3002';
-    const response = await fetch(`${API_ORIGIN}/ors/v2/directions/${profile}/geojson`, {
+    // Используем относительный путь через Vite proxy для ORS
+    const response = await fetch(`/ors/v2/directions/${profile}/geojson`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -56,14 +54,6 @@ export async function getRoutePolyline(
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      // Если 429 (Rate Limit) — более понятное сообщение
-      if (response.status === 429) {
-        console.warn('⚠️ ORS API: Превышен лимит запросов. Используем прямую линию между точками.');
-      } else {
-        console.warn('⚠️ ORS API error, используем прямую линию:', errorText);
-      }
-      // Fallback на прямую линию между точками
       return points.slice();
     }
 
@@ -85,12 +75,8 @@ export async function getRoutePolyline(
       return routeCoords;
     }
 
-    // Если структура ответа неожиданная, используем fallback
-    console.warn('⚠️ Неожиданная структура ответа ORS, используем прямую линию');
     return points.slice();
-  } catch (error) {
-    console.error('❌ Ошибка при построении маршрута через ORS:', error);
-    // Fallback на прямую линию между точками
+  } catch {
     return points.slice();
   }
 }

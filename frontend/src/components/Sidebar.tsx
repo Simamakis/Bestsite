@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useLayoutState } from '../contexts/LayoutContext';
+import { useContentStore, ContentType } from '../stores/contentStore';
 import { useAuth } from '../contexts/AuthContext';
 import { useGuest } from '../contexts/GuestContext';
 import { logFrontend } from '../api/apiClient';
@@ -8,6 +9,7 @@ import ProfilePanel from './ProfilePanel';
 import AuthGate from './AuthGate';
 import { FaBell, FaNewspaper, FaUserPlus, FaSignInAlt } from 'react-icons/fa';
 import { usePreload } from '../hooks/usePreload';
+import NotificationIcon from './Notifications/NotificationIcon';
 
 interface NavGroup {
   title: string;
@@ -17,6 +19,7 @@ interface NavGroup {
     label: string;
     type: 'left' | 'right' | 'page';
     path?: string;
+    adminOnly?: boolean;
   }[];
 }
 
@@ -52,7 +55,8 @@ const navGroups: NavGroup[] = [
   {
     title: 'Администрирование',
     items: [
-      { id: 'admin', icon: 'fa-gauge', label: 'Админ‑панель', type: 'page', path: '/admin' },
+      // Админ панель показывается только админам (проверка в рендере)
+      { id: 'admin', icon: 'fa-gauge', label: 'Админ‑панель', type: 'page', path: '/admin', adminOnly: true },
       { id: 'user-agreement', icon: 'fa-file-contract', label: 'Пользовательское соглашение', type: 'page', path: '/legal/user-agreement' },
       { id: 'privacy-policy', icon: 'fa-lock', label: 'Политика конфиденциальности', type: 'page', path: '/legal/privacy-policy' },
     ],
@@ -63,13 +67,19 @@ const Sidebar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const layoutContext = useLayoutState();
+  // Используем store для управления панелями
+  // КРИТИЧНО: Читаем только значения, функции вызываем напрямую из store
+  const leftContent = useContentStore((state) => state.leftContent);
+  const rightContent = useContentStore((state) => state.rightContent);
+  
   const auth = useAuth();
   const guest = useGuest();
   const [activities, setActivities] = useState<any[]>([]);
   const [postsCount, setPostsCount] = useState<number>(0);
   const [showAuthGate, setShowAuthGate] = useState(false);
   const [authGateType, setAuthGateType] = useState<'marker' | 'route' | 'event' | 'post' | 'blog'>('marker');
-  const [clickTimeout, setClickTimeout] = useState<NodeJS.Timeout | null>(null);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  // Удаляем старую защиту через clickTimeout - используем useRef вместо этого
 
   // Загружаем активности при монтировании компонента
   useEffect(() => {
@@ -83,14 +93,7 @@ const Sidebar: React.FC = () => {
     setPostsCount(5);
   }, []);
 
-  // Очищаем таймаут при размонтировании
-  useEffect(() => {
-    return () => {
-      if (clickTimeout) {
-        clearTimeout(clickTimeout);
-      }
-    };
-  }, [clickTimeout]);
+  // Очистка при размонтировании не требуется - useRef автоматически очищается
 
   // НЕ блокируем рендеринг, даже если auth еще не готов
   // useAuth() всегда возвращает объект (даже заглушку), так что эта проверка не нужна
@@ -102,30 +105,26 @@ const Sidebar: React.FC = () => {
   //   );
   // }
 
-  const { leftContent, rightContent, setLeftContent, setRightContent } = layoutContext;
-
-  // При загрузке на главной странице (/) автоматически активируем кнопку "Посты"
-  useEffect(() => {
-    if ((location.pathname === '/' || location.pathname === '/posts') && rightContent !== 'posts') {
-      console.log('🔄 Sidebar: Автоматически активируем посты для', location.pathname);
-      setRightContent('posts');
-    }
-  }, [location.pathname, rightContent, setRightContent]);
+  // КРИТИЧНО: НЕ принудительно открываем посты
+  // LayoutContext уже имеет посты по умолчанию
+  // Открываем посты только если пользователь явно на них нажал
 
   // Обработка параметра URL profile=1 для открытия профиля
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.get('profile') === '1') {
-      setRightContent('profile');
+      // Вызываем напрямую из store, чтобы избежать проблем с замыканиями
+      useContentStore.getState().openRightPanel('profile' as ContentType);
     }
-  }, [location.search, setRightContent]);
+  }, [location.search]);
   const handleCloseProfile = () => {
-    setRightContent(null);
+    // При закрытии профиля возвращаемся к постам
+    // Вызываем напрямую из store
+    useContentStore.getState().openRightPanel('posts');
     const params = new URLSearchParams(location.search);
     if (params.get('profile') === '1') {
       params.delete('profile');
       if (process.env.NODE_ENV === 'development') {
-      console.log('🔍 Закрываем профиль, текущий путь:', location.pathname);
       }
       // Не делаем navigate, просто удаляем параметр из URL без изменения пути
       const newSearch = params.toString() ? `?${params}` : '';
@@ -138,50 +137,81 @@ const Sidebar: React.FC = () => {
   const isGuest = !user;
   const guestCounts = guest.getGuestContentCount();
 
-  const handleItemClick = (item: NavGroup['items'][0]) => {
-    // Предотвращаем двойные клики
-    if (clickTimeout) {
+  // КРИТИЧНО: Используем useRef для отслеживания последнего клика
+  const lastClickRef = React.useRef<{ itemId: string; timestamp: number } | null>(null);
+  const isProcessingRef = React.useRef(false);
+
+  const handleItemClick = (item: NavGroup['items'][0], event?: React.MouseEvent) => {
+    // Предотвращаем всплытие события
+    event?.stopPropagation();
+    event?.preventDefault();
+    
+    const now = Date.now();
+    const lastClick = lastClickRef.current;
+    
+    // КРИТИЧНО: Защита от двойных кликов - проверяем и по таймауту, и по ID элемента
+    if (isProcessingRef.current) {
       return;
     }
     
-    // Устанавливаем таймаут на 300ms
-    const timeout = setTimeout(() => {
-      setClickTimeout(null);
-    }, 300);
-    setClickTimeout(timeout);
+    // Если тот же элемент был кликнут менее 500ms назад - игнорируем
+    if (lastClick && lastClick.itemId === item.id && (now - lastClick.timestamp) < 500) {
+      return;
+    }
+    
+    // Устанавливаем флаг обработки
+    isProcessingRef.current = true;
+    lastClickRef.current = { itemId: item.id, timestamp: now };
+    
+    // Сбрасываем флаг через 500ms
+    setTimeout(() => {
+      isProcessingRef.current = false;
+    }, 500);
     
     logFrontend('SIDEBAR_CLICK', { id: item.id, label: item.label, type: item.type, path: item.path });
+    
+    // КРИТИЧНО: Вызываем функции напрямую из store, чтобы избежать проблем с замыканиями
+    const store = useContentStore.getState();
     
     if (item.type === 'page' && item.path) {
       // Предзагружаем компонент перед навигацией
       preloadRoute(item.path);
-      // Закрываем панели, чтобы не оставались перекрытия/оверлеи
-      setLeftContent(null);
-      setRightContent(null);
+      // КРИТИЧНО: Страницы типа 'page' сбрасывают панели двухоконного режима
+      store.resetAllPanels();
       // Переходим на страницу
       navigate(item.path);
       return;
     }
     
     if (item.type === 'left') {
-      // Предзагружаем компонент перед открытием
+      // Предзагружаем компонент ПЕРЕД открытием панели
       const leftRoute = item.id === 'map' ? '/map'
                       : item.id === 'planner' ? '/planner'
                       : item.id === 'calendar' ? '/calendar'
                       : `/${item.id}`;
+      
+      // КРИТИЧНО: Предзагружаем компонент СИНХРОННО перед открытием
+      // Это гарантирует, что компонент начнет загружаться сразу
       preloadRoute(leftRoute);
       
-      // Если уже активен - закрываем
-      if (leftContent === item.id) {
-        setLeftContent(null);
-        return;
+      // Для календаря: открываем как leftContent (может работать с постами/лентой справа)
+      if (item.id === 'calendar') {
+        // Если календарь уже открыт справа - перемещаем его влево
+        if (store.rightContent === 'calendar') {
+          store.setRightContent(null);
+        }
+        store.setLeftContent('calendar');
+        // Если нет правого контента - открываем посты по умолчанию
+        if (!store.rightContent) {
+          store.setRightContent('posts');
+        }
+      } else {
+        // Для остальных левых компонентов - стандартная логика
+        store.toggleLeftPanel(item.id as ContentType);
       }
-      // Иначе открываем
-      setLeftContent(item.id);
-      // Если мы на страницах, которые всегда одиночные ('/' или '/posts'),
-      // переключаем URL на соответствующий маршрут левой панели,
-      // чтобы макет вышел из одиночного режима и показал левую панель
-      if (location.pathname === '/' || location.pathname === '/posts') {
+      
+      // Переключаем маршрут (если нужно)
+      if (location.pathname !== leftRoute) {
         navigate(leftRoute);
       }
       return;
@@ -192,29 +222,16 @@ const Sidebar: React.FC = () => {
       if (item.id === 'posts') {
         preloadRoute('/posts');
       }
-      // Профиль не нужно предзагружать - он уже статически импортируется
       
-      // Если уже активен - закрываем
-      if (rightContent === item.id) {
-        setRightContent(null);
-        return;
-      }
-      // Иначе открываем
-      setRightContent(item.id);
+      // КРИТИЧНО: Вызываем напрямую из store для синхронного обновления
+      // Если календарь уже в leftContent - он остается там, правый контент просто меняется
+      store.toggleRightPanel(item.id as ContentType);
       
-      // Специальная обработка для постов
-      if (item.id === 'posts') {
+      // Специальная обработка для постов - переключаем маршрут если нужно
+      if (item.id === 'posts' && location.pathname !== '/' && location.pathname !== '/posts') {
         navigate('/posts');
-        return;
       }
       
-      // Специальная обработка для профиля
-      if (item.id === 'profile') {
-        // Уже обрабатывается setRightContent
-        return;
-      }
-      
-      // Открываем остальные
       return;
     }
   };
@@ -230,7 +247,7 @@ const Sidebar: React.FC = () => {
         (item.id === 'planner' && location.pathname === '/planner') ||
         (item.id === 'map' && location.pathname === '/map') ||
         (item.id === 'calendar' && location.pathname === '/calendar');
-      const isPanelOpen = leftContent === item.id;
+      const isPanelOpen = leftContent === item.id || (item.id === 'calendar' && (leftContent === 'calendar' || rightContent === 'calendar'));
       return isExactRoute || isPanelOpen;
     }
     if (item.type === 'right') {
@@ -267,7 +284,10 @@ const Sidebar: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center space-x-6">
-          {/* Уведомления */}
+          {/* Уведомления о модерации */}
+          {user && <NotificationIcon />}
+          
+          {/* Лента активности */}
           <button 
             className="text-gray-600 hover:text-gray-800 transition-colors relative"
             onClick={() => {
@@ -332,30 +352,113 @@ const Sidebar: React.FC = () => {
               )}
             </div>
           ) : (
-            <button
-              data-profile-button
-              className="flex items-center text-gray-600 hover:text-gray-800 transition-colors"
-              onClick={() => {
-                // Маршрутный триггер, чтобы работало сразу после перезагрузки
-                navigate('/?profile=1');
-              }}
-              style={{ background: 'none', border: 'none', cursor: 'pointer' }}
-            >
-              <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
-                {user?.avatar_url ? (
-                  <img 
-                    src={user.avatar_url} 
-                    alt="Profile" 
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <i className="fas fa-user text-lg"></i>
-                )}
-              </div>
-              <span className="ml-3 font-medium">
-                {user.username}
-              </span>
-            </button>
+            <div className="relative">
+              <button
+                data-profile-button
+                className="flex items-center text-gray-600 hover:text-gray-800 transition-colors"
+                onClick={() => {
+                  setShowUserMenu(!showUserMenu);
+                }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+              >
+                <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
+                  {user?.avatar_url ? (
+                    <img 
+                      src={user.avatar_url} 
+                      alt="Profile" 
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <i className="fas fa-user text-lg"></i>
+                  )}
+                </div>
+                <span className="ml-3 font-medium">
+                  {user.username}
+                </span>
+                <i className={`fas fa-chevron-down ml-2 text-xs transition-transform ${showUserMenu ? 'rotate-180' : ''}`}></i>
+              </button>
+
+              {/* Выпадающее меню пользователя */}
+              {showUserMenu && (
+                <>
+                  {/* Overlay для закрытия меню при клике вне его */}
+                  <div 
+                    className="fixed inset-0 z-40" 
+                    onClick={() => setShowUserMenu(false)}
+                  ></div>
+                  
+                  <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-lg shadow-xl border border-gray-200 z-50">
+                    {/* Информация о пользователе */}
+                    <div className="p-4 border-b border-gray-200">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-12 h-12 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
+                          {user?.avatar_url ? (
+                            <img 
+                              src={user.avatar_url} 
+                              alt="Profile" 
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <i className="fas fa-user text-xl"></i>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-gray-900 truncate">
+                            {user?.username}
+                          </p>
+                          {user?.email && (
+                            <p className="text-sm text-gray-500 truncate">
+                              {user.email}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Меню действий */}
+                    <div className="py-2">
+                      <button
+                        onClick={() => {
+                          navigate('/?profile=1');
+                          setShowUserMenu(false);
+                        }}
+                        className="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-100 transition-colors flex items-center"
+                      >
+                        <i className="fas fa-user-circle w-5 mr-3 text-gray-400"></i>
+                        Личный кабинет
+                      </button>
+                      
+                      <button
+                        onClick={() => {
+                          setShowUserMenu(false);
+                          setAuthGateType('marker');
+                          setShowAuthGate(true);
+                        }}
+                        className="w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-100 transition-colors flex items-center"
+                      >
+                        <i className="fas fa-exchange-alt w-5 mr-3 text-gray-400"></i>
+                        Сменить аккаунт
+                      </button>
+                      
+                      <div className="border-t border-gray-200 my-1"></div>
+                      
+                      <button
+                        onClick={() => {
+                          auth.logout();
+                          setShowUserMenu(false);
+                          // Перезагружаем страницу для полной очистки состояния
+                          window.location.href = '/';
+                        }}
+                        className="w-full px-4 py-2 text-left text-red-600 hover:bg-red-50 transition-colors flex items-center"
+                      >
+                        <i className="fas fa-sign-out-alt w-5 mr-3"></i>
+                        Выйти
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -380,28 +483,132 @@ const Sidebar: React.FC = () => {
                 </span>
               </div>
               <div className="space-y-1">
-                {group.items.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => handleItemClick(item)}
-                    onMouseEnter={() => {
-                      // Предзагружаем компонент при наведении
-                      if (item.type === 'page' && item.path) {
-                        preloadRoute(item.path);
-                      }
-                    }}
-                    className={`w-full flex items-center px-2 py-2 rounded-lg transition-colors ${
-                      isItemActive(item)
-                        ? 'bg-blue-100 text-blue-700'
-                        : 'text-gray-700 hover:bg-gray-100'
-                    }`}
-                  >
-                    <i className={`fas ${item.icon} w-6 text-center`}></i>
-                    <span className="ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">
-                      {item.label}
-                    </span>
-                  </button>
-                ))}
+                {group.items
+                  .filter((item) => {
+                    // Скрываем админ-элементы от не-админов
+                    if (item.adminOnly && (!auth?.user || auth.user.role !== 'admin')) {
+                      return false;
+                    }
+                    return true;
+                  })
+                  .map((item) => {
+                  const isCalendarActive = item.id === 'calendar' && (
+                    leftContent === 'calendar' || 
+                    rightContent === 'calendar' || 
+                    location.pathname === '/calendar'
+                  );
+                  
+                  return (
+                    <React.Fragment key={item.id}>
+                      <button
+                        onClick={(e) => handleItemClick(item, e)}
+                        onMouseEnter={() => {
+                          // КРИТИЧНО: Предзагружаем компонент при наведении для всех типов
+                          if (item.type === 'page' && item.path) {
+                            preloadRoute(item.path);
+                          } else if (item.type === 'left') {
+                            // Предзагружаем левые панели при наведении
+                            const leftRoute = item.id === 'map' ? '/map'
+                                            : item.id === 'planner' ? '/planner'
+                                            : `/${item.id}`;
+                            preloadRoute(leftRoute);
+                          } else if (item.type === 'right') {
+                            // Предзагружаем правые панели при наведении
+                            if (item.id === 'posts') {
+                              // Posts уже загружен статически, не нужно предзагружать
+                            } else if (item.id === 'feed') {
+                              preloadRoute('/activity');
+                            } else if (item.id === 'chat') {
+                              preloadRoute('/chat');
+                            } else if (item.id === 'friends') {
+                              preloadRoute('/friends');
+                            } else if (item.id === 'calendar') {
+                              preloadRoute('/calendar');
+                            }
+                          }
+                        }}
+                        className={`w-full flex items-center px-2 py-2 rounded-lg transition-colors ${
+                          isItemActive(item)
+                            ? 'bg-blue-100 text-blue-700'
+                            : 'text-gray-700 hover:bg-gray-100'
+                        }`}
+                      >
+                        <i className={`fas ${item.icon} w-6 text-center`}></i>
+                        <span className="ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">
+                          {item.label}
+                        </span>
+                      </button>
+                      
+                      {/* Подкнопки для календаря */}
+                      {isCalendarActive && (
+                        <div className="ml-4 space-y-1 mt-1">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const store = useContentStore.getState();
+                              // Если карта уже открыта вместе с календарем - закрываем карту, календарь остается
+                              if (leftContent === 'map' && rightContent === 'calendar') {
+                                store.closeLeftPanel();
+                                // Календарь переходит в leftContent
+                                store.setLeftContent('calendar');
+                              } else {
+                                // Открываем карту слева, календарь справа
+                                preloadRoute('/map');
+                                store.openLeftPanel('map');
+                                store.setRightContent('calendar');
+                                if (location.pathname !== '/map') {
+                                  navigate('/map');
+                                }
+                              }
+                            }}
+                            className={`w-full flex items-center px-2 py-1.5 rounded-lg transition-colors text-sm ${
+                              leftContent === 'map' && rightContent === 'calendar'
+                                ? 'bg-blue-100 text-blue-700'
+                                : 'text-gray-600 hover:bg-gray-100'
+                            }`}
+                          >
+                            <span className="ml-6 opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">
+                              + карта
+                            </span>
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const store = useContentStore.getState();
+                              // Если планировщик уже открыт вместе с календарем - закрываем планировщик, календарь остается как leftContent
+                              if (leftContent === 'planner' && rightContent === 'calendar') {
+                                store.closeLeftPanel();
+                                // Календарь переходит в leftContent
+                                store.setLeftContent('calendar');
+                              } else {
+                                // Открываем планировщик слева, календарь справа
+                                preloadRoute('/planner');
+                                store.openLeftPanel('planner');
+                                // Убеждаемся, что календарь в rightContent
+                                if (leftContent === 'calendar') {
+                                  store.setLeftContent(null);
+                                }
+                                store.setRightContent('calendar');
+                                if (location.pathname !== '/planner') {
+                                  navigate('/planner');
+                                }
+                              }
+                            }}
+                            className={`w-full flex items-center px-2 py-1.5 rounded-lg transition-colors text-sm ${
+                              leftContent === 'planner' && rightContent === 'calendar'
+                                ? 'bg-blue-100 text-blue-700'
+                                : 'text-gray-600 hover:bg-gray-100'
+                            }`}
+                          >
+                            <span className="ml-6 opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap">
+                              + планировщик
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
               </div>
             </div>
           ))}

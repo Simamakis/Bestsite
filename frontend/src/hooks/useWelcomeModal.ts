@@ -24,8 +24,10 @@ export const useWelcomeModal = () => {
   useEffect(() => {
     // Проверяем, нужно ли показать приветственное окно
     // Делаем это асинхронно в фоне, не блокируя рендеринг
+    let isMounted = true;
+    
     const checkWelcomeModal = async () => {
-      if (!user?.id) return;
+      if (!user?.id || !isMounted) return;
       
       // Проверяем, не показывали ли уже
       const welcomeShown = localStorage.getItem(`welcome_shown_${user.id}`);
@@ -36,42 +38,45 @@ export const useWelcomeModal = () => {
       const actions = getAllGuestActions(guestId);
       const approvedActions = actions.filter(a => a.approved);
       
-      if (approvedActions.length > 0) {
+      if (approvedActions.length > 0 && isMounted) {
         // Применяем ретроактивное начисление в фоне, не блокируя UI
         setIsProcessing(true);
         try {
-          // Используем setTimeout для неблокирующего выполнения
-          setTimeout(async () => {
-            try {
-              const result = await applyRetroactiveGamification(guestId, user.id);
-              
-              // Обновляем уровень
-              await refreshLevel();
-              
-              setRetroactiveResult(result);
-              setGuestActions(approvedActions);
-              setShowWelcome(true);
-              
-              // Помечаем, что показали
-              localStorage.setItem(`welcome_shown_${user.id}`, 'true');
-            } catch (error) {
-              console.error('Failed to apply retroactive gamification:', error);
-            } finally {
-              setIsProcessing(false);
-            }
-          }, 0);
+          const result = await applyRetroactiveGamification(guestId, user.id);
+          
+          if (!isMounted) return;
+          
+          // Обновляем уровень (не ждем завершения, чтобы не блокировать)
+          refreshLevel().catch(() => {});
+          
+          setRetroactiveResult(result);
+          setGuestActions(approvedActions);
+          setShowWelcome(true);
+          
+          // Помечаем, что показали
+          localStorage.setItem(`welcome_shown_${user.id}`, 'true');
         } catch (error) {
-          console.error('Failed to apply retroactive gamification:', error);
-          setIsProcessing(false);
+          console.error('Ошибка при проверке приветственного окна:', error);
+        } finally {
+          if (isMounted) {
+            setIsProcessing(false);
+          }
         }
       }
     };
     
     // Большая задержка, чтобы приложение успело загрузиться
-    const timer = setTimeout(checkWelcomeModal, 3000);
+    const timer = setTimeout(() => {
+      if (isMounted) {
+        checkWelcomeModal();
+      }
+    }, 3000);
     
-    return () => clearTimeout(timer);
-  }, [user?.id, refreshLevel]);
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [user?.id]); // Убираем refreshLevel из зависимостей, чтобы избежать бесконечных обновлений
   
   const closeWelcome = () => {
     setShowWelcome(false);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FaTimes, FaPlus, FaMapMarkerAlt, FaRoute, FaCalendar, FaPaperPlane, FaEye, FaExpand, FaCompress, FaTrash } from 'react-icons/fa';
+import { FaTimes, FaPlus, FaMapMarkerAlt, FaRoute, FaCalendar, FaPaperPlane, FaEye, FaExpand, FaCompress, FaTrash, FaCloud } from 'react-icons/fa';
 import { createPost, PostDTO, MapSnapshot } from '../../services/postsService';
 import { useLayoutState } from '../../contexts/LayoutContext';
 import { useFavorites } from '../../contexts/FavoritesContext';
@@ -8,6 +8,7 @@ import MiniMapRoute from './MiniMapRoute';
 import MiniEventCard from './MiniEventCard';
 import PostPreview from './PostPreview';
 import GuideFormatSelector, { GuideFormat } from './GuideFormatSelector';
+import { offlinePostsStorage } from '../../services/offlinePostsStorage';
 
 type PostType = 'simple' | 'guide';
 type HookType = 'route' | 'marker' | 'event' | null;
@@ -202,6 +203,172 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
     setPhotoPreviewUrls(newPreviews);
   };
 
+  // Извлечение трека из маршрута
+  const extractTrackFromRoute = (routeId: string | null): GeoJSON.Feature<GeoJSON.LineString> | null => {
+    if (!routeId || !favorites?.favoriteRoutes) {
+      return null;
+    }
+
+    const route = favorites.favoriteRoutes.find(r => r.id === routeId);
+    if (!route || !route.points || route.points.length < 2) {
+      return null;
+    }
+
+    // Преобразуем точки маршрута в координаты [longitude, latitude] для GeoJSON
+    const coordinates = route.points.map(point => {
+      // Проверяем формат координат (может быть [lat, lon] или {latitude, longitude})
+      if (Array.isArray(point.coordinates)) {
+        const [lat, lon] = point.coordinates;
+        return [lon, lat]; // GeoJSON использует [lon, lat]
+      } else if (point.latitude !== undefined && point.longitude !== undefined) {
+        return [point.longitude, point.latitude];
+      } else if (point.coordinates && Array.isArray(point.coordinates)) {
+        return point.coordinates.length === 2 ? [point.coordinates[1], point.coordinates[0]] : null;
+      }
+      return null;
+    }).filter((coord): coord is [number, number] => coord !== null);
+
+    if (coordinates.length < 2) {
+      return null;
+    }
+
+    return {
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: coordinates
+      },
+      properties: {
+        routeId: route.id,
+        routeTitle: route.title,
+        distance: (route as any).totalDistance || 0,
+        duration: (route as any).estimatedDuration || 0
+      }
+    };
+  };
+
+  // Получение regionId из геолокации
+  const getRegionIdFromGeolocation = (): Promise<string> => {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve('default');
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          // Упрощённая логика: определяем регион по координатам
+          // Можно улучшить, используя API геокодирования
+          if (latitude >= 55 && latitude <= 56 && longitude >= 37 && longitude <= 38) {
+            resolve('moscow');
+          } else if (latitude >= 59 && latitude <= 60 && longitude >= 30 && longitude <= 31) {
+            resolve('spb');
+          } else if (latitude >= 43 && latitude <= 45 && longitude >= 39 && longitude <= 41) {
+            resolve('krasnodar');
+          } else {
+            resolve('default');
+          }
+        },
+        () => {
+          resolve('default');
+        },
+        { timeout: 3000 }
+      );
+    });
+  };
+
+  // Сохранение поста офлайн
+  const handleSaveOffline = async () => {
+    if (postType === 'simple' && !body.trim()) {
+      setError('Текст поста обязателен');
+      return;
+    }
+    
+    if (postType === 'guide') {
+      if (!title.trim()) {
+        setError('Заголовок путеводителя обязателен');
+        return;
+      }
+      if (!body.trim()) {
+        setError('Вступление путеводителя обязательно');
+        return;
+      }
+      if (guideSections.length === 0) {
+        setError('Добавьте хотя бы одну секцию');
+        return;
+      }
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      let postBody = body;
+      let track: GeoJSON.Feature<GeoJSON.LineString> | null = null;
+      let hasTrack = false;
+      
+      // Для путеводителя формируем структурированный контент
+      if (postType === 'guide') {
+        const sectionsData = guideSections.map(s => ({
+          title: s.title,
+          content: s.content,
+          hasMap: s.hasMap,
+          routeId: s.routeId,
+          markerId: s.markerId,
+          eventId: s.eventId
+        }));
+        postBody = JSON.stringify({
+          type: 'guide',
+          introduction: body,
+          sections: sectionsData
+        });
+
+        // Извлекаем трек из первой секции с маршрутом
+        const firstRouteSection = guideSections.find(s => s.hasMap && s.routeId);
+        if (firstRouteSection?.routeId) {
+          track = extractTrackFromRoute(firstRouteSection.routeId);
+          hasTrack = track !== null;
+        }
+      } else {
+        // Для простого поста извлекаем трек из крючка маршрута
+        if (hasHook && hookType === 'route' && hookRouteId) {
+          track = extractTrackFromRoute(hookRouteId);
+          hasTrack = track !== null;
+        }
+      }
+
+      // Получаем regionId из геолокации
+      const regionId = await getRegionIdFromGeolocation();
+
+      // Сохраняем в IndexedDB
+      await offlinePostsStorage.addDraft({
+        text: postBody,
+        title: title.trim() || undefined, // Добавляем title, если он есть
+        images: uploadedFiles, // Сохраняем File объекты напрямую
+        track: track,
+        status: 'draft',
+        regionId: regionId,
+        hasImages: uploadedFiles.length > 0,
+        hasTrack: hasTrack
+      });
+
+      alert('Черновик сохранён офлайн! Он будет отправлен автоматически при появлении интернета.');
+      
+      // Запускаем автоматическую отправку, если интернет есть
+      if (navigator.onLine) {
+        const { offlineContentQueue } = await import('../../services/offlineContentQueue');
+        offlineContentQueue.start();
+      }
+      
+      onClose();
+    } catch (e: any) {
+      setError('Не удалось сохранить черновик: ' + (e.message || 'Неизвестная ошибка'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Создание поста
   const handleCreatePost = async () => {
     if (postType === 'simple' && !body.trim()) {
@@ -235,8 +402,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
           const uploadPromises = uploadedFiles.map(async (file) => {
             const formData = new FormData();
             formData.append('image', file);
-            const API_ORIGIN = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_ORIGIN) || 'http://localhost:3002';
-            const response = await fetch(`${API_ORIGIN}/api/upload/image`, {
+            const response = await fetch('/api/upload/image', {
               method: 'POST',
               headers: {
                 'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -253,7 +419,6 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
           const uploadedUrls = await Promise.all(uploadPromises);
           photoUrls = uploadedUrls.filter(url => url !== null) as string[];
         } catch (error) {
-          console.error('Ошибка загрузки фото:', error);
           setError('Не удалось загрузить некоторые фото');
         }
       }
@@ -853,7 +1018,8 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
         </div>
 
         {/* Кнопки */}
-        <div className="flex items-center justify-end gap-3 p-6 border-t bg-gray-50">
+        <div className="flex items-center justify-between gap-3 p-6 border-t bg-gray-50">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setShowPreview(!showPreview)}
@@ -862,29 +1028,41 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
               <FaEye size={14} />
               {showPreview ? 'Скрыть' : 'Показать'} предпросмотр
             </button>
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-          >
-            Отмена
-          </button>
-          <button
-            onClick={handleCreatePost}
+            <button
+              onClick={handleSaveOffline}
               disabled={loading || (postType === 'simple' && !body.trim()) || (postType === 'guide' && (!title.trim() || !body.trim() || guideSections.length === 0))}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {loading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Создание...
-              </>
-            ) : (
-              <>
-                <FaPaperPlane size={14} />
-                Опубликовать
-              </>
-            )}
-          </button>
+              className="flex items-center gap-2 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              title="Сохранить черновик офлайн для отправки позже"
+            >
+              <FaCloud size={14} />
+              Сохранить офлайн
+            </button>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+            >
+              Отмена
+            </button>
+            <button
+              onClick={handleCreatePost}
+              disabled={loading || (postType === 'simple' && !body.trim()) || (postType === 'guide' && (!title.trim() || !body.trim() || guideSections.length === 0))}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {loading ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Создание...
+                </>
+              ) : (
+                <>
+                  <FaPaperPlane size={14} />
+                  Опубликовать
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>

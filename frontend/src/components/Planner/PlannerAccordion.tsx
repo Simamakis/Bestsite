@@ -5,6 +5,7 @@ import { geocodingService, Place } from '../../services/geocodingService';
 import CoordinateInput from './CoordinateInput';
 import ActivePointsList from './ActivePointsList';
 import { RoutePoint } from '../../types/routeBuilder';
+import { GlassAccordion, GlassButton } from '../Glass';
 
 interface RouteSettings {
   transportType: 'driving-car' | 'foot-walking' | 'cycling-regular' | 'driving-hgv' | 'driving-bus' | 'cycling-road' | 'cycling-mountain' | 'cycling-electric' | 'public-transport' | 'motorcycle' | 'scooter';
@@ -413,7 +414,8 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
   };
 
   // Переключение секций аккордеона
-  const toggleSection = (section: keyof typeof openSections) => {
+  const toggleSection = (section: keyof typeof openSections | '') => {
+    if (!section) return;
     setOpenSections(prev => {
       const newState = { ...prev, [section]: !prev[section] };
       // Если закрываем форму поиска, уведомляем родительский компонент
@@ -520,38 +522,14 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
   }).length >= 2;
 
   return (
-    <Wrapper>
-      <AccordionBox>
-        <Header>
-          <span>Настройки маршрута</span>
-          {onClose && (
-            <button 
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-600 hover:text-gray-800 transition-colors"
-              onClick={onClose}
-              title="Закрыть панель настроек"
-            >
-              <FaTimes size={16} />
-            </button>
-          )}
-        </Header>
-        
-        <ScrollableContent>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <ScrollableContent style={{ flex: 1, overflowY: 'auto', padding: '0 24px' }}>
           {/* Точки маршрута */}
-        <AccordionSection
-          $active={openSections.points}
-          onClick={() => toggleSection('points')}
+        <GlassAccordion
+          title="Точки маршрута"
+          defaultOpen={openSections.points}
+          onToggle={(isOpen) => toggleSection(isOpen ? 'points' : '')}
         >
-          <IconBox $active={openSections.points}>
-            <FaMapMarkedAlt />
-          </IconBox>
-          <SectionTitle>Точки маршрута</SectionTitle>
-          <Chevron>
-            {openSections.points ? <FaChevronUp /> : <FaChevronDown />}
-          </Chevron>
-        </AccordionSection>
-        
-        {openSections.points && (
-          <SectionContent>
             {activePoints && activePoints.length > 0 ? (
               <div className="space-y-4">
                 {/* Заголовок с количеством точек */}
@@ -619,25 +597,14 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
                 </div>
               </div>
             )}
-          </SectionContent>
-        )}
+        </GlassAccordion>
 
         {/* Форма поиска адресов */}
-        <AccordionSection
-          $active={openSections.searchForm}
-          onClick={() => toggleSection('searchForm')}
+        <GlassAccordion
+          title="Поиск адресов"
+          defaultOpen={openSections.searchForm}
+          onToggle={(isOpen) => toggleSection(isOpen ? 'searchForm' : '')}
         >
-          <IconBox $active={openSections.searchForm}>
-            <FaSearch />
-          </IconBox>
-          <SectionTitle>Поиск адресов</SectionTitle>
-          <Chevron>
-            {openSections.searchForm ? <FaChevronUp /> : <FaChevronDown />}
-          </Chevron>
-        </AccordionSection>
-        
-        {openSections.searchForm && (
-          <SectionContent>
             <div className="space-y-3">
               {routePoints.map((point, index) => (
                 <div key={point.id} className="relative">
@@ -698,26 +665,14 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
                 Добавить промежуточную точку
               </AddButton>
             </div>
-          </SectionContent>
-        )}
+        </GlassAccordion>
 
         {/* Тип транспорта */}
-      {/* Тип транспорта */}
-        <AccordionSection
-          $active={openSections.transport}
-          onClick={() => toggleSection('transport')}
+        <GlassAccordion
+          title="Тип транспорта"
+          defaultOpen={openSections.transport}
+          onToggle={(isOpen) => toggleSection(isOpen ? 'transport' : '')}
         >
-          <IconBox $active={openSections.transport}>
-            <FaCar />
-          </IconBox>
-          <SectionTitle>Тип транспорта</SectionTitle>
-          <Chevron>
-            {openSections.transport ? <FaChevronUp /> : <FaChevronDown />}
-          </Chevron>
-        </AccordionSection>
-        
-        {openSections.transport && (
-          <SectionContent>
             <div className="space-y-4">
               {/* Основные типы транспорта */}
               <div>
@@ -801,25 +756,14 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
             </Select>
               </div>
             </div>
-          </SectionContent>
-        )}
+        </GlassAccordion>
 
         {/* Информация о маршруте */}
-        <AccordionSection
-          $active={openSections.optimization}
-          onClick={() => toggleSection('optimization')}
+        <GlassAccordion
+          title="Информация о маршруте"
+          defaultOpen={openSections.optimization}
+          onToggle={(isOpen) => toggleSection(isOpen ? 'optimization' : '')}
         >
-          <IconBox $active={openSections.optimization}>
-            <FaRoute />
-          </IconBox>
-          <SectionTitle>Информация о маршруте</SectionTitle>
-          <Chevron>
-            {openSections.optimization ? <FaChevronUp /> : <FaChevronDown />}
-          </Chevron>
-        </AccordionSection>
-        
-        {openSections.optimization && (
-          <SectionContent>
             <div className="text-xs text-gray-600 mb-3">
               <div className="flex items-center gap-2 mb-2">
                 <FaMapMarkedAlt className="text-blue-500" />
@@ -844,25 +788,14 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
               <option value="shortest">📏 Самый короткий</option>
               <option value="balanced">⚖️ Сбалансированный</option>
             </Select>
-          </SectionContent>
-        )}
+        </GlassAccordion>
 
         {/* Временные настройки */}
-        <AccordionSection
-          $active={openSections.time}
-          onClick={() => toggleSection('time')}
+        <GlassAccordion
+          title="Временные настройки"
+          defaultOpen={openSections.time}
+          onToggle={(isOpen) => toggleSection(isOpen ? 'time' : '')}
         >
-          <IconBox $active={openSections.time}>
-            <FaClock />
-          </IconBox>
-          <SectionTitle>Временные настройки</SectionTitle>
-          <Chevron>
-            {openSections.time ? <FaChevronUp /> : <FaChevronDown />}
-          </Chevron>
-        </AccordionSection>
-        
-        {openSections.time && (
-          <SectionContent>
             <div className="text-xs text-gray-600 mb-3">
               <div className="flex items-center gap-2 mb-2">
                 <FaClock className="text-blue-500" />
@@ -873,25 +806,14 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
                 <span>Маршрут: {routePoints.filter(p => p.address.trim()).length}/{routePoints.length} точек</span>
       </div>
     </div>
-          </SectionContent>
-        )}
+        </GlassAccordion>
 
         {/* Дополнительные опции */}
-        <AccordionSection
-          $active={openSections.options}
-          onClick={() => toggleSection('options')}
+        <GlassAccordion
+          title="Дополнительные опции"
+          defaultOpen={openSections.options}
+          onToggle={(isOpen) => toggleSection(isOpen ? 'options' : '')}
         >
-          <IconBox $active={openSections.options}>
-            <FaCog />
-          </IconBox>
-          <SectionTitle>Дополнительные опции</SectionTitle>
-          <Chevron>
-            {openSections.options ? <FaChevronUp /> : <FaChevronDown />}
-          </Chevron>
-        </AccordionSection>
-        
-        {openSections.options && (
-          <SectionContent>
             <Checkbox>
               <input
                 type="checkbox"
@@ -918,12 +840,11 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
               />
               Показать альтернативы
             </Checkbox>
-          </SectionContent>
-        )}
+        </GlassAccordion>
         </ScrollableContent>
 
         {/* Статистика маршрута в реальном времени */}
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border-t border-blue-200 p-4">
+        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border-t border-blue-200 p-4" style={{ flexShrink: 0 }}>
           <div className="text-center">
             <div className="flex items-center justify-center space-x-4 mb-2">
               <div className="flex items-center space-x-1">
@@ -967,7 +888,6 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
             </div>
           </div>
         </div>
-      </AccordionBox>
       
       {/* Модальные окна */}
       {showCoordinateInput && (
@@ -982,7 +902,7 @@ const PlannerAccordion: React.FC<PlannerAccordionProps> = ({
           onClose={() => setShowCoordinateInput(false)}
         />
       )}
-    </Wrapper>
+    </div>
   );
 };
 

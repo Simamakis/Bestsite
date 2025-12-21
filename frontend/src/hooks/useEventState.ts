@@ -31,6 +31,52 @@ export const useEventState = () => {
     setError(null);
     
     try {
+      // Проверяем, является ли пользователь админом
+      let isAdmin = false;
+      try {
+        const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+        if (userStr) {
+          const user = JSON.parse(userStr);
+          isAdmin = user?.role === 'admin';
+        }
+      } catch (e) {
+        // Игнорируем ошибку парсинга
+      }
+
+      // Для не-админов сохраняем локально на модерацию
+      if (!isAdmin && user) {
+        const { savePendingContent } = await import('../services/localModerationStorage');
+        const { analyzeContentWithAI } = await import('../services/aiModerationService');
+        
+        const pendingId = `pending_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        const authorName = user?.username || user?.email || 'Пользователь';
+        const authorId = user?.id;
+
+        // Сохраняем локально
+        savePendingContent({
+          id: pendingId,
+          type: 'event',
+          data: eventData,
+          created_at: new Date().toISOString(),
+          author_id: authorId,
+          author_name: authorName,
+        });
+
+        // Запускаем ИИ-анализ асинхронно
+        analyzeContentWithAI('event', pendingId, eventData).catch(err => 
+          console.error('Ошибка ИИ-анализа события:', err)
+        );
+
+        // Возвращаем событие с флагом "на модерации"
+        return {
+          ...eventData,
+          id: pendingId,
+          status: 'pending',
+          is_pending: true,
+        } as EventType;
+      }
+
+      // Для админов сохраняем сразу в БД
       const response = await apiClient.post('/events', eventData);
       const createdEvent = response.data;
       
@@ -54,7 +100,7 @@ export const useEventState = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   const updateEvent = useCallback(async (eventId: string, updates: Partial<EventType>) => {
     setLoading(true);

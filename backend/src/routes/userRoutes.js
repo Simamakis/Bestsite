@@ -21,6 +21,7 @@ router.post('/confirm-password-reset', confirmPasswordReset);
 // Защищенные маршруты с валидацией
 router.get('/profile', authenticateToken, getProfile);
 router.put('/profile', authenticateToken, validateProfileUpdate, updateProfile);
+router.patch('/profile', authenticateToken, updateProfile); // PATCH для частичного обновления (например, analytics_opt_out)
 router.put('/avatar', authenticateToken, updateAvatar);
 
 export default router;

@@ -255,6 +255,22 @@
   transform: none;
 }
 
+/* ===== ГОРИЗОНТАЛЬНЫЙ БЛОК НАСТРОЕК КАЛЕНДАРЯ ===== */
+.calendar-actions-horizontal {
+  padding: 12px 20px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  /* Белый фон блока */
+  background: rgba(255, 255, 255, 0.98) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
 
 
 /* ===== ВЫДВИГАЮЩИЕСЯ ПАНЕЛИ (СТАРЫЕ СТИЛИ - ОСТАВЛЯЕМ ДЛЯ ОБРАТНОЙ СОВМЕСТИМОСТИ) ===== */
@@ -286,6 +302,366 @@
 .page-slide-panel:hover {
   /* Явно не открываем при hover */
   cursor: pointer;
+}
+
+.page-slide-panel.dark-glass {
+  /* Тёмное матовое стекло (осветлён на 4 оттенка для лучшей прозрачности, как у блока кнопок) */
+  background: linear-gradient(135deg, rgba(34, 38, 48, 0.85), rgba(46, 52, 68, 0.82));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 25px 50px rgba(5, 8, 15, 0.5), 0 8px 20px rgba(10, 14, 25, 0.35);
+  color: #f1f5f9;
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+.page-slide-panel.dark-glass .page-slide-panel-content {
+  background: transparent;
+  color: inherit;
+}
+
+.page-slide-panel.dark-glass .page-slide-panel-header {
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  color: inherit;
+}
+
+.page-slide-panel.dark-glass .page-slide-panel-header h2 {
+  color: inherit;
+}
+
+.page-slide-panel.dark-glass .page-slide-panel-close {
+  color: rgba(255, 255, 255, 0.82);
+  border-radius: 8px;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.page-slide-panel.dark-glass .page-slide-panel-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+/* Стили для панелей календаря с GlassPanel - ПРОЗРАЧНОЕ стекло как в map.tsx и planner.tsx */
+.calendar-panel.glass-panel {
+  /* Унифицированные размеры как на planner.tsx */
+  width: 400px;
+  
+  /* Fallback для старых браузеров */
+  background: rgba(255, 255, 255, 0.1) !important;
+  
+  /* Стеклянный эффект - точно как в MapActionButtons */
+  backdrop-filter: blur(10px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(180%) !important;
+  
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  
+  /* Градиент для читаемости - ПРОЗРАЧНЫЙ */
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.05) 100%
+  ) !important;
+}
+
+.calendar-panel .glass-panel-content {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: #000000; /* Строго чёрный текст */
+  font-size: 16px; /* Крупный текст как на map.tsx */
+}
+
+.calendar-panel-content {
+  color: #000000 !important; /* Строго чёрный текст */
+  font-size: 16px; /* Крупный текст */
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* Заменяем все белые фоны на матовое стекло */
+.calendar-panel .bg-white,
+.calendar-panel [class*="bg-white"] {
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-radius: 8px !important;
+}
+
+.calendar-panel .bg-\\[\\#f4f4f4\\],
+.calendar-panel [class*="bg-[#f4f4f4]"] {
+  background: rgba(255, 255, 255, 0.15) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border-radius: 8px !important;
+}
+
+/* Стили для аккордеонов - матовое стекло */
+.calendar-panel button[class*="px-4"] {
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: #000000 !important;
+  font-size: 16px !important;
+  font-weight: 600;
+  transition: all 0.3s ease !important;
+}
+
+.calendar-panel button[class*="px-4"]:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+/* Стили для контента аккордеонов */
+.calendar-panel [class*="border-t"] {
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border-top: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  border-radius: 0 0 12px 12px !important;
+}
+
+/* Стили для всех текстов - строго чёрный и крупный */
+.calendar-panel label,
+.calendar-panel span,
+.calendar-panel div,
+.calendar-panel p,
+.calendar-panel input,
+.calendar-panel textarea,
+.calendar-panel select {
+  color: #000000 !important;
+  font-size: 16px !important;
+}
+
+.calendar-panel label {
+  font-weight: 600;
+}
+
+.calendar-panel input,
+.calendar-panel textarea,
+.calendar-panel select {
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #000000 !important;
+  font-size: 16px !important;
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  transition: all 0.3s ease !important;
+}
+
+.calendar-panel input:focus,
+.calendar-panel textarea:focus,
+.calendar-panel select:focus {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1) !important;
+}
+
+.calendar-panel input::placeholder,
+.calendar-panel textarea::placeholder {
+  color: rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Стили для SmartEventSearch внутри GlassPanel */
+.calendar-panel .glass-panel-content > div[class*="Wrapper"] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  color: #000000 !important;
+  font-size: 16px !important;
+}
+
+.calendar-panel .glass-panel-content > div[class*="Wrapper"] > div[class*="Header"] {
+  display: none !important; /* Скрываем заголовок SmartEventSearch, так как используем GlassHeader */
+}
+
+/* Стили для кнопок в панелях календаря - применяем стили GlassButton */
+.calendar-panel button:not(.glass-panel-close):not(.calendar-panel-close):not([class*="px-4"]) {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border-radius: 12px;
+  padding: 12px 24px;
+  color: #000000 !important;
+  font-size: 16px !important;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.calendar-panel button:not(.glass-panel-close):not(.calendar-panel-close):not([class*="px-4"]):hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.6);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: scale(1.05);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* Стили для панели легенды */
+.calendar-legend-panel.glass-panel {
+  width: 300px;
+}
+
+.calendar-legend-panel .glass-panel-content {
+  color: #000000 !important;
+  font-size: 16px !important;
+}
+
+.calendar-legend-panel h3 {
+  color: #000000 !important;
+  font-size: 18px !important;
+  font-weight: 700;
+}
+
+/* Стеклянные кнопки для календаря - как в MapActionButtons */
+.calendar-glass-button {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  color: rgba(0, 0, 0, 0.8);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.calendar-glass-button:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+}
+
+.calendar-glass-button:active {
+  transform: translateY(0);
+}
+
+.calendar-glass-button-primary {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.calendar-glass-button-primary:hover {
+  background: rgba(59, 130, 246, 0.3);
+  border-color: rgba(59, 130, 246, 0.5);
+}
+
+.calendar-glass-button-success {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.calendar-glass-button-success:hover {
+  background: rgba(16, 185, 129, 0.3);
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
+.calendar-glass-button-secondary {
+  background: rgba(107, 114, 128, 0.2);
+  border-color: rgba(107, 114, 128, 0.4);
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.calendar-glass-button-secondary:hover {
+  background: rgba(107, 114, 128, 0.3);
+  border-color: rgba(107, 114, 128, 0.5);
+}
+
+/* Кнопки аккордеона в форме создания события - точно как GlassButton */
+.calendar-accordion-button {
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(180%) !important;
+  border-radius: 12px !important;
+  color: rgba(0, 0, 0, 0.8) !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  margin-bottom: 4px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+}
+
+.calendar-accordion-button:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  transform: scale(1.02) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2) !important;
+}
+
+.calendar-panel button[class*="px-4"] {
+  background: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: #000000 !important;
+  font-size: 16px !important;
+  font-weight: 600;
+  transition: all 0.3s ease !important;
+}
+
+.calendar-panel button[class*="px-4"]:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+.calendar-legend-panel span {
+  color: #000000 !important;
+  font-size: 16px !important;
+}
+
+/* Футер с кнопками - матовое стекло */
+.calendar-panel [class*="bg-\\[\\#dadada\\]"] {
+  background: rgba(255, 255, 255, 0.5) !important;
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border-top: 1px solid rgba(255, 255, 255, 0.3) !important;
+}
+
+.calendar-panel-header {
+  padding: 0.85rem 1.2rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 20px 20px 0 0;
+}
+
+.calendar-panel-header h2 {
+  color: #f8fafc;
+}
+
+.calendar-panel-close {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.calendar-panel-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
 }
 
 .page-slide-panel.left {
