@@ -1,5 +1,5 @@
 import pool from './db.js';
-import { generateToken } from './src/utils/jwt.js';
+// SONAR-AUTO-FIX (javascript:S1128): original: import { generateToken } from './src/utils/jwt.js';
 
 async function testRouteCoordinates() {
   try {
@@ -133,3 +133,4 @@ async function testRouteCoordinates() {
 }
 
 testRouteCoordinates();
+

@@ -72,7 +72,7 @@ class InternationalParser {
   }
 
   async selectCountryToParse() {
-    const progress = await this.loadProgress();
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const progress = await this.loadProgress();
     
     const countries = Object.values(internationalCitiesConfig.countries);
     const countryChoices = countries.map(country => ({
@@ -390,3 +390,5 @@ if (require.main === module) {
 }
 
 module.exports = InternationalParser;
+
+

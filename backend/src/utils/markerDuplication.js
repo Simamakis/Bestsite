@@ -74,7 +74,7 @@ function levenshteinDistance(str1, str2) {
 export async function checkForDuplicateMarkers(lat, lng, title, options = {}) {
   const {
     radius = 100, // радиус поиска в метрах
-    similarityThreshold = 0.6, // порог схожести названий (0-1)
+// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original:     similarityThreshold = 0.6, // порог схожести названий (0-1)
     excludeMarkerId = null, // исключить метку из поиска (для редактирования)
     category = null // категория метки
   } = options;
@@ -519,3 +519,5 @@ export async function checkUserCanCreateMarker(userId, lat, lng) {
     };
   }
 }
+
+

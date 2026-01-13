@@ -1,5 +1,5 @@
 import axios from 'axios';
-import crypto from 'crypto';
+// SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: import crypto from 'crypto';
 
 class SMSService {
   constructor() {
@@ -93,3 +93,5 @@ class SMSService {
 }
 
 export default new SMSService();
+
+

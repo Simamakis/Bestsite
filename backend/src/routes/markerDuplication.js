@@ -195,7 +195,7 @@ router.get('/markers/user-limits/:userId', authenticateToken, async (req, res) =
  */
 router.post('/markers/validate-creation', authenticateToken, async (req, res) => {
   try {
-    const { latitude, longitude, title, category, description } = req.body;
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const { latitude, longitude, title, category, description } = req.body;
     const userId = req.user.id;
 
     // Базовая валидация
@@ -313,3 +313,5 @@ router.post('/markers/validate-creation', authenticateToken, async (req, res) =>
 });
 
 export default router;
+
+

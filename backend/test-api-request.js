@@ -5,7 +5,7 @@ async function testAPIRequest() {
     console.log('🔍 Тестируем API запрос создания маршрута...\n');
 
     // Генерируем токен
-    const testUserId = 'c0421a84-8760-42bb-8b7c-72f4ed1e2e1b';
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const testUserId = 'c0421a84-8760-42bb-8b7c-72f4ed1e2e1b';
     const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImMwNDIxYTg0LTg3NjAtNDJiYi04YjdjLTcyZjRlZDFlMmUxYiIsInVzZXJJZCI6ImMwNDIxYTg0LTg3NjAtNDJiYi04YjdjLTcyZjRlZDFlMmUxYiIsInJvbGUiOiJyZWdpc3RlcmVkIiwiaWF0IjoxNzYwMTE3MzkzLCJleHAiOjE3NjA3MjIxOTN9.khpRTaDr7C6QC2Sf2tjtSe0DKFRhmy2OjsTjUiYwW3E';
 
     const routeData = {
@@ -101,3 +101,4 @@ async function testAPIRequest() {
 }
 
 testAPIRequest();
+

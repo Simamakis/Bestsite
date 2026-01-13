@@ -31,21 +31,21 @@ async function checkMarkerIntegrity() {
     `);
     
     // Группируем по creator_id
-    const nullCreatorMarkers = result.rows.filter(m => m.creator_id === null);
-    const notNullCreatorMarkers = result.rows.filter(m => m.creator_id !== null);
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const nullCreatorMarkers = result.rows.filter(m => m.creator_id === null);
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const notNullCreatorMarkers = result.rows.filter(m => m.creator_id !== null);
     
     // Проверяем координаты
-    const validCoordsMarkers = result.rows.filter(m => m.coord_status === 'Valid coords');
-    const invalidCoordsMarkers = result.rows.filter(m => m.coord_status !== 'Valid coords');
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const validCoordsMarkers = result.rows.filter(m => m.coord_status === 'Valid coords');
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const invalidCoordsMarkers = result.rows.filter(m => m.coord_status !== 'Valid coords');
     
     // Проверяем диапазон координат
-    const validRangeMarkers = result.rows.filter(m => m.coord_range_status === 'Valid coord range');
-    const invalidRangeMarkers = result.rows.filter(m => m.coord_range_status !== 'Valid coord range');
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const validRangeMarkers = result.rows.filter(m => m.coord_range_status === 'Valid coord range');
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const invalidRangeMarkers = result.rows.filter(m => m.coord_range_status !== 'Valid coord range');
     
     // Детальный анализ каждого маркера
     result.rows.forEach((marker, index) => {
-      const creatorInfo = marker.creator_id ? `UUID: ${marker.creator_id}` : 'NULL';
-      const coordInfo = `${marker.latitude}, ${marker.longitude}`;
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const creatorInfo = marker.creator_id ? `UUID: ${marker.creator_id}` : 'NULL';
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const coordInfo = `${marker.latitude}, ${marker.longitude}`;
       });
     
     // Проверяем, есть ли маркеры с проблемами
@@ -67,3 +67,5 @@ async function checkMarkerIntegrity() {
 }
 
 checkMarkerIntegrity();
+
+

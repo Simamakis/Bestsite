@@ -32,7 +32,7 @@ async function updateUserPassword() {
 
     if (result.rows.length === 0) {
       } else {
-      const user = result.rows[0];
+// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:       const user = result.rows[0];
       }
 
     client.release();
@@ -44,3 +44,4 @@ async function updateUserPassword() {
 }
 
 updateUserPassword(); 
+

@@ -1,4 +1,4 @@
-import pool from './db.js';
+// SONAR-AUTO-FIX (javascript:S1128): original: import pool from './db.js';
 import { createEvent } from './src/controllers/eventController.js';
 
 async function testCreateEventDirect() {
@@ -94,3 +94,4 @@ import('./db.js').then(db => {
 }).catch(error => {
   console.error('Ошибка подключения к БД:', error.message);
 });
+

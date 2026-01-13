@@ -1,5 +1,5 @@
 import express from 'express';
-import pool from '../database/config.js';
+// SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: import pool from '../database/config.js';
 import fetch from 'node-fetch';
 
 const router = express.Router();
@@ -170,3 +170,5 @@ router.get('/places/nearby', async (req, res) => {
 });
 
 export default router;
+
+

@@ -1,12 +1,12 @@
 import pool from './db.js';
-import { generateToken } from './src/utils/jwt.js';
+// SONAR-AUTO-FIX (javascript:S1128): original: import { generateToken } from './src/utils/jwt.js';
 
 async function testCreateRouteAPI() {
   try {
     console.log('🔍 Тестируем создание маршрута через API...\n');
 
     const testUserId = 'c0421a84-8760-42bb-8b7c-72f4ed1e2e1b';
-    const token = generateToken(testUserId, 'registered');
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const token = generateToken(testUserId, 'registered');
     console.log('✅ Токен сгенерирован');
 
     // Получаем существующие маркеры
@@ -164,3 +164,5 @@ async function testCreateRouteAPI() {
 }
 
 testCreateRouteAPI();
+
+

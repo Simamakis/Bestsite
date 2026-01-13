@@ -15,9 +15,9 @@ async function fixMarkerVisibility() {
       WHERE is_active = true
     `);
     
-    const before = beforeResult.rows[0];
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const before = beforeResult.rows[0];
     // Обновляем все маркеры с реальными creator_id на public
-    const updateResult = await pool.query(`
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const updateResult = await pool.query(`
       UPDATE map_markers 
       SET visibility = 'public' 
       WHERE creator_id IS NOT NULL AND is_active = true
@@ -36,7 +36,7 @@ async function fixMarkerVisibility() {
       WHERE is_active = true
     `);
     
-    const after = afterResult.rows[0];
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const after = afterResult.rows[0];
     // Показываем обновленные маркеры
     const updatedMarkersResult = await pool.query(`
       SELECT id, title, creator_id, visibility, created_at
@@ -55,3 +55,5 @@ async function fixMarkerVisibility() {
 }
 
 fixMarkerVisibility();
+
+

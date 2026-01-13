@@ -1,4 +1,4 @@
-import pool from '../../db.js';
+// SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: import pool from '../../db.js';
 
 /**
  * Получить все активные глобальные цели
@@ -83,7 +83,7 @@ export const getGlobalGoals = async (req, res) => {
  */
 export const updateGlobalGoalProgress = async (req, res) => {
   try {
-    const { goalId, actionType, amount = 1 } = req.body;
+// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const { goalId, actionType, amount = 1 } = req.body;
 
     if (!goalId || !actionType) {
       return res.status(400).json({ error: 'goalId and actionType required' });
@@ -122,4 +122,6 @@ export const getGlobalGoalsStats = async (req, res) => {
     res.status(500).json({ error: 'Failed to get global goals stats' });
   }
 };
+
+
 

@@ -2,7 +2,7 @@
 import express from 'express';
 const router = express.Router();
 import chatController from '../controllers/chatController.js';
-import { authenticateToken } from '../middleware/auth.js';
+// SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: import { authenticateToken } from '../middleware/auth.js';
 import { Pool } from 'pg';
 import databaseConfig from '../../database.config.simple.cjs';
 
@@ -104,3 +104,5 @@ router.get('/rooms', async (req, res) => {
 });
 
 export default router;
+
+

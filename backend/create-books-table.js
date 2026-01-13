@@ -22,8 +22,8 @@ async function createBooksTable() {
     await client.query(sqlScript);
     
     // Проверяем результат
-    const booksCount = await client.query('SELECT COUNT(*) FROM books');
-    const blogsWithBooks = await client.query('SELECT COUNT(*) FROM blog_posts WHERE book_id IS NOT NULL');
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const booksCount = await client.query('SELECT COUNT(*) FROM books');
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const blogsWithBooks = await client.query('SELECT COUNT(*) FROM blog_posts WHERE book_id IS NOT NULL');
     
     } catch (error) {
     throw error;
@@ -40,4 +40,6 @@ createBooksTable()
   .catch((error) => {
     process.exit(1);
   });
+
+
 

@@ -30,7 +30,7 @@ function findFiles(dir, extensions) {
 function removeConsoleLogs(filePath) {
   try {
     let content = fs.readFileSync(filePath, 'utf8');
-    let originalContent = content;
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     let originalContent = content;
     
     // Удаляем различные типы console.log, но оставляем критические ошибки
     const patterns = [
@@ -120,3 +120,5 @@ function main() {
 
 // Запуск
 main();
+
+

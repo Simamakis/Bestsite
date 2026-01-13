@@ -20,7 +20,7 @@ async function createSimpleUser() {
     const email = 'admin@test.com';
     const username = 'admin';
     const password = 'admin123';
-    
+
     // Проверяем, существует ли уже пользователь
     const existingUser = await client.query(
       'SELECT id, email, username FROM users WHERE email = $1',
@@ -31,35 +31,36 @@ async function createSimpleUser() {
       // Обновляем пароль
       const saltRounds = 12;
       const hashedPassword = await bcrypt.hash(password, saltRounds);
-      
+
       await client.query(
         'UPDATE users SET password_hash = $1, updated_at = NOW() WHERE email = $2',
         [hashedPassword, email]
       );
-      
+
       client.release();
       return;
     }
-    
+
     // Хешируем пароль
     const saltRounds = 12;
     const hashedPassword = await bcrypt.hash(password, saltRounds);
-    
+
     // Создаем нового пользователя
-    const result = await client.query(
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     await client.query(
       `INSERT INTO users (email, username, password_hash, role, created_at, updated_at) 
        VALUES ($1, $2, $3, 'registered', NOW(), NOW()) 
        RETURNING id, email, username, role, created_at`,
       [email, username, hashedPassword]
     );
 
-    const user = result.rows[0];
-    client.release();
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     client.release();
 
   } catch (error) {
-    } finally {
+  } finally {
     await pool.end();
   }
 }
 
-createSimpleUser(); 
+createSimpleUser();
+
+

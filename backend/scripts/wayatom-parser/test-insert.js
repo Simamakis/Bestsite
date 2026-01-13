@@ -3,7 +3,7 @@ const pool = require('./config/database');
 async function testInsert() {
   try {
     // Простейший тест - только обязательные поля
-    const result = await pool.query(`
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const result = await pool.query(`
       INSERT INTO map_markers (title, latitude, longitude, category, marker_type) 
       VALUES ($1, $2, $3, $4, $5) 
       RETURNING id
@@ -26,7 +26,7 @@ testInsert();
 async function testInsert() {
   try {
     // Простейший тест - только обязательные поля
-    const result = await pool.query(`
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const result = await pool.query(`
       INSERT INTO map_markers (title, latitude, longitude, category, marker_type) 
       VALUES ($1, $2, $3, $4, $5) 
       RETURNING id
@@ -45,4 +45,5 @@ async function testInsert() {
 }
 
 testInsert();
+
 

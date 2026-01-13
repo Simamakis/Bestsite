@@ -1,6 +1,6 @@
 import { WebSocketServer } from 'ws';
 import { createServer } from 'http';
-import jwt from 'jsonwebtoken';
+// SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: import jwt from 'jsonwebtoken';
 import { Pool } from 'pg';
 import databaseConfig from './database.config.simple.cjs';
 
@@ -56,3 +56,5 @@ process.on('SIGINT', () => {
   pool.end();
   process.exit(0);
 });
+
+

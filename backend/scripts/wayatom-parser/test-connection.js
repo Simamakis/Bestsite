@@ -6,7 +6,7 @@ async function testConnection() {
     // Тестируем подключение
     const client = await pool.connect();
     // Проверяем таблицу map_markers
-    const result = await client.query('SELECT COUNT(*) as count FROM map_markers');
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const result = await client.query('SELECT COUNT(*) as count FROM map_markers');
     // Проверяем структуру таблицы
     const structureResult = await client.query(`
       SELECT column_name, data_type 

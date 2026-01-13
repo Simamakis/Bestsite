@@ -14,7 +14,7 @@ async function checkActivityReadStatus() {
     }
     
     // Проверяем количество записей
-    const countResult = await pool.query('SELECT COUNT(*) as count FROM activity_read_status');
+// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     const countResult = await pool.query('SELECT COUNT(*) as count FROM activity_read_status');
     // Проверяем структуру таблицы
     const structureResult = await pool.query(`
       SELECT column_name, data_type 
@@ -33,4 +33,6 @@ async function checkActivityReadStatus() {
 }
 
 checkActivityReadStatus();
+
+
 

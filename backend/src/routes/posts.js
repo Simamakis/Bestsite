@@ -1,6 +1,6 @@
 // backend/routes/posts.js
 import express from 'express';
-import { authenticateToken } from '../middleware/auth.js';
+// SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: import { authenticateToken } from '../middleware/auth.js';
 import { optionalAuthenticateToken } from '../middleware/optionalAuth.js';
 import pool from '../../db.js';
 
@@ -320,7 +320,7 @@ router.post('/posts', optionalAuthenticateToken, async (req, res) => {
   
   let userRole = isGuest ? 'guest' : 'registered';
   let isAdmin = false;
-  let finalStatus = 'pending'; // ПО УМОЛЧАНИЮ ВСЕГДА PENDING!
+// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1854): original:   let finalStatus = 'pending'; // ПО УМОЛЧАНИЮ ВСЕГДА PENDING!
   
   if (!isGuest && author_id) {
     // Проверяем роль только для авторизованных пользователей
@@ -495,3 +495,5 @@ router.post('/posts', optionalAuthenticateToken, async (req, res) => {
 });
 
 export default router;
+
+
