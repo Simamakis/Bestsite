@@ -210,6 +210,36 @@ export const XP_SOURCES: Record<XPSource, XPSourceConfig> = {
     category: 'achievement',
     requiresModeration: false,
   },
+
+  // === GPS ТРЕКИ ===
+  gps_track_recorded: {
+    id: 'gps_track_recorded',
+    name: 'Запись GPS-трека',
+    description: 'Запись GPS-трека пользователем',
+    baseAmount: 40,
+    category: 'activity',
+    requiresModeration: false,
+    cooldown: 60 * 5, // 5 минут
+    dailyLimit: 5,
+  },
+
+  gps_track_long: {
+    id: 'gps_track_long',
+    name: 'Длинный GPS-трек',
+    description: 'Бонус за трек >5 км',
+    baseAmount: 20,
+    category: 'activity',
+    requiresModeration: false,
+  },
+
+  gps_track_exported: {
+    id: 'gps_track_exported',
+    name: 'Экспорт трека',
+    description: 'Бонус за экспорт трека в GPX/KML',
+    baseAmount: 10,
+    category: 'activity',
+    requiresModeration: false,
+  },
   
   // === СТРИК ===
   streak_bonus: {

@@ -1,0 +1,41 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "🎯 SonarQube: Настройка системы",
+      "type": "powershell",
+      "request": "launch",
+      "script": "${workspaceFolder}/scripts/setup.ps1",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "🔄 SonarQube: Получить проблемы",
+      "type": "powershell",
+      "request": "launch",
+      "script": "${workspaceFolder}/scripts/get-sonar-issues.ps1",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "🔧 SonarQube: Исправить задачу",
+      "type": "powershell",
+      "request": "launch",
+      "script": "${workspaceFolder}/scripts/fix-helper.ps1",
+      "args": ["-taskNumber", "${input:taskNumber}"],
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "🚀 SonarQube: Полный запуск",
+      "type": "powershell",
+      "request": "launch",
+      "script": "${workspaceFolder}/start_all.ps1",
+      "cwd": "${workspaceFolder}"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "taskNumber",
+      "type": "promptString",
+      "description": "Введите номер задачи (1, 2, 3...)"
+    }
+  ]
+}

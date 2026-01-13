@@ -1,0 +1,710 @@
+import type {
+  MapContext,
+  MapFacadeDependencies,
+  IMapRenderer,
+  GeoPoint,
+  UnifiedMarker,
+  PersistedRoute,
+  TrackedRoute,
+  CalendarEvent,
+  FavoriteItem,
+  MapMarker,
+  Route,
+  RouteStats,
+  Bounds,
+  MapAnalyticsEvent,
+  MapActionButton,
+  DraftPost,
+  DraftMarker,
+  DraftRoute,
+  DraftEvent,
+  DateRange,
+} from './IMapRenderer';
+
+// Адаптеры карт (каноничные расположения)
+import { OSMMapRenderer } from './adapters/OSMMapRenderer';
+import { YandexPlannerRenderer } from './adapters/YandexPlannerRenderer';
+import { MarbleGLRenderer } from './adapters/MarbleGLRenderer';
+import { OfflineOSMRenderer } from './adapters/OfflineOSMRenderer';
+
+// Попытка импортировать утилиту категорий — если модуль недоступен при сборке,
+// используем локальный fallback, который будет заменён реальной реализацией позже.
+let getCategoryByKey: (key: string | undefined) => { id: string; color?: string; icon?: string } = (k) => ({ id: k || 'other', color: '#3B82F6', icon: 'map-pin' });
+try {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const mc = require('../../constants/markerCategories');
+  if (mc && mc.getCategoryByKey) getCategoryByKey = mc.getCategoryByKey;
+} catch (e) {
+  // fallback already defined
+}
+
+export class MapContextFacade {
+  private activeContext: MapContext = 'osm';
+  private isOnline = true;
+  private currentRenderer: IMapRenderer | null = null;
+  // Event handler registries
+  private clickHandlers: Array<(latLng: [number, number]) => void> = [];
+  private routeGeometryHandlers: Array<(coords: Array<[number, number]>) => void> = [];
+
+  private splitScreenState = {
+    left: 'osm' as MapContext | 'calendar',
+    right: null as MapContext | 'planner' | null,
+  };
+
+  // GPS-трекинг
+  private trackingActive = false;
+  private trackingPoints: GeoPoint[] = [];
+  private trackingStartTime: Date | null = null;
+  private trackingPaused = false;
+  private trackingPausedTime = 0;
+  private geoLocationWatchId: number | null = null;
+
+  // Зависимости (DI)
+  private readonly deps: MapFacadeDependencies;
+  // Буфер для внешних меток, пока рендерер не инициализирован
+  private pendingExternalMarkers: any[] = [];
+
+  constructor(dependencies: MapFacadeDependencies) {
+    this.deps = dependencies;
+    // Ensure INTERNAL object exists and provide reactive externalMarkers early
+    try {
+      (this as any).INTERNAL = (this as any).INTERNAL || {};
+      const internalObj = (this as any).INTERNAL;
+      if (!Object.prototype.hasOwnProperty.call(internalObj, 'externalMarkers')) {
+        let _externalMarkers: any = internalObj.externalMarkers;
+        Object.defineProperty(internalObj, 'externalMarkers', {
+          configurable: true,
+          enumerable: true,
+          get: () => _externalMarkers,
+          set: (val: any) => {
+            _externalMarkers = val;
+            try {
+              const toUnified = (m: any) => ({ id: m.id || crypto.randomUUID(), coordinates: { lat: m.lat ?? m.latitude, lon: m.lon ?? m.longitude }, title: m.title || m.name });
+              const arr = Array.isArray(val) ? val.map(toUnified) : [];
+              if (this.currentRenderer && this.currentRenderer.renderMarkers) {
+                this.currentRenderer.renderMarkers(arr);
+              } else {
+                this.pendingExternalMarkers = arr;
+              }
+            } catch (e) { /* ignore */ }
+          }
+        });
+      }
+    } catch (e) { /* ignore */ }
+
+    this.switchToRenderer(this.activeContext);
+  }
+
+  setActiveContext(context: MapContext): void {
+    if (this.activeContext === context) return;
+    const prev = this.activeContext;
+    this.activeContext = context;
+    this.switchToRenderer(context);
+    this.trackMapEvent({
+      action: 'context_switch',
+      from: prev,
+      to: context,
+    });
+  }
+
+  setOnlineMode(isOnline: boolean): void {
+    if (this.isOnline === isOnline) return;
+    this.isOnline = isOnline;
+    this.switchToRenderer(this.activeContext);
+  }
+
+  isOfflineCapable(): boolean {
+    return this.deps.accessControlService.isPremium() && this.hasDownloadedRegions();
+  }
+
+  private hasDownloadedRegions(): boolean {
+    return this.deps.storageService.getDownloadedRegions().length > 0;
+  }
+
+  private switchToRenderer(context: MapContext): void {
+    this.currentRenderer?.destroy();
+
+    if (!this.isOnline && context === 'offline') {
+      if (this.isOfflineCapable()) {
+        this.currentRenderer = new OfflineOSMRenderer();
+      }
+      return;
+    }
+
+    if (!this.isOnline) return;
+
+    switch (context) {
+      case 'osm':
+        this.currentRenderer = new OSMMapRenderer();
+        break;
+      case 'planner':
+        this.currentRenderer = new YandexPlannerRenderer();
+        break;
+      case 'posts':
+        this.currentRenderer = new MarbleGLRenderer();
+        break;
+      case 'offline':
+        if (this.isOfflineCapable()) {
+          this.currentRenderer = new OfflineOSMRenderer();
+        }
+        break;
+      default:
+        this.currentRenderer = null;
+    }
+
+    // If renderer provides event hooks, bind existing handlers
+    try {
+      if (this.currentRenderer) {
+        const r = this.currentRenderer as any;
+        if (r.onClick && this.clickHandlers.length > 0) {
+          // bind a forwarder so renderer events call facade handlers
+          r.onClick((coords: [number, number]) => {
+            this.clickHandlers.forEach(h => {
+              try { h(coords); } catch (e) { /* ignore */ }
+            });
+          });
+        }
+
+        if (r.onRouteGeometry && this.routeGeometryHandlers.length > 0) {
+          r.onRouteGeometry((coords: Array<[number, number]>) => {
+            this.routeGeometryHandlers.forEach(h => {
+              try { h(coords); } catch (e) { /* ignore */ }
+            });
+          });
+        }
+      }
+    } catch (e) {
+      // ignore binding errors
+    }
+  }
+
+  addToFavorites(item: UnifiedMarker | PersistedRoute | { id: string; coordinates: GeoPoint; type: 'event' }): void {
+    this.deps.storageService.addToFavorites?.(item as any);
+    this.trackMapEvent({ action: 'favorite_added', context: this.activeContext, coordinates: (item as any).coordinates });
+  }
+
+  getFavorites(): FavoriteItem[] {
+    return this.deps.storageService.getFavorites?.() ?? [];
+  }
+
+  removeFromFavorites(itemId: string): void {
+    this.deps.storageService.removeFromFavorites?.(itemId);
+  }
+
+  async createPost(draft: DraftPost): Promise<void> {
+    if (!this.isOnline) {
+      await this.deps.offlineContentQueue.saveDraft?.('post', draft);
+      return;
+    }
+    await this.deps.moderationService.submitPost?.(draft);
+    this.registerGamifiedAction('create_post', { hasPhoto: !!draft.photos?.length });
+    this.deps.activityService.recordActivity?.({
+      type: 'post_created',
+      metadata: { coordinates: draft.coordinates },
+    });
+  }
+
+  async attachGeoToPost(postId: string, coordinates: GeoPoint): Promise<void> {
+    this.trackMapEvent({ action: 'geo_attached', context: this.activeContext, coordinates });
+  }
+
+  async syncPendingPosts(): Promise<void> {
+    await this.deps.offlineContentQueue.syncPosts?.();
+  }
+
+  async planRoute(waypoints: GeoPoint[]): Promise<PersistedRoute> {
+    if (this.activeContext !== 'planner' || !this.isOnline) {
+      throw new Error('Route planning is only available in PLANNER context and online');
+    }
+    const route = await (this.currentRenderer as unknown as any).planRoute(waypoints);
+    this.saveRoute(route);
+    return route;
+  }
+
+  displayRoute(route: PersistedRoute): void {
+    this.currentRenderer?.renderRoute(route);
+  }
+
+  saveRoute(route: PersistedRoute): void {
+    this.deps.storageService.saveRoute?.(route);
+  }
+
+  startTracking(): void {
+    if (!this.deps.accessControlService.isPremium()) {
+      throw new Error('GPS tracking is premium-only');
+    }
+    if (this.trackingActive) return;
+
+    this.trackingActive = true;
+    this.trackingPoints = [];
+    this.trackingStartTime = new Date();
+    this.trackingPaused = false;
+
+    if (!('geolocation' in navigator)) {
+      throw new Error('Geolocation API not available');
+    }
+
+    this.geoLocationWatchId = navigator.geolocation.watchPosition(
+      (pos) => this.handlePosition(pos),
+      (err) => {
+        this.deps.notificationService?.notify?.({ type: 'error', title: 'GPS error', message: err.message });
+      },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+    );
+  }
+
+  async stopTracking(): Promise<TrackedRoute> {
+    if (!this.trackingActive && this.geoLocationWatchId == null) {
+      return Promise.reject(new Error('Tracking is not active'));
+    }
+
+    this.trackingActive = false;
+    if (this.geoLocationWatchId != null) {
+      navigator.geolocation.clearWatch(this.geoLocationWatchId);
+      this.geoLocationWatchId = null;
+    }
+
+    const now = new Date();
+    const duration = this.trackingStartTime ? now.getTime() - this.trackingStartTime.getTime() - this.trackingPausedTime : 0;
+
+    const distance = this.calculateDistance(this.trackingPoints);
+    const bbox = this.calculateBBox(this.trackingPoints);
+
+    const track: TrackedRoute = {
+      id: crypto.randomUUID(),
+      points: [...this.trackingPoints],
+      startTime: this.trackingStartTime!,
+      endTime: now,
+      distance,
+      duration,
+      bbox,
+      metadata: { recordingMode: 'foot', accuracy: this.estimateAccuracy(this.trackingPoints) },
+    };
+
+    // Save as draft route in offline queue so it persists in offline flow
+    try {
+      await this.deps.offlineContentQueue.saveDraft?.('route', { id: track.id, track, isTracked: true });
+      // notify
+      this.deps.notificationService?.notify?.({ type: 'info', title: 'Трек сохранён', message: `Дистанция ${ (distance/1000).toFixed(2) } км` });
+      // Gamification: award XP using helper
+      try {
+        const userId = this.deps.userService?.getCurrentUser?.()?.id;
+        // lazy import helper to avoid circular deps
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { addXPForTrack } = require('../../utils/gamificationHelper');
+        if (addXPForTrack && userId) {
+          await addXPForTrack(track.id, { distance, isTracked: true, userId });
+        }
+      } catch (e) {
+        // ignore gamification errors
+      }
+    } catch (e) {
+      // fallback to storageService
+      await this.deps.storageService.saveRoute?.(track as any);
+    }
+
+    return track;
+  }
+
+  exportTrack(track: TrackedRoute, format: 'gpx' | 'kml' | 'geojson'): Blob {
+    if (!this.deps.accessControlService.isPremium()) {
+      throw new Error('Export is premium-only');
+    }
+    if (format === 'geojson') {
+      const geojson = this.toGeoJSON(track);
+      return new Blob([JSON.stringify(geojson)], { type: 'application/geo+json' });
+    }
+
+    if (format === 'gpx') {
+      const gpx = this.toGPX(track);
+      return new Blob([gpx], { type: 'application/gpx+xml' });
+    }
+
+    const kml = this.toKML(track);
+    return new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' });
+  }
+
+  // --- Tracking helpers ---
+  private handlePosition(pos: GeolocationPosition): void {
+    if (!this.trackingActive) return;
+    const coords = pos.coords;
+    // filter by accuracy
+    if (coords.accuracy && coords.accuracy > 50) return;
+
+    const point: GeoPoint = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy } as any;
+
+    // ignore tiny movements (<5m)
+    const last = this.trackingPoints[this.trackingPoints.length - 1];
+    if (last) {
+      const d = this.haversineDistance([last.lat, last.lon], [point.lat, point.lon]);
+      if (d < 5) return;
+    }
+
+    this.trackingPoints.push(point);
+  }
+
+  private haversineDistance(a: [number, number], b: [number, number]): number {
+    const toRad = (v: number) => (v * Math.PI) / 180;
+    const R = 6371000; // meters
+    const dLat = toRad(b[0] - a[0]);
+    const dLon = toRad(b[1] - a[1]);
+    const lat1 = toRad(a[0]);
+    const lat2 = toRad(b[0]);
+    const sinDLat = Math.sin(dLat / 2);
+    const sinDLon = Math.sin(dLon / 2);
+    const aa = sinDLat * sinDLat + Math.cos(lat1) * Math.cos(lat2) * sinDLon * sinDLon;
+    const c = 2 * Math.atan2(Math.sqrt(aa), Math.sqrt(1 - aa));
+    return R * c;
+  }
+
+  private calculateDistance(points: GeoPoint[]): number {
+    if (!points || points.length < 2) return 0;
+    let sum = 0;
+    for (let i = 1; i < points.length; i++) {
+      const a: [number, number] = [points[i - 1].lat, points[i - 1].lon];
+      const b: [number, number] = [points[i].lat, points[i].lon];
+      sum += this.haversineDistance(a, b);
+    }
+    return sum;
+  }
+
+  private calculateBBox(points: GeoPoint[]) {
+    if (!points || points.length === 0) return null;
+    let minLat = Infinity, minLon = Infinity, maxLat = -Infinity, maxLon = -Infinity;
+    for (const p of points) {
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lon < minLon) minLon = p.lon;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lon > maxLon) maxLon = p.lon;
+    }
+    return { south: minLat, west: minLon, north: maxLat, east: maxLon };
+  }
+
+  private estimateAccuracy(points: GeoPoint[]): number {
+    if (!points || !points.length) return 0;
+    const acc = points.map((p) => (p as any).accuracy || 0).filter(Boolean);
+    if (!acc.length) return 0;
+    return Math.round(acc.reduce((a, b) => a + b, 0) / acc.length);
+  }
+
+  private toGeoJSON(track: TrackedRoute) {
+    return {
+      type: 'Feature',
+      properties: { id: track.id, startTime: track.startTime, endTime: track.endTime, distance: track.distance },
+      geometry: {
+        type: 'LineString',
+        coordinates: track.points.map((p) => [p.lon, p.lat]),
+      },
+    };
+  }
+
+  private toGPX(track: TrackedRoute): string {
+    const header = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GeoBlog" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><time>${new Date(track.startTime).toISOString()}</time></metadata>`;
+    const trkseg = track.points.map((p) => `<trkpt lat="${p.lat}" lon="${p.lon}"><time>${new Date().toISOString()}</time></trkpt>`).join('\n');
+    const footer = `</gpx>`;
+    return `${header}\n<trk><name>Tracked route ${track.id}</name><trkseg>\n${trkseg}\n</trkseg></trk>\n${footer}`;
+  }
+
+  private toKML(track: TrackedRoute): string {
+    const coords = track.points.map((p) => `${p.lon},${p.lat},0`).join(' ');
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Track ${track.id}</name><Placemark><LineString><coordinates>${coords}</coordinates></LineString></Placemark></Document></kml>`;
+  }
+
+  async downloadRegion(regionId: string): Promise<void> {
+    if (!this.deps.accessControlService.isPremium()) {
+      throw new Error('Region download is premium-only');
+    }
+    await this.deps.storageService.downloadRegion?.(regionId);
+  }
+
+  getDownloadedRegions(): string[] {
+    return this.deps.storageService.getDownloadedRegions?.() ?? [];
+  }
+
+  async deleteRegion(regionId: string): Promise<void> {
+    await this.deps.storageService.deleteRegion?.(regionId);
+  }
+
+  setCenter(coord: [number, number], zoom?: number): void {
+    this.currentRenderer?.setView({ lat: coord[0], lon: coord[1] }, zoom ?? 13);
+  }
+
+  addMarker(marker: MapMarker): void {
+    const category = marker.category ? getCategoryByKey(marker.category) : null;
+    const unified: UnifiedMarker = {
+      id: marker.id || crypto.randomUUID(),
+      coordinates: { lat: marker.lat, lon: marker.lon },
+      type: marker.type || 'marker',
+      shape: marker.type === 'post' ? 'droplet' : 'circle',
+      color: category?.color || '#3B82F6',
+      icon: category?.icon || 'map-pin',
+      size: 'medium',
+    };
+    this.currentRenderer?.renderMarkers([unified]);
+  }
+
+  removeMarker(id: string): void {
+    try { (this.currentRenderer as any)?.removeMarker?.(id); } catch { /* ignore */ }
+  }
+
+  drawRoute(route: Route): void {
+    const persisted: PersistedRoute = {
+      id: route.id || crypto.randomUUID(),
+      waypoints: route.points.map((p: [number, number]) => ({ lat: p[0], lon: p[1] })),
+      geometry: route,
+      distance: 0,
+      duration: 0,
+      createdAt: new Date(),
+    };
+    this.currentRenderer?.renderRoute(persisted);
+  }
+
+  removeRoute(id: string): void {
+    try { (this.currentRenderer as any)?.removeRoute?.(id); } catch { /* ignore */ }
+  }
+
+  // Clear map overlays/markers without destroying a registered background renderer by default.
+  // To fully destroy the renderer and remove registered background API, pass { force: true }.
+  clear(opts: { force?: boolean } = {}): void {
+    const force = !!opts.force;
+    try {
+      if (force) {
+        try { this.currentRenderer?.destroy?.(); } catch (e) { /* ignore */ }
+        this.currentRenderer = null;
+        try {
+          (this as any).INTERNAL = (this as any).INTERNAL || {};
+          (this as any).INTERNAL.api = null;
+        } catch (e) { /* ignore */ }
+      } else {
+        // Non-forcing clear should only remove dynamic overlays/markers/routes
+        try { this.currentRenderer?.clear?.(); } catch (e) { /* ignore */ }
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  getBounds(): Bounds | null {
+    try {
+      return (this.currentRenderer as any)?.getBounds?.() ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  getCenter(): [number, number] | null {
+    try {
+      return (this.currentRenderer as any)?.getCenter?.() ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  onClick(handler: (latLng: [number, number]) => void): void {
+    this.clickHandlers.push(handler);
+    try {
+      const r = this.currentRenderer as any;
+      if (r && r.onClick) {
+        r.onClick((coords: [number, number]) => {
+          try { handler(coords); } catch (e) { /* ignore */ }
+        });
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  onRouteGeometry(handler: (coords: Array<[number, number]>) => void): void {
+    this.routeGeometryHandlers.push(handler);
+    try {
+      const r = this.currentRenderer as any;
+      if (r && r.onRouteGeometry) {
+        r.onRouteGeometry((coords: Array<[number, number]>) => {
+          try { handler(coords); } catch (e) { /* ignore */ }
+        });
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  fitBounds(bounds: Bounds, padding = 24): void {
+    try { (this.currentRenderer as any)?.fitBounds?.(bounds, padding); } catch { /* ignore */ }
+  }
+
+  limitBounds(bounds: Bounds): void {
+    try { (this.currentRenderer as any)?.limitBounds?.(bounds); } catch { /* ignore */ }
+  }
+
+  async getEventsForMap(dateRange: DateRange, bounds?: Bounds): Promise<CalendarEvent[]> {
+    return this.deps.eventsStore.getEvents?.(dateRange) ?? [];
+  }
+
+  highlightEventOnMap(eventId: string): void {}
+
+  async saveOfflineDraft(
+    type: 'post' | 'marker' | 'route' | 'event',
+    draft: DraftPost | DraftMarker | DraftRoute | DraftEvent
+  ): Promise<void> {
+    await this.deps.offlineContentQueue.saveDraft?.(type, draft);
+  }
+
+  async getOfflineDrafts(type?: string): Promise<any[]> {
+    return this.deps.offlineContentQueue.getDrafts?.(type) ?? [];
+  }
+
+  async syncAllOfflineContent(): Promise<void> {
+    await this.deps.offlineContentQueue.syncAll?.();
+  }
+
+  async registerGamifiedAction(action: string, metadata?: any): Promise<void> {
+    if (this.deps.gamificationFacade.isActionRateLimited?.(action)) {
+      throw new Error('Action rate limit exceeded');
+    }
+    await this.deps.gamificationFacade.recordAction?.(action, metadata);
+  }
+
+  trackMapEvent(event: MapAnalyticsEvent): void {
+    this.deps.analyticsOrchestrator.trackMapInteraction?.(event);
+  }
+
+  getActionButtonsConfig(): MapActionButton[] {
+    return [
+      { id: 'settings', icon: 'settings', tooltip: 'Настройки карты' },
+      { id: 'favorites', icon: 'star', tooltip: 'Избранное', badge: this.getFavorites().length },
+      { id: 'legend', icon: 'map', tooltip: 'Легенда' },
+      { id: 'add-marker', icon: 'map-pin', tooltip: 'Добавить метку', active: true },
+    ];
+  }
+
+  setCombinedMode(mode: 'calendar+map' | 'calendar+planner'): void {
+    if (mode === 'calendar+map') {
+      this.splitScreenState = { left: 'calendar', right: 'osm' };
+      this.setActiveContext('osm');
+    } else if (mode === 'calendar+planner') {
+      this.splitScreenState = { left: 'calendar', right: 'planner' };
+      this.setActiveContext('planner');
+    }
+  }
+
+  // Backwards-compatible initializer used across components
+  async initialize(container: HTMLElement | string, cfg?: any): Promise<this> {
+    // Allow callers to pass either explicit `context` (planner/osm/etc.)
+    // or a `provider` alias coming from UI components (yandex/leaflet/mapsgl).
+    const providerToContext: Record<string, MapContext> = {
+      yandex: 'planner',
+      leaflet: 'osm',
+      mapsgl: 'posts'
+    };
+    const context = (cfg && cfg.context) || (cfg && cfg.provider && providerToContext[cfg.provider]) || 'osm';
+    try {
+      this.setActiveContext(context as any);
+    } catch (e) {
+      // ignore
+    }
+    try {
+      const id = typeof container === 'string' ? container : (container as any).id || '(no-id)';
+      let w = 0, h = 0;
+      try {
+        const el = typeof container === 'string' ? document.getElementById(container) : (container as any);
+        if (el) { w = el.offsetWidth || 0; h = el.offsetHeight || 0; }
+      } catch (e) { /* ignore */ }
+      // lightweight debug trace to help reproduce init races
+      try { console.debug && console.debug('[mapFacade] initialize start', { context, container: id, width: w, height: h, cfg }); } catch (e) { /* ignore */ }
+    } catch (e) { /* ignore */ }
+    let initResult: any = null;
+    if (this.currentRenderer && this.currentRenderer.init) {
+      const containerId = typeof container === 'string' ? container : (container as any).id || ((container as any).id = 'map-' + Math.random().toString(36).slice(2,9));
+      // If caller requested to preserve existing renderer state and an internal API
+      // already exists, return it to allow background->foreground reuse.
+      try {
+        if (cfg && cfg.preserveState) {
+          const internalApi = (this as any).INTERNAL?.api;
+          if (internalApi && (internalApi.map || internalApi.mapInstance)) {
+            return internalApi as any;
+          }
+        }
+      } catch (e) { /* ignore */ }
+      try {
+        initResult = await this.currentRenderer.init(containerId, cfg);
+      } catch (e) {
+        // ignore renderer init errors but keep initResult null
+      }
+    }
+
+    // Экспонируем внутренний API/инстанс рендерера для обратной совместимости
+    // и для внешних компонентов, которые ожидают доступ через mapFacade.INTERNAL.api
+    try {
+      (this as any).INTERNAL = (this as any).INTERNAL || {};
+      (this as any).INTERNAL.api = initResult || (this as any).INTERNAL.api || {};
+
+      // Ensure INTERNAL.externalMarkers is defined (may have been set in constructor)
+      try {
+        const internalObj = (this as any).INTERNAL;
+        if (!Object.prototype.hasOwnProperty.call(internalObj, 'externalMarkers')) {
+          let _externalMarkers: any = internalObj.externalMarkers;
+          Object.defineProperty(internalObj, 'externalMarkers', {
+            configurable: true,
+            enumerable: true,
+            get: () => _externalMarkers,
+            set: (val: any) => {
+              _externalMarkers = val;
+              try {
+                const toUnified = (m: any) => ({ id: m.id || crypto.randomUUID(), coordinates: { lat: m.lat ?? m.latitude, lon: m.lon ?? m.longitude }, title: m.title || m.name });
+                const arr = Array.isArray(val) ? val.map(toUnified) : [];
+                if (this.currentRenderer && this.currentRenderer.renderMarkers) {
+                  this.currentRenderer.renderMarkers(arr);
+                } else {
+                  this.pendingExternalMarkers = arr;
+                }
+              } catch (e) { /* ignore */ }
+            }
+          });
+        }
+      } catch (e) { /* ignore */ }
+    } catch (e) {
+      // ignore
+    }
+
+    // If renderer provided initial markers via cfg, render them now
+    try {
+      if (cfg && Array.isArray(cfg.markers) && cfg.markers.length > 0) {
+        const toUnified = (m: any) => ({ id: m.id || crypto.randomUUID(), coordinates: { lat: m.lat ?? m.latitude, lon: m.lon ?? m.longitude }, title: m.title || m.name });
+        const arr = cfg.markers.map(toUnified);
+        this.currentRenderer?.renderMarkers?.(arr);
+      }
+      // If we had pending external markers (set before init), render them now
+      try {
+        if (this.pendingExternalMarkers && this.pendingExternalMarkers.length > 0) {
+          this.currentRenderer?.renderMarkers?.(this.pendingExternalMarkers);
+          this.pendingExternalMarkers = [];
+        }
+      } catch (e) { /* ignore */ }
+    } catch (e) { /* ignore */ }
+
+    // Возвращаем либо результат инициализации рендерера (если он есть), либо сам фасад
+    return (initResult || this) as any;
+  }
+
+  // Compatibility hooks
+  onRouteStats(handler: (stats: any) => void): void {
+    try {
+      const r = this.currentRenderer as any;
+      if (r && r.onRouteStats) {
+        r.onRouteStats(handler);
+        return;
+      }
+    } catch (e) { /* ignore */ }
+    // otherwise no-op
+  }
+
+  // Register an external/background API instance so callers can explicitly
+  // hand over a preserved renderer (e.g. persistent Leaflet created by background layer).
+  registerBackgroundApi(api: any, containerId?: string): void {
+    try {
+      (this as any).INTERNAL = (this as any).INTERNAL || {};
+      (this as any).INTERNAL.api = api;
+      if (containerId) (this as any).INTERNAL.containerId = containerId;
+    } catch (e) { /* ignore */ }
+  }
+
+  getRegisteredApi(): any {
+    return (this as any).INTERNAL?.api ?? null;
+  }
+}

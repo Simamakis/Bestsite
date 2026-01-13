@@ -1,4 +1,5 @@
 import React from 'react';
+import storageService from '../services/storageService';
 import { useAuth } from '../contexts/AuthContext';
 import { useGuest } from '../contexts/GuestContext';
 import { useNavigate } from 'react-router-dom';
@@ -35,7 +36,7 @@ const HomePage: React.FC = () => {
               <div className="flex items-center space-x-2">
                 <Globe className={`w-8 h-8 ${FEATURES.RUSSIA_COMPLIANCE_MODE ? 'text-blue-600' : 'text-cyan-400'}`} />
                 <h1 className={`text-2xl font-bold ${FEATURES.RUSSIA_COMPLIANCE_MODE ? 'text-gray-900' : 'text-white'}`}>
-                  {FEATURES.RUSSIA_COMPLIANCE_MODE ? 'ВерныеЦенности.рф' : 'Horizon Explorer'}
+                  {FEATURES.RUSSIA_COMPLIANCE_MODE ? 'ГеоБлог.РФ' : 'Horizon Explorer'}
                 </h1>
               </div>
             </div>
@@ -48,7 +49,7 @@ const HomePage: React.FC = () => {
           <div className="text-center mb-16">
             <h2 className={`text-6xl font-bold mb-4 ${FEATURES.RUSSIA_COMPLIANCE_MODE ? 'text-gray-900' : 'text-white'}`}>
               {FEATURES.RUSSIA_COMPLIANCE_MODE
-                ? 'Добро пожаловать в ВерныеЦенности.рф'
+                ? 'Добро пожаловать в ГеоБлог.РФ'
                 : 'Добро пожаловать в будущее'
               }
             </h2>
@@ -195,7 +196,7 @@ const HomePage: React.FC = () => {
     if (auth?.logout) {
       auth.logout();
     }
-    localStorage.clear();
+    storageService.clear();
     navigate('/login');
   };
 
@@ -267,7 +268,7 @@ const HomePage: React.FC = () => {
               <div className="flex items-center space-x-2">
                 <Globe className={`w-8 h-8 ${FEATURES.RUSSIA_COMPLIANCE_MODE ? 'text-blue-600' : 'text-cyan-400'}`} />
                 <h1 className={`text-2xl font-bold ${FEATURES.RUSSIA_COMPLIANCE_MODE ? 'text-gray-900' : 'text-white'}`}>
-                  {FEATURES.RUSSIA_COMPLIANCE_MODE ? 'ВерныеЦенности.рф' : 'Horizon Explorer'}
+                  {FEATURES.RUSSIA_COMPLIANCE_MODE ? 'ГеоБлог.РФ' : 'Horizon Explorer'}
                 </h1>
               </div>
             </div>
@@ -294,7 +295,7 @@ const HomePage: React.FC = () => {
               <h2 className={`text-6xl font-bold mb-4 ${FEATURES.RUSSIA_COMPLIANCE_MODE ? 'text-gray-900' : 'text-white'}`}>
               {FEATURES.RUSSIA_COMPLIANCE_MODE 
   ? <>
-      Добро пожаловать в ВерныеЦенности.рф<br />
+      Добро пожаловать в ГеоБлог.РФ<br />
       Ваш путеводитель по России
     </>
   : 'Добро пожаловать в будущее'

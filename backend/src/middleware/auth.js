@@ -2,6 +2,16 @@ import { verifyToken, extractTokenFromHeader } from '../utils/jwt.js';
 
 export const authenticateToken = (req, res, next) => {
   try {
+    // Логируем все запросы к аналитике для отладки
+    const isAnalyticsRequest = req.path?.includes('/analytics');
+    if (isAnalyticsRequest) {
+      console.log('🔐 Middleware authenticateToken для /analytics');
+      console.log('🔐 Path:', req.path);
+      console.log('🔐 Method:', req.method);
+      console.log('🔐 Headers:', Object.keys(req.headers));
+      console.log('🔐 Authorization header:', req.headers['authorization'] ? 'present' : 'missing');
+    }
+    
     // Логируем только для офлайн постов для отладки
     const isOfflinePost = req.path?.includes('/offline-posts');
     if (isOfflinePost) {

@@ -5,7 +5,7 @@ import MobileFavoritesPanel from '../../components/Mobile/MobileFavoritesPanel';
 import CoordinateInput from '../../components/Planner/CoordinateInput';
 import { Navigation, Settings, Search, X, MapPin, ArrowUp, ArrowDown, Star } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { mapFacade, MapMarker, Route } from '../../services/mapFacade';
+import { mapFacade, MapMarker, Route } from '../../services/map_facade/index';
 import { useFavorites } from '../../contexts/FavoritesContext';
 import { useRoutePlanner } from '../../contexts/RoutePlannerContext';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -167,14 +167,14 @@ const PlannerPage: React.FC = () => {
       try {
         setLoading(true);
         // Инициализируем карту через Yandex Maps для построения маршрутов
-        await mapFacade.initializeMap(mapContainerRef.current, {
+        await mapFacade().initialize(mapContainerRef.current, {
           provider: provider,
           center: [55.7558, 37.6173], // Москва по умолчанию [lat, lon]
           zoom: 10,
         });
 
         // Подписываемся на клики по карте для добавления точек маршрута
-        mapFacade.onClick((coords: [number, number]) => {
+        mapFacade().onClick((coords: [number, number]) => {
           if (routePlanner?.addRoutePoint) {
             routePlanner.addRoutePoint({
               id: `point-${Date.now()}`,
@@ -203,7 +203,7 @@ const PlannerPage: React.FC = () => {
   useEffect(() => {
     if (!isMapReady) return;
     try {
-      mapFacade.onRouteGeometry?.((coords: Array<[number, number]>) => {
+      mapFacade().onRouteGeometry?.((coords: Array<[number, number]>) => {
         if (coords && Array.isArray(coords) && coords.length > 1) {
           setRouteGeometry(coords);
         } else {
@@ -221,7 +221,7 @@ const PlannerPage: React.FC = () => {
     const updateMarkers = async () => {
       try {
         // Очищаем все метки
-        mapFacade.clear();
+        mapFacade().clear();
 
         // Добавляем метки для точек маршрута
         const markers: MapMarker[] = routePlanner.routePoints.map((point: any, index: number) => ({
@@ -234,7 +234,7 @@ const PlannerPage: React.FC = () => {
 
         for (const marker of markers) {
           try {
-            mapFacade.addMarker(marker);
+            mapFacade().addMarker(marker);
           } catch (error) {
           }
         }
@@ -250,7 +250,7 @@ const PlannerPage: React.FC = () => {
               id: 'current-route',
               points: routePoints,
             };
-            await mapFacade.drawRoute(route);
+            await mapFacade().drawRoute(route);
             // Геометрия будет получена через callback onRouteGeometry
           } catch (error) {
           }
@@ -276,6 +276,49 @@ const PlannerPage: React.FC = () => {
     }
   }, [location.search]);
 
+  // Подписка на параметр marker - отображение метки на карте
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const markerId = params.get('marker');
+    
+    if (markerId && isMapReady && favorites?.favoritePlaces) {
+      const place = favorites.favoritePlaces.find(p => p.id === markerId);
+      if (place && place.latitude !== undefined && place.longitude !== undefined) {
+        // Проверяем, не добавлена ли уже метка (чтобы не дублировать)
+        if (!addedFavoriteMarkers.has(place.id)) {
+          try {
+            // Добавляем метку на карту
+            mapFacade().addMarker({
+              id: place.id,
+              lat: place.latitude,
+              lon: place.longitude,
+              title: place.name || 'Место',
+              category: 'favorite',
+            });
+            // Сохраняем ID добавленной метки
+            setAddedFavoriteMarkers(prev => new Set(prev).add(place.id));
+          } catch (err: any) {
+          }
+        }
+        
+        // Всегда центрируем карту на метке с зумом
+        try {
+          (mapFacade as any).setView([place.latitude!, place.longitude!], 15);
+        } catch (err) {
+          // Если setView не поддерживается, используем setCenter
+          try {
+            (mapFacade as any).setCenter([place.latitude!, place.longitude!], 15);
+          } catch (e) {
+          }
+        }
+      }
+    } else if (!markerId) {
+      // Если параметр marker удалён из URL, очищаем список добавленных меток из избранного
+      // (но не удаляем их с карты, так как они могут быть нужны)
+      // setAddedFavoriteMarkers(new Set());
+    }
+  }, [location.search, isMapReady, favorites, addedFavoriteMarkers]);
+
   // Обработка параметра marker - отображение метки на карте
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -288,7 +331,7 @@ const PlannerPage: React.FC = () => {
         if (!addedFavoriteMarkers.has(place.id)) {
           try {
             // Добавляем метку на карту
-            mapFacade.addMarker({
+            mapFacade().addMarker({
               id: place.id,
               lat: place.latitude,
               lon: place.longitude,

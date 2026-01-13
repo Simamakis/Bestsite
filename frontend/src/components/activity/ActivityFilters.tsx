@@ -39,9 +39,9 @@ const FilterButtons = styled.div`
 
 const FilterButton = styled.button<{ active: boolean }>`
   padding: 6px 12px;
-  border: 1px solid ${props => props.active ? '#3498db' : '#e0e0e0'};
+  border: 1px solid ${props => props.active ? '#3498db' : 'rgba(255,255,255,0.08)'};
   border-radius: 20px;
-  background: ${props => props.active ? '#3498db' : 'white'};
+  background: ${props => props.active ? '#3498db' : 'rgba(255,255,255,0.03)'};
   color: ${props => props.active ? 'white' : '#7f8c8d'};
   font-size: 12px;
   font-weight: 500;
@@ -50,7 +50,7 @@ const FilterButton = styled.button<{ active: boolean }>`
 
   &:hover {
     border-color: #3498db;
-    background: ${props => props.active ? '#2980b9' : '#f8f9ff'};
+    background: ${props => props.active ? '#2980b9' : 'rgba(255,255,255,0.05)'};
   }
 `;
 

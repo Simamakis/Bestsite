@@ -7,6 +7,7 @@
 
 import { GuestAction, getApprovedGuestActions, clearGuestActions } from '../services/guestActionsService';
 import { gamificationFacade } from '../services/gamificationFacade';
+import storageService from '../services/storageService';
 import { addXPForPost, addXPForMarker } from './gamificationHelper';
 
 export interface RetroactiveResult {
@@ -86,7 +87,7 @@ export async function applyRetroactiveGamification(
   let levelUp = false;
   
   try {
-    const token = localStorage.getItem('token');
+    const token = storageService.getItem('token');
     if (token) {
       const response = await fetch(`/api/gamification/level/${userId}`, {
         headers: {
@@ -105,7 +106,7 @@ export async function applyRetroactiveGamification(
   
   // Проверяем достижения через API (если доступно)
   try {
-    const token = localStorage.getItem('token');
+    const token = storageService.getItem('token');
     if (token && approvedActions.length > 0) {
       // Вызываем API для проверки достижений
       const achievementsResponse = await fetch('/api/gamification/achievements', {

@@ -36,23 +36,26 @@ interface PostCardProps {
 }
 
 const PostContainer = styled.div<{ template?: string; isGuide?: boolean }>`
-  background: white;
-  border-radius: ${props => props.isGuide ? '20px' : '20px'};
-  box-shadow: ${props => props.isGuide 
-    ? '0 25px 50px -12px rgba(0, 0, 0, 0.25)' 
-    : '0 25px 50px -12px rgba(0, 0, 0, 0.25)'};
-  border: 1px solid #f0f0f0;
-  margin-bottom: 30px;
+  /* Match FavoritesPanel item: fully transparent glass card allowing map gradient to show through */
+  background: rgba(255, 255, 255, 0.08);
+  background-image: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+  color: var(--text-primary);
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.14);
+  border: 1px solid rgba(255,255,255,0.12);
+  margin-bottom: 20px;
   overflow: hidden;
-  transition: all 0.3s ease;
+  transition: transform 220ms cubic-bezier(.22,.9,.32,1), box-shadow 220ms ease, background 220ms ease;
   cursor: pointer;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 
   &:hover {
-    box-shadow: ${props => props.isGuide 
-      ? '0 30px 60px -15px rgba(0, 0, 0, 0.3)' 
-      : '0 30px 60px -15px rgba(0, 0, 0, 0.3)'};
-    transform: translateY(-2px);
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.16);
+    transform: translateY(-4px);
   }
 
   ${props => {
@@ -122,13 +125,13 @@ const UserDetails = styled.div`
 const UserName = styled.div`
   font-weight: 600;
   font-size: 14px;
-  color: #1a1a1a;
+  color: var(--text-primary);
   margin-bottom: 2px;
 `;
 
 const PostTime = styled.div`
   font-size: 12px;
-  color: #8e8e8e;
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -159,8 +162,8 @@ const PostContent = styled.div<{ isGuide?: boolean }>`
 
 const PostTitle = styled.h3<{ isGuide?: boolean }>`
   font-size: 16px;
-  font-weight: 700;
-  color: #1a1a1a;
+  font-weight: 600;
+  color: #222;
   margin-bottom: 4px;
   line-height: 1.28;
   text-shadow: none;
@@ -173,7 +176,7 @@ const PostMeta = styled.div<{ isGuide?: boolean }>`
   opacity: 0.9;
   font-size: 12px;
   margin-top: 0;
-  color: #8e8e8e;
+  color: var(--text-secondary);
   
   span {
     display: flex;
@@ -183,8 +186,8 @@ const PostMeta = styled.div<{ isGuide?: boolean }>`
 `;
 
 const XpBadge = styled.span`
-  background: rgba(0,0,0,0.08);
-  color: #1a1a1a;
+  background: rgba(76, 201, 240, 0.2);
+  color: var(--text-accent);
   padding: 2px 8px;
   border-radius: 999px;
   font-weight: 600;
@@ -193,8 +196,8 @@ const XpBadge = styled.span`
 
 const PostText = styled.p<{ isGuide?: boolean }>`
   font-size: ${props => props.isGuide ? '1.1rem' : '15px'};
-  color: ${props => props.isGuide ? '#4a4a4a' : '#262626'};
-  line-height: ${props => props.isGuide ? '1.8' : '1.5'};
+  color: #444;
+  line-height: 1.6;
   margin-bottom: 16px;
   text-align: ${props => props.isGuide ? 'justify' : 'left'};
 `;

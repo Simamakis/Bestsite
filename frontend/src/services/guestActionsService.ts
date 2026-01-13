@@ -34,12 +34,13 @@ export interface GuestAction {
 }
 
 const STORAGE_KEY = 'geoblog_guest_actions_v1';
+import storageService from './storageService';
 
 /**
  * Получить ID гостевой сессии
  */
 export function getGuestId(): string {
-  const guestData = localStorage.getItem('guest_session_data');
+  const guestData = storageService.getItem('guest_session_data');
   if (guestData) {
     try {
       const parsed = JSON.parse(guestData);
@@ -56,7 +57,7 @@ export function getGuestId(): string {
  */
 function loadGuestActions(): GuestAction[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = storageService.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -70,7 +71,7 @@ function loadGuestActions(): GuestAction[] {
  */
 function saveGuestActions(actions: GuestAction[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(actions));
+    storageService.setItem(STORAGE_KEY, JSON.stringify(actions));
   } catch (error) {
     console.error('Failed to save guest actions:', error);
   }

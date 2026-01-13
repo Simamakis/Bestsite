@@ -9,6 +9,7 @@ import StarRating from '../components/ui/StarRating';
 import { useRating } from '../hooks/useRating';
 import '../styles/GlobalStyles.css';
 import './ChatNew.css';
+import { projectManager } from '../services/projectManager';
 
 interface RatedItem {
   id: string;
@@ -50,7 +51,7 @@ const TestPage = () => {
       setLoading(true);
       
       const [markers, routes, events, books] = await Promise.all([
-        markerService.getAllMarkers().catch(() => []),
+        (() => { try { return projectManager.getMarkers(); } catch { return []; } })(),
         routeService.getAllRoutes().catch(() => []),
         externalEventsService.searchEvents({}).catch(() => []),
         bookService.listMyBooks().catch(() => [])

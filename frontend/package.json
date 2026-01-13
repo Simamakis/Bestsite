@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
+    "test": "vitest --config vitest.config.cjs",
     "typeorm": "typeorm-ts-node-commonjs",
     "migration:generate": "npx ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:generate -d ./src/database/config/database.config.ts src/database/migrations/NewMigration",
     "migration:run": "npx ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run -d ./src/database/config/database.config.ts",
@@ -100,6 +101,9 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.1",
+    "@testing-library/user-event": "^14.6.1",
     "@types/leaflet": "^1.9.18",
     "@types/lodash": "^4.17.20",
     "@types/node": "^20.19.0",
@@ -113,6 +117,8 @@
     "eslint": "^8.56.0",
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-react-refresh": "^0.4.5",
+    "happy-dom": "^20.0.11",
+    "jsdom": "^27.4.0",
     "postcss": "^8.5.6",
     "postcss-preset-env": "^9.3.0",
     "tailwindcss": "^3.4.17",
@@ -120,6 +126,15 @@
     "ts-node": "^10.9.1",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.0.0",
-    "vite": "^5.4.19"
+    "vite": "^5.4.19",
+    "vitest": "^4.0.16"
+  },
+  "vitest": {
+    "test": {
+      "environment": "jsdom"
+    },
+    "setupFiles": [
+      "tests/setupTests.ts"
+    ]
   }
 }

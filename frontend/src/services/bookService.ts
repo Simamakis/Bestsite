@@ -32,12 +32,9 @@ export const bookService = {
 
   async listMyBooks() {
     try {
-      console.log('📚 Загружаем книги через API /books...');
       const { data } = await apiClient.get('/books');
-      console.log('📚 Получены книги:', data);
       return data;
     } catch (error) {
-      console.error('❌ Ошибка загрузки книг:', error);
       return [];
     }
   },

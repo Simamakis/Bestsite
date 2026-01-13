@@ -22,6 +22,9 @@ export const LazyFriends = lazy(() => import('../pages/Friends'));
 export const LazyTest = lazy(() => import('../pages/Test'));
 // Удалён статический профиль (Анна Петрова). Используем модальный ProfilePanel.
 
+// Lazy loading для аналитики
+export const LazyAnalyticsDashboard = lazy(() => import('../analytics/dashboard/pages/AnalyticsDashboard'));
+
 // Lazy loading для административных страниц
 export const LazyModerationPage = lazy(() => import('../pages/ModerationPage'));
 

@@ -1,15 +1,18 @@
 /* Глобальные стили для всех страниц с единым дизайном как в чате */
 
-/* Основной фон страницы - ВРЕМЕННО УБРАН ЗЕРКАЛЬНЫЙ ГРАДИЕНТ */
+/* 🎨 НОВЫЙ СТИЛЬ - Прозрачный фон, картографические паттерны через MapBackground.css */
 .page-container {
   min-height: 100vh;
-  /* Светло-светло-серый фон */
-  background: #e8e8e8;
+  background: transparent;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-top: 32px; /* Отступ 2 см (32px) от хедера */
-  padding-bottom: 32px; /* Отступ 2 см (32px) от футера */
+  padding: 0;
+}
+
+/* Исключение для chat-container - там нужны отступы */
+.page-container:not(.chat-container):not(.planner-mode) {
+  padding: 24px;
 }
 
 /* Специальные стили для page-container с классом chat-container */
@@ -70,9 +73,22 @@
   flex-direction: column;
   height: 100%;
   min-height: 100%;
-  margin: 0; /* Убираем отступы - они уже есть в page-container */
-  padding: 0; /* Убираем отступы - они уже есть в page-container */
+  margin: 0;
+  padding: 0;
   overflow: hidden !important;
+}
+
+/* Для planner-mode - убираем все отступы */
+.page-container.planner-mode .page-main-area {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 /* Обертка контента */
@@ -86,6 +102,19 @@
   margin: 0; /* Убираем отступы */
   padding: 0; /* Убираем отступы */
   overflow: hidden !important;
+}
+
+/* Для planner-mode - убираем все отступы */
+.page-container.planner-mode .page-content-wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 /* НОВЫЙ КЛАСС: EMBOSSED ЭФФЕКТ БЕЗ ВЫДВИГАЮЩИХСЯ ПАНЕЛЕЙ */
@@ -202,21 +231,20 @@
   position: relative !important;
 }
 
-/* Специальные стили для карты - ВНЕШНИЙ КОНТЕЙНЕР С "EMBOSSED" ЭФФЕКТОМ */
+/* Специальные стили для карты - ПРОЗРАЧНЫЙ ФОН, карта просвечивает */
 .map-container {
+  margin: 0 !important;
+  padding: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  background: rgba(255, 255, 255, 0.95) !important;
-  backdrop-filter: blur(10px) !important;
-  border-radius: 20px !important;
-  /* ТОЧНО КАК В ЧАТЕ - множественные тени для эффекта "белой линии" и глубокого затемнения */
-  box-shadow: 
-    0 0 0 1px rgba(255, 255, 255, 0.8),  /* "Белая линия" */
-    0 2px 8px rgba(255, 255, 255, 0.3),   /* Светлый ореол */
-    0 8px 32px rgba(0, 0, 0, 0.1),        /* Глубокое затемнение */
-    0 16px 64px rgba(0, 0, 0, 0.05) !important;      /* Дополнительная глубина */
+  background: transparent !important; /* Прозрачный фон - карта просвечивает */
+  backdrop-filter: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important; /* Убираем все тени */
   overflow: hidden !important;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border: none !important;
   position: relative !important;
 }
 
@@ -370,11 +398,93 @@
 }
 
 .deep-sidebar {
-  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
   border-radius: 15px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* ======== User overrides: hide scrollbars, normalize sizes ======== */
+
+/* Hide native scrollbars globally (visual only) */
+* {
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+}
+*::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Ensure root doesn't unexpectedly show page scrollbar */
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden !important;
+}
+
+/* 
+ * УБРАНО: Stronger default glass effect - создавало матовость на всю страницу!
+ * Матовое стекло теперь применяется только к .posts-glass через отдельный класс
+ */
+
+/* Normalize wide containers: make max-w-4xl larger and centered */
+.max-w-4xl {
+  max-width: 1400px !important;
+  width: 100% !important;
+}
+
+/* Ensure content wrappers don't introduce internal scrollbars */
+.content-scroll,
+.page-body,
+.page-content-wrapper,
+.app-content {
+  overflow: hidden !important;
+}
+
+/* Slightly larger default padding inside content areas - НО НЕ для posts-mode */
+.page-container:not(.chat-container):not(.planner-mode):not(.posts-mode) {
+  padding: 28px !important;
+}
+
+/* Buttons and cards: keep glass look but normalize sizes */
+.deep-button,
+.deep-card,
+.gradient-button {
+  border-radius: 14px !important;
+}
+
+/* 
+ * POSTS MODE: контейнер с отступом 60px (~15mm) снизу от экрана
+ * Это создаёт эффект "оторванности" от нижней границы
+ */
+.page-layout-container.posts-mode {
+  height: calc(100vh - 64px - 60px) !important;
+  min-height: calc(100vh - 64px - 60px) !important;
+  max-height: calc(100vh - 64px - 60px) !important;
+  margin-bottom: 60px !important;
+  background: transparent !important;
+}
+
+/* End overrides */
+
+/* Glass style specifically for posts panel */
+.posts-glass {
+  /* lighter glass so map gradient shows through */
+  background: rgba(255, 255, 255, 0.06) !important;
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255,255,255,0.08) !important;
+  box-shadow: 0 12px 34px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.03) !important;
+  padding: 14px !important;
+}
+
+.posts-glass .page-body {
+  background: transparent !important;
 }
 
 /* ВНУТРЕННИЕ ЭЛЕМЕНТЫ КАРТЫ - ПРОСТЫЕ СТИЛИ */
@@ -819,7 +929,7 @@
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
-  background: #e8e8e8 !important;
+  background: transparent !important;
 }
 
 /* Стили для двухоконного режима - обеспечиваем одинаковую высоту */
@@ -830,7 +940,7 @@
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
-  background: #e8e8e8 !important;
+  background: transparent !important;
 }
 
 /* Стили для кнопок управления картой */
@@ -864,8 +974,8 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #e8e8e8 !important;
-  border-radius: 20px;
+  background: transparent !important; /* Прозрачный фон - карта просвечивает */
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -914,14 +1024,18 @@
 }
 
 .map-area {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  background: #e8e8e8 !important;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
   height: 100%;
+  overflow: hidden;
+  background: transparent !important; /* Прозрачный фон - карта просвечивает */
   min-height: 400px;
   width: 100%;
-  border-radius: 0 0 20px 20px;
+  border-radius: 0;
 }
 
 /* Стили для чата */

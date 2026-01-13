@@ -7,13 +7,18 @@ const PanelContainer = styled.div`
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: white;
+  background: rgba(255,255,255,0.06);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.08);
 `;
 
 const PanelHeader = styled.div`
   padding: 20px;
-  border-bottom: 1px solid #e0e0e0;
-  background: #f8f9fa;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  background: transparent;
 `;
 
 const PanelTitle = styled.h2`
@@ -53,16 +58,16 @@ const FilterLabel = styled.label`
 const FilterSelect = styled.select`
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #ddd;
+  border: 1px solid rgba(255,255,255,0.08);
   border-radius: 6px;
   font-size: 14px;
-  background: white;
+  background: rgba(255,255,255,0.04);
   color: #2c3e50;
   
   &:focus {
     outline: none;
-    border-color: #667eea;
-    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    border-color: rgba(102,126,234,0.9);
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.08);
   }
 `;
 
@@ -105,12 +110,12 @@ const Button = styled.button<{ variant?: 'primary' | 'secondary' }>`
       box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
     }
   ` : `
-    background: #f8f9fa;
+    background: rgba(255,255,255,0.04);
     color: #6c757d;
-    border: 1px solid #dee2e6;
+    border: 1px solid rgba(255,255,255,0.08);
     
     &:hover {
-      background: #e9ecef;
+      background: rgba(255,255,255,0.06);
     }
   `}
 `;

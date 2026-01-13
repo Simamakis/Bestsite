@@ -1,21 +1,23 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import ReactDOM from 'react-dom';
 import { FilterLogic } from '../components/HashtagFilter';
 import { MarkerData } from '../types/marker';
-import { markerService } from '../services/markerService';
+import { projectManager } from '../services/projectManager';
 import { geocodingService, Place } from '../services/geocodingService';
 import SearchResultsDropdown from '../components/Search/SearchResultsDropdown';
 import { useLazyMarkers, Bounds } from '../hooks/useLazyMarkers';
+import { mapFacade, INTERNAL } from '../services/map_facade/index';
 import { useUserLocation } from '../hooks/useUserLocation';
 
 import {
-  FaStar, FaMap, FaCog
+  FaStar, FaMap, FaCog, FaSearch, FaRoute
 } from 'react-icons/fa';
 import FavoritesPanel from '../components/FavoritesPanel';
 import MapActionButtons from '../components/Map/MapActionButtons';
 import MapFilters from '../components/Map/MapFilters';
 import RegionSelector from '../components/Regions/RegionSelector';
 import { useRegionsStore, getRegionIdByName } from '../stores/regionsStore';
-import { getRegionCity } from '../stores/regionCities';
+// import { getregioncity as getRegionCity } from '../stores/regionCities'; // ЗАМЕНЕНО: Используем картографический фасад
 import { GlassPanel, GlassHeader } from '../components/Glass';
 import { RouteData } from '../types/route';
 import { getRoutePolyline } from '../services/routingService';
@@ -24,6 +26,7 @@ import { useRoutePlanner, RoutePoint } from '../contexts/RoutePlannerContext';
 import { useNavigate } from 'react-router-dom';
 import { MirrorGradientContainer, usePanelRegistration } from '../components/MirrorGradientProvider';
 import { useLayoutState } from '../contexts/LayoutContext';
+import { useLoading } from '../contexts/LoadingContext';
 import { useContentStore, ContentType } from '../stores/contentStore';
 import { useGuest } from '../contexts/GuestContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -31,12 +34,14 @@ import { getAllZones, checkPoint } from '../services/zoneService';
 import { getDistanceFromLatLonInKm } from '../utils/russiaBounds';
 import '../styles/GlobalStyles.css';
 import '../styles/PageLayout.css';
+import '../styles/PersistentMap.css';
 import AdminModerationModal from '../components/Moderation/AdminModerationModal';
 import { getPendingContentCounts } from '../services/localModerationStorage';
 import { offlineContentStorage, OfflineMarkerDraft } from '../services/offlineContentStorage';
 
 // Импортируем компонент карты напрямую (без двойной ленивой загрузки)
 import MapComponent from '../components/Map/Map';
+import { MapContainer } from '../components/Map/Map.styles';
 
 const useDebounce = (value: string, delay: number) => {
   const [debouncedValue, setDebouncedValue] = useState(value);
@@ -77,6 +82,13 @@ const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = 
     };
   }, [registerPanel, unregisterPanel]);
 
+  useEffect(() => {
+    console.log('[MapPage] mounted');
+    return () => {
+      console.log('[MapPage] unmounted');
+    };
+  }, []);
+
   // Загрузка запрещенных зон для отрисовки
   useEffect(() => {
     getAllZones().then(setZones).catch(() => {});
@@ -86,6 +98,31 @@ const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [isAddingMarkerMode, setIsAddingMarkerMode] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+
+  const handleRecordTrackClick = useCallback(async () => {
+    if (!isRecording) {
+      try {
+        mapFacade().startTracking();
+        setIsRecording(true);
+      } catch (e: any) {
+        // best-effort notify
+        console.error('startTracking error', e);
+      }
+      return;
+    }
+
+    try {
+      const track = await mapFacade().stopTracking();
+      setIsRecording(false);
+      // Open post constructor or show quick modal to save/attach
+      // For now, navigate to profile routes or show notification
+      // mapFacade will save draft and notify; optionally handle returned track
+      console.log('Track recorded', track);
+    } catch (e) {
+      console.error('stopTracking error', e);
+    }
+  }, [isRecording]);
   
   const favoritesContext = useFavorites();
   const favoritesOpen = (favoritesContext as any)?.favoritesOpen ?? false;
@@ -175,15 +212,60 @@ const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = 
   const setFavorites = favoritesContext?.setFavorites || (() => {});
   const addToFavoritesContext = favoritesContext?.addToFavorites;
   const { setRoutePoints } = useRoutePlanner() || {};
-  const { setMarkerDataForBlog } = useLayoutState() || {};
+  const { setMarkerDataForBlog, setLeftContent } = useLayoutState() || {};
+  const { startLoading, stopLoading } = useLoading();
+  const loadingStartRef = React.useRef(false);
+  const searchLoadingRef = React.useRef(false);
+  const lazyLoadingRef = React.useRef(false);
   // Используем store для управления панелями
   const openLeftPanel = useContentStore((state) => state.openLeftPanel);
   const openRightPanel = useContentStore((state) => state.openRightPanel);
+  const rightContent = useContentStore((state) => state.rightContent);
+  // Двухоконный режим - когда есть посты справа
+  const isTwoPanelMode = rightContent !== null;
   const navigate = useNavigate();
   const [isVip] = useState(false);
   
   const [center, setCenter] = useState<[number, number]>([55.7558, 37.6176]); // Москва
   const [zoom, setZoom] = useState(6); // Зум 6 для показа центральной России
+
+  // Устанавливаем CSS-переменную с высотой хедера страницы, чтобы можно было
+  // корректно смещать фоновые/фулвьюпорт-карты вниз.
+  useEffect(() => {
+    const setFacadeMapTop = () => {
+      try {
+        const headerEl = document.querySelector('.page-header') || document.querySelector('header');
+        const h = headerEl ? (headerEl as HTMLElement).offsetHeight : 0;
+        document.documentElement.style.setProperty('--facade-map-top', `${h}px`);
+      } catch (e) {
+        // ignore
+      }
+    };
+    setFacadeMapTop();
+    window.addEventListener('resize', setFacadeMapTop);
+    return () => window.removeEventListener('resize', setFacadeMapTop);
+  }, []);
+
+  // Смещение центра карты в двухоконном режиме
+  // Для Leaflet используем panBy чтобы сместить видимую область влево
+  useEffect(() => {
+    // Небольшая задержка чтобы карта успела отрендериться
+    const timer = setTimeout(() => {
+      const mapContainer = document.querySelector('.leaflet-container') as HTMLElement;
+      if (mapContainer) {
+        const map = (mapContainer as any)._leaflet_map;
+        if (map && typeof map.panBy === 'function') {
+          if (isTwoPanelMode) {
+            // В двухоконном режиме смещаем карту вправо на 25% ширины экрана
+            // Это визуально переместит центр карты в центр левой половины
+            const offsetX = Math.floor(window.innerWidth * 0.25);
+            map.panBy([offsetX, 0], { animate: false });
+          }
+        }
+      }
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isTwoPanelMode]);
 
   // Получаем маршруты из FavoritesContext
   const { favoriteRoutes } = favoritesContext || { favoriteRoutes: [] };
@@ -278,12 +360,18 @@ const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = 
     }
     
     const fetchMarkers = async () => {
+      loadingStartRef.current = true;
       try {
-        const fetched = await markerService.getAllMarkers();
+        startLoading();
+        const fetched = await projectManager.getMarkers();
         setAllMarkers(fetched);
       } catch (error: any) {
-        // Устанавливаем пустой массив, чтобы не ломать UI
         setAllMarkers([]);
+      } finally {
+        if (loadingStartRef.current) {
+          stopLoading();
+          loadingStartRef.current = false;
+        }
       }
     };
     fetchMarkers();
@@ -318,13 +406,17 @@ const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = 
     if (selectedRegions.length > 0) {
       // Берем первый выбранный регион (обычно это домашний регион)
       const primaryRegion = selectedRegions[0];
-      const cityInfo = getRegionCity(primaryRegion);
-      if (cityInfo) {
-        setCenter(cityInfo.coordinates);
-        setZoom(cityInfo.zoom);
-      }
+      // Используем централизованное состояние и API из картографического фасада
+      // const cityInfo = mapFacade.getCityInfo(primaryRegion);
+      // if (cityInfo) {
+      //   mapFacade.setCenter(cityInfo.coordinates);
+      //   mapFacade.setZoom(cityInfo.zoom);
+      // }
+      // Временно центрируем на Москву для тестирования
+      // mapFacade.setCenter([55.7558, 37.6176]);
+      // mapFacade.setZoom(10);
     }
-  }, [selectedRegions]);
+  }, [selectedRegions, mapFacade]);
 
   useEffect(() => {
     if (userBounds) {
@@ -357,7 +449,7 @@ const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = 
       // Переключаемся на полную загрузку - загружаем все маркеры
       const fetchAllMarkers = async () => {
         try {
-          const fetched = await markerService.getAllMarkers();
+          const fetched = await projectManager.getMarkers();
           setAllMarkers(fetched);
         } catch (error) {
           }
@@ -377,6 +469,9 @@ const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = 
 
       setIsSearchLoading(true);
       setIsDropdownVisible(true);
+      // mark global loading for search
+      searchLoadingRef.current = true;
+      try { startLoading(); } catch (e) {}
 
       // Запускаем оба поиска одновременно
       const placesPromise = geocodingService.searchPlaces(debouncedSearchQuery);
@@ -391,10 +486,29 @@ const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = 
       setGeocodingResults(places);
       setFilteredMarkersForSearch(markers);
       setIsSearchLoading(false);
+      if (searchLoadingRef.current) {
+        try { stopLoading(); } catch (e) {}
+        searchLoadingRef.current = false;
+      }
     };
 
     performSearch();
   }, [debouncedSearchQuery, allMarkers]);
+
+  // Синхронизируем глобальный loading с lazyLoading из хука маркеров
+  useEffect(() => {
+    if (useLazyLoading && lazyLoading) {
+      if (!lazyLoadingRef.current) {
+        try { startLoading(); } catch (e) {}
+        lazyLoadingRef.current = true;
+      }
+    } else {
+      if (lazyLoadingRef.current) {
+        try { stopLoading(); } catch (e) {}
+        lazyLoadingRef.current = false;
+      }
+    }
+  }, [useLazyLoading, lazyLoading, startLoading, stopLoading]);
 
   const handlePlaceSelect = (place: Place) => {
     setFlyToCoordinates(place.coordinates);
@@ -784,252 +898,321 @@ const MapPage: React.FC<MapPageProps> = ({ selectedMarkerId, showOnlySelected = 
   // Используем только отфильтрованные маркеры (без модерации на карте)
   const allMarkersWithModeration = filteredMarkers;
 
+  // Синхронизируем метки с mapFacade
+  INTERNAL.externalMarkers = allMarkersWithModeration;
+
+  // Раньше здесь автоматически открывалась левая панель с картой при монтировании
+  // страницы, что приводило к нежелательной предзагрузке карты. Оставляем
+  // управление открытием панели за явными действиями (пользователь или
+  // другие контроллеры через `openLeftPanel` / `setLeftContent`).
   return (
     <MirrorGradientContainer className="page-layout-container page-container map-mode">
-
-      {/* Основная область контента */}
       <div className="page-main-area">
         <div className="page-content-wrapper">
-          <div className="page-main-panel relative">
-            {/* Основной контент карты */}
-            <div className="h-full relative">
-              <div className="map-content-container">
-                {/* Заголовок контента карты */}
-                <div className="map-content-header">
-                  <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center space-x-2">
-                      <FaMap className="w-5 h-5 text-slate-400" />
-                      <h1 className="text-lg font-semibold text-slate-800">Карта</h1>
-                    </div>
-                    
-                    <div className="flex items-center gap-3">
-                      {/* Переключатель слоя запрещённых зон */}
-                    <button
-                      onClick={() => setShowZonesLayer(!showZonesLayer)}
-                      className={`flex items-center space-x-2 px-3 py-1 rounded-full transition-colors ${
-                        showZonesLayer 
-                          ? 'bg-red-100 text-red-700 border border-red-200' 
-                          : 'bg-gray-100 text-gray-600 border border-gray-200'
-                      }`}
-                      title={showZonesLayer ? 'Скрыть запрещённые зоны' : 'Показать запрещённые зоны'}
+          <div className="page-main-panel relative" style={{ background: 'transparent', borderRadius: 0 }}>
+            {/* Область карты */}
+            <MapContainer className="map-area" style={{ position: 'relative', width: '100%', overflow: 'hidden' }}>
+                        {/* Стеклянный блок с инструментами: Поиск + RegionSelector + Запрещенные зоны
+                            В двухоконном режиме - в центре левой половины экрана (25% от левого края)
+                            В одноэкранном режиме - по центру экрана */}
+                        <div 
+                          className="absolute top-4 z-[9999] flex items-center gap-3"
+                          style={{
+                            // В двухоконном режиме центр активной зоны карты = 25% от левого края
+                            // В одноэкранном режиме - по центру (50%)
+                            left: isTwoPanelMode ? '25%' : '50%',
+                            transform: 'translateX(-50%)',
+                            background: 'rgba(255, 255, 255, 0.85)',
+                            backdropFilter: 'blur(10px) saturate(180%)',
+                            WebkitBackdropFilter: 'blur(10px) saturate(180%)',
+                            borderRadius: '16px',
+                            padding: '8px 16px',
+                            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)',
+                            border: '1px solid rgba(255, 255, 255, 0.3)',
+                            transition: 'left 0.3s ease-in-out'
+                          }}
+                        >
+                          {/* Поиск */}
+                          <div className="relative" style={{ position: 'relative' }}>
+                            <input
+                              type="text"
+                              placeholder="Адрес или объект"
+                              value={searchQuery}
+                              onChange={e => setSearchQuery(e.target.value)}
+                              onFocus={() => { if(searchQuery.length > 0) setIsDropdownVisible(true); }}
+                              onBlur={() => {
+                                setTimeout(() => setIsDropdownVisible(false), 200);
+                              }}
+                              ref={inputRef}
+                              style={{
+                                padding: '8px 16px 8px 40px',
+                                border: '1px solid rgba(0, 0, 0, 0.1)',
+                                outline: 'none',
+                                fontSize: '14px',
+                                width: '280px',
+                                background: 'rgba(255, 255, 255, 0.8)',
+                                borderRadius: '12px',
+                                transition: 'all 0.2s'
+                              }}
+                            />
+                            <FaSearch 
+                              style={{
+                                position: 'absolute',
+                                left: '12px',
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                color: '#6b7280',
+                                fontSize: '14px'
+                              }}
+                            />
+                            <button
+                              onClick={() => {
+                                // Логика поиска
+                              }}
+                              style={{
+                                position: 'absolute',
+                                right: '4px',
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                padding: '6px 14px',
+                                background: '#4cc9f0',
+                                color: '#000',
+                                border: 'none',
+                                cursor: 'pointer',
+                                fontWeight: 600,
+                                transition: 'background 0.2s',
+                                borderRadius: '8px',
+                                fontSize: '12px'
+                              }}
+                            >
+                              Найти
+                            </button>
+                            {isDropdownVisible && (
+                              <div style={{ 
+                                position: 'absolute', 
+                                top: '100%', 
+                                left: 0, 
+                                right: 0, 
+                                zIndex: 10000,
+                                marginTop: '4px'
+                              }}>
+                                <SearchResultsDropdown
+                                  loading={isSearchLoading}
+                                  places={geocodingResults}
+                                  markers={filteredMarkersForSearch}
+                                  onPlaceSelect={handlePlaceSelect}
+                                  onMarkerSelect={handleMarkerSelect}
+                                />
+                              </div>
+                            )}
+                          </div>
+                          
+                          {/* Селектор регионов */}
+                          <RegionSelector />
+                          
+                          {/* Переключатель запрещенных зон */}
+                          <button
+                            onClick={() => setShowZonesLayer(!showZonesLayer)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200"
+                            style={{
+                              background: showZonesLayer ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255, 255, 255, 0.5)',
+                              border: `1px solid ${showZonesLayer ? 'rgba(59, 130, 246, 0.4)' : 'rgba(0, 0, 0, 0.1)'}`,
+                              color: showZonesLayer ? '#1e40af' : '#374151'
+                            }}
+                            title={showZonesLayer ? 'Скрыть запрещённые зоны' : 'Показать запрещённые зоны'}
+                          >
+                            <FaRoute className="w-4 h-4" />
+                            <span className="text-sm font-medium whitespace-nowrap">
+                              Зоны
+                            </span>
+                          </button>
+                        </div>
+                        
+                        {/* Кнопки управления по бокам карты - кнопка настроек удалена, теперь в MapActionButtons */}
+
+                        {/* Контейнер правых кнопок для карты: локальные переменные — влияет только на карту */}
+                        {/* Стеклянная колонка кнопок действий */}
+                        <MapActionButtons
+                          onSettingsClick={() => setSettingsOpen(true)}
+                          onFavoritesClick={() => {
+                            if (process.env.NODE_ENV === 'development') {
+                            }
+                            setFavoritesOpen(true);
+                          }}
+                          favoritesCount={favoritesCount}
+                          onLegendClick={() => setLegendOpen(true)}
+                          onAddMarkerClick={() => setIsAddingMarkerMode(true)}
+                          isAddingMarkerMode={isAddingMarkerMode}
+                          onRecordTrackClick={handleRecordTrackClick}
+                          isRecording={isRecording}
+                          isTwoPanelMode={isTwoPanelMode}
+                        />
+
+                        {/* Кнопка "Избранное" теперь в компоненте Map */}
+
+                        {/* Индикатор загрузки геолокации убран - геолокация работает в фоне, не блокирует карту */}
+                        
+                        {useLazyLoading && lazyLoading && (
+                          <div className="absolute top-4 right-4 z-10 bg-white rounded-lg shadow-lg px-4 py-2 flex items-center space-x-2">
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                            <span className="text-sm text-gray-600">Загрузка маркеров...</span>
+                          </div>
+                        )}
+
+                        {/* Информация о местоположении */}
+
+                        {/* Сообщение об ошибке геолокации - убрано, геолокация опциональна */}
+                        {/* Карта работает с дефолтным местоположением (Москва) без показа ошибок */}
+
+                        <MapComponent
+                            center={center}
+                            zoom={zoom}
+                            radius={appliedFilters.radius}
+                            markers={allMarkersWithModeration}
+                            onHashtagClickFromPopup={handleHashtagClickFromPopup}
+                            flyToCoordinates={flyToCoordinates}
+                            selectedMarkerIdForPopup={selectedMarkerIdForPopup}
+                            setSelectedMarkerIdForPopup={setSelectedMarkerIdForPopup}
+                            onAddToFavorites={addToFavorites}
+                            onRemoveFromFavorites={(id: string) => {
+                              try { (favoritesContext as any)?.removeFavoritePlace?.(id); } catch (e) {}
+                            }}
+                            setSelectedMarkerIds={(ids: string[]) => {
+                              try { setSelectedMarkerIds(Array.isArray(ids) ? ids : []); } catch (e) {}
+                            }}
+                            onFavoritesClick={() => {
+                              if (process.env.NODE_ENV === 'development') {
+                              }
+                              setFavoritesOpen(true);
+                            }}
+                            favoritesCount={favoritesCount}
+                            isFavorite={marker => {
+                              const isFav = favorites.some((m: { id: string; }) => m.id === marker.id);
+                              return isFav;
+                            }}
+                            mapSettings={appliedMapSettings}
+                            zones={showZonesLayer ? zones : []}
+                            filters={appliedFilters}
+                            searchRadiusCenter={searchRadiusCenter}
+                            onSearchRadiusCenterChange={setSearchRadiusCenter}
+                            selectedMarkerIds={selectedMarkerIds}
+                            onAddToBlog={handleAddMarkerToBlog}
+                            onBoundsChange={handleMapBoundsChange}
+                            routeData={routeData}
+                            isAddingMarkerMode={isAddingMarkerMode}
+                            onAddMarkerModeChange={setIsAddingMarkerMode}
+                            legendOpen={legendOpen}
+                            onLegendOpenChange={setLegendOpen}
+                          />
+            </MapContainer>
+
+            {/* Левая выдвигающаяся панель с настройками */}
+            {/* Левая панель настроек в стиле стекла */}
+            <GlassPanel
+                      isOpen={settingsOpen}
+                      onClose={() => setSettingsOpen(false)}
+                      position="left"
+                      width="400px"
+                      closeOnOverlayClick={true}
+                      showCloseButton={false}
+                      className="map-settings-panel"
+                      constrainToMapArea={isTwoPanelMode}
                     >
-                      <span className="text-sm">🚫</span>
-                      <span className="text-sm font-medium">
-                        {showZonesLayer ? 'Зоны скрыты' : 'Запрещённые зоны'}
-                      </span>
-                    </button>
-                    </div>
-                  </div>
-                  
-                  {/* Поисковая строка - квадратная форма */}
-                  <div className="map-search-container">
-                    <input
-                      type="text"
-                      className="map-search-input"
-                      placeholder="Поиск мест или меток..."
-                      value={searchQuery}
-                      onChange={e => setSearchQuery(e.target.value)}
-                      onFocus={() => { if(searchQuery.length > 0) setIsDropdownVisible(true); }}
-                      onBlur={() => {
-                        setTimeout(() => setIsDropdownVisible(false), 200);
+                        <MapFilters
+                          filters={draftFilters}
+                          onFiltersChange={setDraftFilters}
+                          mapSettings={draftMapSettings}
+                          onMapSettingsChange={setDraftMapSettings}
+                          onApply={handleApply}
+                          onReset={handleReset}
+                          onShowAllMarkers={handleShowAllMarkers}
+                          onClose={() => setSettingsOpen(false)}
+                          useLazyLoading={useLazyLoading}
+                          onLoadingModeToggle={handleLoadingModeToggle}
+                        />
+            </GlassPanel>
+
+            {/* Правая выдвигающаяся панель с избранным - использует GlassPanel внутри */}
+            <FavoritesPanel
+                      favorites={favorites}
+                      routes={routes}
+                      isVip={isVip}
+                      onRemove={removeFromFavorites}
+                      onClose={() => {
+                        setFavoritesOpen(false);
                       }}
-                      ref={inputRef}
+                      onMoveToPlanner={handleMoveToPlanner}
+                      onBuildRoute={handleBuildRoute}
+                      onLoadRoute={handleLoadRoute}
+                      onRouteToggle={handleRouteToggleFromFavorites}
+                      mode="map"
+                      selectedMarkerIds={selectedMarkerIds}
+                      onSelectedMarkersChange={setSelectedMarkerIds}
+                      selectedRouteIds={[]}
+                      onSelectedRouteIdsChange={() => {}}
+                      isOpen={favoritesOpen}
+                      constrainToMapArea={isTwoPanelMode}
                     />
-                    {isDropdownVisible && (
-                      <SearchResultsDropdown
-                        loading={isSearchLoading}
-                        places={geocodingResults}
-                        markers={filteredMarkersForSearch}
-                        onPlaceSelect={handlePlaceSelect}
-                        onMarkerSelect={handleMarkerSelect}
+
+            {/* Кнопка модерации для админа */}
+            {isAdmin && !showModerationModal && (
+                      <button
+                        onClick={() => setShowModerationModal(true)}
+                        className="fixed right-4 top-20 z-40 bg-orange-500 text-white px-4 py-2 rounded-lg shadow-lg hover:bg-orange-600 transition-colors flex items-center gap-2"
+                        title="Модерация меток"
+                      >
+                        <span>📋</span>
+                        <span>Модерация</span>
+                        {moderationCount > 0 && (
+                          <span className="ml-1 px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">
+                            {moderationCount}
+                          </span>
+                        )}
+                      </button>
+            )}
+
+            {/* Модальное окно модерации */}
+            {isAdmin && (
+                      <AdminModerationModal
+                        isOpen={showModerationModal}
+                        onClose={() => setShowModerationModal(false)}
+                        contentType="marker"
+                        onContentApproved={(contentId) => {
+                          // Перезагружаем маркеры после одобрения
+                          if (mapBounds) {
+                            reloadMarkers(mapBounds);
+                          } else if (useLazyLoading) {
+                            const defaultBounds = {
+                              north: center[0] + 0.1,
+                              south: center[0] - 0.1,
+                              east: center[1] + 0.1,
+                              west: center[1] - 0.1
+                            };
+                            reloadMarkers(defaultBounds);
+                          } else {
+                            const fetchMarkers = async () => {
+                              try {
+                                const fetched = await projectManager.getMarkers();
+                                setAllMarkers(fetched || []);
+                              } catch (err) {
+                                console.error('Ошибка загрузки маркеров:', err);
+                              }
+                            };
+                            fetchMarkers();
+                          }
+                          // Обновляем счётчик
+                          const counts = getPendingContentCounts();
+                          setModerationCount(counts.marker);
+                        }}
+                        onTaskClick={(content) => {
+                          // Если у контента есть координаты, центрируем карту
+                          if (content.data.latitude && content.data.longitude) {
+                            setCenter([content.data.latitude, content.data.longitude]);
+                            setZoom(15);
+                          }
+                        }}
                       />
                     )}
-                  </div>
-                </div>
-
-                {/* Область карты */}
-                <div className="map-area" style={{ position: 'relative' }}>
-                  {/* Селектор регионов - overlay на карте */}
-                  <div className="absolute top-4 left-4 z-[9999]">
-                    <RegionSelector />
-                  </div>
-                  
-                  {/* Кнопки управления по бокам карты - кнопка настроек удалена, теперь в MapActionButtons */}
-
-                  {/* Контейнер правых кнопок для карты: локальные переменные — влияет только на карту */}
-                  {/* Стеклянная колонка кнопок действий */}
-                  <MapActionButtons
-                    onSettingsClick={() => setSettingsOpen(true)}
-                    onFavoritesClick={() => {
-                      if (process.env.NODE_ENV === 'development') {
-                      }
-                      setFavoritesOpen(true);
-                    }}
-                    favoritesCount={favoritesCount}
-                    onLegendClick={() => setLegendOpen(true)}
-                    onAddMarkerClick={() => setIsAddingMarkerMode(true)}
-                    isAddingMarkerMode={isAddingMarkerMode}
-                  />
-
-                  {/* Кнопка "Избранное" теперь в компоненте Map */}
-
-                  {/* Индикатор загрузки геолокации убран - геолокация работает в фоне, не блокирует карту */}
-                  
-                  {useLazyLoading && lazyLoading && (
-                    <div className="absolute top-4 right-4 z-10 bg-white rounded-lg shadow-lg px-4 py-2 flex items-center space-x-2">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
-                      <span className="text-sm text-gray-600">Загрузка маркеров...</span>
-                    </div>
-                  )}
-
-                  {/* Информация о местоположении */}
-
-                  {/* Сообщение об ошибке геолокации - убрано, геолокация опциональна */}
-                  {/* Карта работает с дефолтным местоположением (Москва) без показа ошибок */}
-
-                  <MapComponent
-                      center={center}
-                      zoom={zoom}
-                      radius={appliedFilters.radius}
-                      markers={allMarkersWithModeration}
-                      onHashtagClickFromPopup={handleHashtagClickFromPopup}
-                      flyToCoordinates={flyToCoordinates}
-                      selectedMarkerIdForPopup={selectedMarkerIdForPopup}
-                      setSelectedMarkerIdForPopup={setSelectedMarkerIdForPopup}
-                      onAddToFavorites={addToFavorites}
-                      onFavoritesClick={() => {
-                        if (process.env.NODE_ENV === 'development') {
-                        }
-                        setFavoritesOpen(true);
-                      }}
-                      favoritesCount={favoritesCount}
-                      isFavorite={marker => {
-                        const isFav = favorites.some((m: { id: string; }) => m.id === marker.id);
-                        return isFav;
-                      }}
-                      mapSettings={appliedMapSettings}
-                      zones={showZonesLayer ? zones : []}
-                      filters={appliedFilters}
-                      searchRadiusCenter={searchRadiusCenter}
-                      onSearchRadiusCenterChange={setSearchRadiusCenter}
-                      selectedMarkerIds={selectedMarkerIds}
-                      onAddToBlog={handleAddMarkerToBlog}
-                      onBoundsChange={handleMapBoundsChange}
-                      routeData={routeData}
-                      isAddingMarkerMode={isAddingMarkerMode}
-                      onAddMarkerModeChange={setIsAddingMarkerMode}
-                      legendOpen={legendOpen}
-                      onLegendOpenChange={setLegendOpen}
-                    />
-                </div>
-              </div>
-
-              {/* Левая выдвигающаяся панель с настройками */}
-              {/* Левая панель настроек в стиле стекла */}
-              <GlassPanel
-                isOpen={settingsOpen}
-                onClose={() => setSettingsOpen(false)}
-                position="left"
-                width="400px"
-                closeOnOverlayClick={true}
-                showCloseButton={false}
-                className="map-settings-panel"
-              >
-                  <MapFilters
-                    filters={draftFilters}
-                    onFiltersChange={setDraftFilters}
-                    mapSettings={draftMapSettings}
-                    onMapSettingsChange={setDraftMapSettings}
-                    onApply={handleApply}
-                    onReset={handleReset}
-                    onShowAllMarkers={handleShowAllMarkers}
-                    onClose={() => setSettingsOpen(false)}
-                    useLazyLoading={useLazyLoading}
-                    onLoadingModeToggle={handleLoadingModeToggle}
-                  />
-              </GlassPanel>
-
-              {/* Правая выдвигающаяся панель с избранным - использует GlassPanel внутри */}
-                  <FavoritesPanel
-                    favorites={favorites}
-                    routes={routes}
-                    isVip={isVip}
-                    onRemove={removeFromFavorites}
-                    onClose={() => {
-                      setFavoritesOpen(false);
-                    }}
-                    onMoveToPlanner={handleMoveToPlanner}
-                    onBuildRoute={handleBuildRoute}
-                    onLoadRoute={handleLoadRoute}
-                    onRouteToggle={handleRouteToggleFromFavorites}
-                    mode="map"
-                    selectedMarkerIds={selectedMarkerIds}
-                    onSelectedMarkersChange={setSelectedMarkerIds}
-                    selectedRouteIds={[]}
-                    onSelectedRouteIdsChange={() => {}}
-                    isOpen={favoritesOpen}
-                  />
-
-              {/* Кнопка модерации для админа */}
-              {isAdmin && !showModerationModal && (
-                <button
-                  onClick={() => setShowModerationModal(true)}
-                  className="fixed right-4 top-20 z-40 bg-orange-500 text-white px-4 py-2 rounded-lg shadow-lg hover:bg-orange-600 transition-colors flex items-center gap-2"
-                  title="Модерация меток"
-                >
-                  <span>📋</span>
-                  <span>Модерация</span>
-                  {moderationCount > 0 && (
-                    <span className="ml-1 px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">
-                      {moderationCount}
-                    </span>
-                  )}
-                </button>
-              )}
-
-              {/* Модальное окно модерации */}
-              {isAdmin && (
-                <AdminModerationModal
-                  isOpen={showModerationModal}
-                  onClose={() => setShowModerationModal(false)}
-                  contentType="marker"
-                  onContentApproved={(contentId) => {
-                    // Перезагружаем маркеры после одобрения
-                    if (mapBounds) {
-                      reloadMarkers(mapBounds);
-                    } else if (useLazyLoading) {
-                      const defaultBounds = {
-                        north: center[0] + 0.1,
-                        south: center[0] - 0.1,
-                        east: center[1] + 0.1,
-                        west: center[1] - 0.1
-                      };
-                      reloadMarkers(defaultBounds);
-                    } else {
-                      const fetchMarkers = async () => {
-                        try {
-                          const fetched = await markerService.getAllMarkers();
-                          setAllMarkers(fetched || []);
-                        } catch (err) {
-                          console.error('Ошибка загрузки маркеров:', err);
-                        }
-                      };
-                      fetchMarkers();
-                    }
-                    // Обновляем счётчик
-                    const counts = getPendingContentCounts();
-                    setModerationCount(counts.marker);
-                  }}
-                  onTaskClick={(content) => {
-                    // Если у контента есть координаты, центрируем карту
-                    if (content.data.latitude && content.data.longitude) {
-                      setCenter([content.data.latitude, content.data.longitude]);
-                      setZoom(15);
-                    }
-                  }}
-                />
-              )}
-            </div>
           </div>
         </div>
       </div>

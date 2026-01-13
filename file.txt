@@ -1,0 +1,409 @@
+Windows PowerShell
+(C) Корпорация Майкрософт (Microsoft Corporation). Все права защищены.
+
+Попробуйте новую кроссплатформенную оболочку PowerShell (https://aka.ms/pscore6)
+
+PS C:\Windows\system32> cd d:/best_site/frontend
+PS D:\best_site\frontend> npm run build
+
+> geoblog-rf@0.0.0 build
+> tsc -b && vite build
+
+src/components/Blog/SimplifiedMap.tsx:8:10 - error TS2305: Module '"../../services/mapFacade"' has no exported member 'mapFacade'.
+
+8 import { mapFacade } from '../../services/mapFacade';
+           ~~~~~~~~~
+
+src/components/Map/Map.tsx:38:10 - error TS2305: Module '"../../services/mapFacade"' has no exported member 'mapFacade'.
+
+38 import { mapFacade } from '../../services/mapFacade';
+            ~~~~~~~~~
+
+src/components/Map/Map.tsx:40:15 - error TS2305: Module '"../../services/mapFacade"' has no exported member 'MapConfig'.
+
+40 import type { MapConfig } from '../../services/mapFacade';
+                 ~~~~~~~~~
+
+src/components/Maps/PostMap.tsx:2:10 - error TS2305: Module '"../../services/mapFacade"' has no exported member 'mapFacade'.
+
+2 import { mapFacade } from '../../services/mapFacade';
+           ~~~~~~~~~
+
+src/components/Regions/RegionSelector.tsx:5:10 - error TS2305: Module '"../../services/mapFacade"' has no exported member 'mapFacade'.
+
+5 import { mapFacade } from '../../services/mapFacade';
+           ~~~~~~~~~
+
+src/pages/Map.tsx:8:10 - error TS2305: Module '"../services/mapFacade"' has no exported member 'mapFacade'.
+
+8 import { mapFacade } from '../services/mapFacade';
+           ~~~~~~~~~
+
+src/pages/Mobile/PlannerPage.tsx:8:10 - error TS2305: Module '"../../services/mapFacade"' has no exported member 'mapFacade'.
+
+8 import { mapFacade, MapMarker, Route } from '../../services/mapFacade';
+           ~~~~~~~~~
+
+src/pages/Mobile/PlannerPage.tsx:8:21 - error TS2459: Module '"../../services/mapFacade"' declares 'MapMarker' locally, but it is not exported.
+
+8 import { mapFacade, MapMarker, Route } from '../../services/mapFacade';
+                      ~~~~~~~~~
+
+  src/services/mapFacade.ts:11:3
+    11   MapMarker,
+         ~~~~~~~~~
+    'MapMarker' is declared here.
+
+src/pages/Mobile/PlannerPage.tsx:8:32 - error TS2459: Module '"../../services/mapFacade"' declares 'Route' locally, but it is not exported.
+
+8 import { mapFacade, MapMarker, Route } from '../../services/mapFacade';
+                                 ~~~~~
+
+  src/services/mapFacade.ts:12:3
+    12   Route,
+         ~~~~~
+    'Route' is declared here.
+
+src/pages/Planner.tsx:31:10 - error TS2305: Module '"../services/mapFacade"' has no exported member 'mapFacade'.
+
+31 import { mapFacade, INTERNAL } from '../services/mapFacade';
+            ~~~~~~~~~
+
+src/pages/Planner.tsx:31:21 - error TS2305: Module '"../services/mapFacade"' has no exported member 'INTERNAL'.
+
+31 import { mapFacade, INTERNAL } from '../services/mapFacade';
+                       ~~~~~~~~
+
+src/services/mapFacade.ts:22:8 - error TS2307: Cannot find module './IMapRenderer' or its corresponding type declarations.
+
+22 } from './IMapRenderer';
+          ~~~~~~~~~~~~~~~~
+
+src/services/mapFacade.ts:25:32 - error TS2307: Cannot find module './adapters/OSMMapRenderer' or its corresponding type declarations.
+
+25 import { OSMMapRenderer } from './adapters/OSMMapRenderer';
+                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+src/services/mapFacade.ts:26:39 - error TS2307: Cannot find module './adapters/YandexPlannerRenderer' or its corresponding type declarations.
+
+26 import { YandexPlannerRenderer } from './adapters/YandexPlannerRenderer';
+                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+src/services/mapFacade.ts:27:34 - error TS2307: Cannot find module './adapters/MarbleGLRenderer' or its corresponding type declarations.
+
+27 import { MarbleGLRenderer } from './adapters/MarbleGLRenderer';
+                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+src/services/mapFacade.ts:28:36 - error TS2307: Cannot find module './adapters/OfflineOSMRenderer' or its corresponding type declarations.
+
+28 import { OfflineOSMRenderer } from './adapters/OfflineOSMRenderer';
+                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+src/services/mapFacade.ts:31:34 - error TS2307: Cannot find module '../../constants/markerCategories' or its corresponding type declarations.
+
+31 import { getCategoryByKey } from '../../constants/markerCategories';
+                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+src/services/mapFacade.ts:279:35 - error TS7006: Parameter 'p' implicitly has an 'any' type.
+
+279       waypoints: route.points.map(p => ({ lat: p[0], lon: p[1] })),
+                                      ~
+
+src/services/mapFacade/IMapRenderer.ts:4:15 - error TS2305: Module '"../mapFacade"' has no exported member 'MapConfig'.
+
+4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                ~~~~~~~~~
+
+src/services/mapFacade/IMapRenderer.ts:4:26 - error TS2459: Module '"../mapFacade"' declares 'UnifiedMarker' locally, but it is not exported.
+
+4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                           ~~~~~~~~~~~~~
+
+  src/services/mapFacade.ts:6:3
+    6   UnifiedMarker,
+        ~~~~~~~~~~~~~
+    'UnifiedMarker' is declared here.
+
+src/services/mapFacade/IMapRenderer.ts:4:41 - error TS2459: Module '"../mapFacade"' declares 'PersistedRoute' locally, but it is not exported.
+
+4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                          ~~~~~~~~~~~~~~
+
+  src/services/mapFacade.ts:7:3
+    7   PersistedRoute,
+        ~~~~~~~~~~~~~~
+    'PersistedRoute' is declared here.
+
+src/services/mapFacade/IMapRenderer.ts:4:57 - error TS2459: Module '"../mapFacade"' declares 'GeoPoint' locally, but it is not exported.
+
+4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                                          ~~~~~~~~
+
+  src/services/mapFacade.ts:5:3
+    5   GeoPoint,
+        ~~~~~~~~
+    'GeoPoint' is declared here.
+
+src/services/mapFacade/index.tsx:12:8 - error TS2305: Module '"../mapFacade"' has no exported member 'MapProvider'.
+
+12   type MapProvider,
+          ~~~~~~~~~~~
+
+src/services/mapFacade/index.tsx:13:8 - error TS2305: Module '"../mapFacade"' has no exported member 'MapConfig'.
+
+13   type MapConfig,
+          ~~~~~~~~~
+
+src/services/mapFacade/index.tsx:14:8 - error TS2459: Module '"../mapFacade"' declares 'MapMarker' locally, but it is not exported.
+
+14   type MapMarker,
+          ~~~~~~~~~
+
+  src/services/mapFacade.ts:11:3
+    11   MapMarker,
+         ~~~~~~~~~
+    'MapMarker' is declared here.
+
+src/services/mapFacade/index.tsx:15:8 - error TS2459: Module '"../mapFacade"' declares 'Route' locally, but it is not exported.
+
+15   type Route,
+          ~~~~~
+
+  src/services/mapFacade.ts:12:3
+    12   Route,
+         ~~~~~
+    'Route' is declared here.
+
+src/services/mapFacade/index.tsx:16:8 - error TS2459: Module '"../mapFacade"' declares 'RouteStats' locally, but it is not exported.
+
+16   type RouteStats,
+          ~~~~~~~~~~
+
+  src/services/mapFacade.ts:13:3
+    13   RouteStats,
+         ~~~~~~~~~~
+    'RouteStats' is declared here.
+
+src/services/mapFacade/index.tsx:17:8 - error TS2459: Module '"../mapFacade"' declares 'Bounds' locally, but it is not exported.
+
+17   type Bounds
+          ~~~~~~
+
+  src/services/mapFacade.ts:14:3
+    14   Bounds,
+         ~~~~~~
+    'Bounds' is declared here.
+
+src/services/mapFacade/mapsglAdapter.ts:509:28 - error TS7006: Parameter 'm' implicitly has an 'any' type.
+
+509     config.markers.forEach(m => addMarker(m));
+                               ~
+
+src/services/mapFacade/MarbleGLRenderer.ts:4:15 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'UnifiedMarker' locally, but it is not exported.
+
+4 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                ~~~~~~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:26
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                               ~~~~~~~~~~~~~
+    'UnifiedMarker' is declared here.
+
+src/services/mapFacade/MarbleGLRenderer.ts:4:30 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'PersistedRoute' locally, but it is not exported.
+
+4 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                               ~~~~~~~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:41
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                              ~~~~~~~~~~~~~~
+    'PersistedRoute' is declared here.
+
+src/services/mapFacade/MarbleGLRenderer.ts:4:46 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'GeoPoint' locally, but it is not exported.
+
+4 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                                               ~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:57
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                                              ~~~~~~~~
+    'GeoPoint' is declared here.
+
+src/services/mapFacade/MarbleGLRenderer.ts:19:20 - error TS2315: Type 'Map$1' is not generic.
+
+19   private markers: Map<string, Marker> = new Map();
+                      ~~~~~~~~~~~~~~~~~~~
+
+src/services/mapFacade/MarbleGLRenderer.ts:19:42 - error TS2554: Expected 1 arguments, but got 0.
+
+19   private markers: Map<string, Marker> = new Map();
+                                            ~~~~~~~~~
+
+  node_modules/maplibre-gl/dist/maplibre-gl.d.ts:11161:14
+    11161  constructor(options: MapOptions);
+                       ~~~~~~~~~~~~~~~~~~~
+    An argument for 'options' was not provided.
+
+src/services/mapFacade/MarbleGLRenderer.ts:45:7 - error TS2353: Object literal may only specify known properties, and 'antialias' does not exist in type 'MapOptions'.
+
+45       antialias: true
+         ~~~~~~~~~
+
+src/services/mapFacade/MarbleGLRenderer.ts:94:27 - error TS7006: Parameter 'marker' implicitly has an 'any' type.
+
+94     this.markers.forEach((marker) => {
+                             ~~~~~~
+
+src/services/mapFacade/MarbleGLRenderer.ts:159:18 - error TS7006: Parameter 'point' implicitly has an 'any' type.
+
+159             .map(point => [point[1], point[0]]) // Конвертация
+                     ~~~~~
+
+src/services/mapFacade/MarbleGLRenderer.ts:183:46 - error TS7006: Parameter 'p' implicitly has an 'any' type.
+
+183     const coords = route.geometry.points.map(p => [p[1], p[0]]); // [lon, lat]
+                                                 ~
+
+src/services/mapFacade/MarbleGLRenderer.ts:249:29 - error TS7006: Parameter 'marker' implicitly has an 'any' type.
+
+249       this.markers.forEach((marker) => {
+                                ~~~~~~
+
+src/services/mapFacade/OfflineOSMRenderer.ts:4:15 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'UnifiedMarker' locally, but it is not exported.
+
+4 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                ~~~~~~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:26
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                               ~~~~~~~~~~~~~
+    'UnifiedMarker' is declared here.
+
+src/services/mapFacade/OfflineOSMRenderer.ts:4:30 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'PersistedRoute' locally, but it is not exported.
+
+4 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                               ~~~~~~~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:41
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                              ~~~~~~~~~~~~~~
+    'PersistedRoute' is declared here.
+
+src/services/mapFacade/OfflineOSMRenderer.ts:4:46 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'GeoPoint' locally, but it is not exported.
+
+4 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                                               ~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:57
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                                              ~~~~~~~~
+    'GeoPoint' is declared here.
+
+src/services/mapFacade/OfflineOSMRenderer.ts:51:23 - error TS2769: No overload matches this call.
+  Overload 1 of 2, '(layer: Layer): Map', gave the following error.
+    Argument of type 'MarkerClusterGroup | null' is not assignable to parameter of type 'Layer'.
+      Type 'null' is not assignable to type 'Layer'.
+  Overload 2 of 2, '(layer: Layer): Map', gave the following error.
+    Argument of type 'MarkerClusterGroup | null' is not assignable to parameter of type 'Layer'.
+      Type 'null' is not assignable to type 'Layer'.
+
+51     this.map.addLayer(this.markerClusterGroup);
+                         ~~~~~~~~~~~~~~~~~~~~~~~
+
+
+src/services/mapFacade/OfflineOSMRenderer.ts:119:7 - error TS2531: Object is possibly 'null'.
+
+119       this.markerClusterGroup.addLayer(leafletMarker);
+          ~~~~~~~~~~~~~~~~~~~~~~~
+
+src/services/mapFacade/OfflineOSMRenderer.ts:137:47 - error TS7006: Parameter 'point' implicitly has an 'any' type.
+
+137     const latLngs = route.geometry.points.map(point => [point[0], point[1]]);
+                                                  ~~~~~
+
+src/services/mapFacade/OSMMapRenderer.ts:5:15 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'UnifiedMarker' locally, but it is not exported.
+
+5 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                ~~~~~~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:26
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                               ~~~~~~~~~~~~~
+    'UnifiedMarker' is declared here.
+
+src/services/mapFacade/OSMMapRenderer.ts:5:30 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'PersistedRoute' locally, but it is not exported.
+
+5 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                               ~~~~~~~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:41
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                              ~~~~~~~~~~~~~~
+    'PersistedRoute' is declared here.
+
+src/services/mapFacade/OSMMapRenderer.ts:5:46 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'GeoPoint' locally, but it is not exported.
+
+5 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                                               ~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:57
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                                              ~~~~~~~~
+    'GeoPoint' is declared here.
+
+src/services/mapFacade/OSMMapRenderer.ts:57:23 - error TS2769: No overload matches this call.
+  Overload 1 of 2, '(layer: Layer): Map', gave the following error.
+    Argument of type 'MarkerClusterGroup | null' is not assignable to parameter of type 'Layer'.
+      Type 'null' is not assignable to type 'Layer'.
+  Overload 2 of 2, '(layer: Layer): Map', gave the following error.
+    Argument of type 'MarkerClusterGroup | null' is not assignable to parameter of type 'Layer'.
+      Type 'null' is not assignable to type 'Layer'.
+
+57     this.map.addLayer(this.markerClusterGroup);
+                         ~~~~~~~~~~~~~~~~~~~~~~~
+
+
+src/services/mapFacade/OSMMapRenderer.ts:122:7 - error TS2531: Object is possibly 'null'.
+
+122       this.markerClusterGroup.addLayer(leafletMarker);
+          ~~~~~~~~~~~~~~~~~~~~~~~
+
+src/services/mapFacade/OSMMapRenderer.ts:140:47 - error TS7006: Parameter 'point' implicitly has an 'any' type.
+
+140     const latLngs = route.geometry.points.map(point => [point[0], point[1]]);
+                                                  ~~~~~
+
+src/services/mapFacade/YandexPlannerRenderer.ts:2:15 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'UnifiedMarker' locally, but it is not exported.
+
+2 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                ~~~~~~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:26
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                               ~~~~~~~~~~~~~
+    'UnifiedMarker' is declared here.
+
+src/services/mapFacade/YandexPlannerRenderer.ts:2:30 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'PersistedRoute' locally, but it is not exported.
+
+2 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                               ~~~~~~~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:41
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                              ~~~~~~~~~~~~~~
+    'PersistedRoute' is declared here.
+
+src/services/mapFacade/YandexPlannerRenderer.ts:2:46 - error TS2459: Module '"../mapFacade/IMapRenderer"' declares 'GeoPoint' locally, but it is not exported.
+
+2 import type { UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade/IMapRenderer';
+                                               ~~~~~~~~
+
+  src/services/mapFacade/IMapRenderer.ts:4:57
+    4 import type { MapConfig, UnifiedMarker, PersistedRoute, GeoPoint } from '../mapFacade';
+                                                              ~~~~~~~~
+    'GeoPoint' is declared here.
+
+
+Found 54 errors.
+
+PS D:\best_site\frontend>

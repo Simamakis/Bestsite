@@ -48,7 +48,7 @@ export const autoCorrectCoordinates = (coord1: number, coord2: number): LatLng =
   
   // Если первая координата > 90, это явно долгота (широта максимум 90)
   if (val1 > 90) {
-    console.log(`🔧 Автокоррекция: ${coord1} > 90, меняем местами`);
+    // console.log(`🔧 Автокоррекция: ${coord1} > 90, меняем местами`);
     return [coord2, coord1]; // Меняем местами
   }
   
@@ -66,7 +66,7 @@ export const autoCorrectCoordinates = (coord1: number, coord2: number): LatLng =
     // Проверяем, похоже ли это на перевернутые координаты России
     // Например: [37, 55] должно быть [55, 37] (Москва)
     if (val1 < 90 && val2 > 50) {
-      console.log(`🔧 Автокоррекция: координаты перевернуты для России (${coord1}, ${coord2})`);
+      // console.log(`🔧 Автокоррекция: координаты перевернуты для России (${coord1}, ${coord2})`);
       return [coord2, coord1];
     }
   }
@@ -79,7 +79,7 @@ export const autoCorrectCoordinates = (coord1: number, coord2: number): LatLng =
   
   // Если первая координата < 50 и вторая > 50, это перевернуто
   if (val1 < 50 && val2 > 50) {
-    console.log(`🔧 Автокоррекция: порядок перевернут (${coord1}, ${coord2})`);
+    // console.log(`🔧 Автокоррекция: порядок перевернут (${coord1}, ${coord2})`);
     return [coord2, coord1];
   }
   
@@ -212,9 +212,9 @@ export const extractCoordinates = (point: any): LatLng | null => {
  */
 export const logCoordinates = (label: string, coords: LatLng | LngLat, format: 'lat-lng' | 'lng-lat' = 'lat-lng') => {
   if (format === 'lat-lng') {
-    console.log(`${label}: [lat=${coords[0]}, lng=${coords[1]}]`);
+    // console.log(`${label}: [lat=${coords[0]}, lng=${coords[1]}]`);
   } else {
-    console.log(`${label}: [lng=${coords[0]}, lat=${coords[1]}]`);
+    // console.log(`${label}: [lng=${coords[0]}, lat=${coords[1]}]`);
   }
 };
 

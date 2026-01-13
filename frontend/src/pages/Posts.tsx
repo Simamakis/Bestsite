@@ -609,47 +609,19 @@ const PostsPage: React.FC = () => {
       <div className="page-main-area">
         <div className="page-content-wrapper">
           <div className="page-main-panel relative">
-            {/* Кнопки управления - позиционируются относительно контейнера, а не viewport */}
-            <div
-              className="page-side-buttons right"
-              style={{
-                '--right-top': '50%',
-                '--right-translateY': '-50%',
-                '--right-offset': '16px',
-                '--right-gap': '15px',
-                '--right-button-size': '47px',
-                '--right-button-border-width': '2px',
-                '--right-button-border-color': '#0f172a',
-                '--right-button-bg': '#ffffff',
-              } as React.CSSProperties}
-            >
-              <button
-                className="page-side-button right"
-                onClick={() => setShowAdsPanel(true)}
-                title="Реклама для бизнеса"
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-              >
-                <img src={AdsIcon} alt="Реклама" style={{ width: 24, height: 24 }} />
-              </button>
-            </div>
-
-            {/* Основной контент */}
-            <div className="p-6" style={{ minHeight: '100%' }}>
-              <div className="mx-auto w-full max-w-4xl">
-              <div className="mb-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h1 className="text-2xl font-bold text-gray-900">Лента контента</h1>
-                </div>
-                
-                {/* Фильтры по типу контента и кнопка создания */}
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="flex gap-2 flex-1">
+            {/* СТАТИЧНЫЙ ЗАГОЛОВОК - не скроллится */}
+            <div className="posts-static-header">
+              <h1 className="text-2xl font-bold text-gray-900 text-center mb-4">Лента контента</h1>
+              
+              {/* Фильтры по типу контента и кнопка создания */}
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <div className="flex gap-2">
                   <button
                     onClick={() => setContentFilter('all')}
                     className={`px-4 py-2 rounded-lg font-medium transition-all ${
                       contentFilter === 'all'
                         ? 'bg-blue-600 text-white shadow-md'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        : 'bg-white/60 text-gray-700 hover:bg-white/80 backdrop-blur-sm'
                     }`}
                   >
                     Вся лента
@@ -659,7 +631,7 @@ const PostsPage: React.FC = () => {
                     className={`px-4 py-2 rounded-lg font-medium transition-all ${
                       contentFilter === 'post'
                         ? 'bg-blue-600 text-white shadow-md'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        : 'bg-white/60 text-gray-700 hover:bg-white/80 backdrop-blur-sm'
                     }`}
                   >
                     Посты
@@ -669,88 +641,91 @@ const PostsPage: React.FC = () => {
                     className={`px-4 py-2 rounded-lg font-medium transition-all ${
                       contentFilter === 'guide'
                         ? 'bg-orange-600 text-white shadow-md'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        : 'bg-white/60 text-gray-700 hover:bg-white/80 backdrop-blur-sm'
                     }`}
                   >
                     Путеводители
-                    </button>
-                  </div>
-                  
-                  {/* Кнопки создания поста и черновиков */}
-                  <div className="flex items-center gap-2">
-                    {draftsCount > 0 && (
-                      <button
-                        onClick={() => setShowDraftsPanel(true)}
-                        className="flex items-center gap-2 px-4 py-2.5 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg hover:bg-gray-700 transition-all duration-200 relative"
-                        title="Офлайн черновики"
-                      >
-                        <FaCloud className="w-4 h-4" />
-                        <span>Черновики</span>
-                        <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
-                          {draftsCount}
-                        </span>
-                      </button>
-                    )}
+                  </button>
+                </div>
+                
+                {/* Кнопки создания поста и черновиков */}
+                <div className="flex items-center gap-2">
+                  {draftsCount > 0 && (
                     <button
-                      onClick={() => setShowCreateModal(true)}
-                      className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-lg shadow-md hover:shadow-lg hover:from-blue-700 hover:to-blue-800 transition-all duration-200 transform hover:scale-105 active:scale-95"
-                      title="Создать новый пост"
+                      onClick={() => setShowDraftsPanel(true)}
+                      className="flex items-center gap-2 px-4 py-2.5 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg hover:bg-gray-700 transition-all duration-200 relative"
+                      title="Офлайн черновики"
                     >
-                      <FaPlus className="w-4 h-4" />
-                      <span>Создать пост</span>
+                      <FaCloud className="w-4 h-4" />
+                      <span>Черновики</span>
+                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                        {draftsCount}
+                      </span>
                     </button>
-                  </div>
+                  )}
+                  <button
+                    onClick={() => setShowCreateModal(true)}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-lg shadow-md hover:shadow-lg hover:from-blue-700 hover:to-blue-800 transition-all duration-200 transform hover:scale-105 active:scale-95"
+                    title="Создать новый пост"
+                  >
+                    <FaPlus className="w-4 h-4" />
+                    <span>Создать пост</span>
+                  </button>
                 </div>
               </div>
+            </div>
 
-              {/* Список постов */}
-              <div className="space-y-4">
-                {loading ? (
-                  <div className="text-center py-12">
-                    <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
-                      <FaFileAlt className="w-8 h-8 text-gray-400 animate-pulse" />
+            {/* СКРОЛЛЬНАЯ ОБЛАСТЬ - только посты */}
+            <div className="posts-scroll-area">
+              <div className="posts-content-centered">
+                {/* Список постов */}
+                <div className="space-y-4">
+                  {loading ? (
+                    <div className="text-center py-12">
+                      <div className="w-16 h-16 mx-auto mb-4 bg-white/40 backdrop-blur-sm rounded-full flex items-center justify-center">
+                        <FaFileAlt className="w-8 h-8 text-gray-500 animate-pulse" />
+                      </div>
+                      <h3 className="text-lg font-medium text-gray-900 mb-2">Загрузка постов...</h3>
                     </div>
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">Загрузка постов...</h3>
-                  </div>
-                ) : posts.length > 0 ? (
-                  posts.map((post) => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      expanded={!!expandedPosts[post.id]}
-                      onToggleExpand={() => handlePostClick(post)}
-                      onReaction={async (postId: string, emoji: string) => {
-                        try {
-                          await toggleReaction(postId, emoji);
-                          // Обновляем локальный список постов
-                          setPosts(prev => prev.map(p => 
-                            p.id === postId 
-                              ? { ...p, reactions: p.reactions || [] } // Обновление будет через API
-                              : p
-                          ));
-                        } catch (error) {
-                        }
-                      }}
-                      onLike={(postId: string) => {
-                        // TODO: Реализовать лайк
-                      }}
-                      onComment={(postId: string) => {
-                        // TODO: Реализовать комментарии
-                      }}
-                      onShare={(postId: string) => {
-                        // TODO: Реализовать шаринг
-                      }}
-                    />
-                  ))
-                ) : (
-                  <div className="text-center py-12">
-                    <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
-                      <FaEdit className="w-8 h-8 text-gray-400" />
-                </div>
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">Пока нет постов</h3>
-                    <p className="text-gray-600">Создайте первый пост, нажав на кнопку справа</p>
-                  </div>
-                )}
+                  ) : posts.length > 0 ? (
+                    posts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        expanded={!!expandedPosts[post.id]}
+                        onToggleExpand={() => handlePostClick(post)}
+                        onReaction={async (postId: string, emoji: string) => {
+                          try {
+                            await toggleReaction(postId, emoji);
+                            // Обновляем локальный список постов
+                            setPosts(prev => prev.map(p => 
+                              p.id === postId 
+                                ? { ...p, reactions: p.reactions || [] } // Обновление будет через API
+                                : p
+                            ));
+                          } catch (error) {
+                          }
+                        }}
+                        onLike={(postId: string) => {
+                          // TODO: Реализовать лайк
+                        }}
+                        onComment={(postId: string) => {
+                          // TODO: Реализовать комментарии
+                        }}
+                        onShare={(postId: string) => {
+                          // TODO: Реализовать шаринг
+                        }}
+                      />
+                    ))
+                  ) : (
+                    <div className="text-center py-12">
+                      <div className="w-16 h-16 mx-auto mb-4 bg-white/40 backdrop-blur-sm rounded-full flex items-center justify-center">
+                        <FaEdit className="w-8 h-8 text-gray-500" />
+                      </div>
+                      <h3 className="text-lg font-medium text-gray-900 mb-2">Пока нет постов</h3>
+                      <p className="text-gray-600">Создайте первый пост, нажав кнопку выше</p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

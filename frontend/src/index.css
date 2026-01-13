@@ -59,13 +59,43 @@
     /* Высота ActionButtons (70px кнопка + 24px padding + 12px отступ = 106px) */
     --action-buttons-height: 106px;
     
+    /* 🎨 НОВАЯ СИСТЕМА СТЕКЛЯННОГО МОРФИЗМА - Единая система токенов */
+    /* Фоны - светло-зеленый градиент вместо темного */
+    --bg-gradient: transparent;
+    --bg-root: transparent;
+    --bg-content: transparent;
+    --glass-bg: rgba(255, 255, 255, 0.15); /* Более прозрачный */
+    --glass-bg-modal: rgba(255, 255, 255, 0.25);
+    --feed-bg: transparent;
+    --card-bg: rgba(25, 25, 55, 0.5);
+    --surface-card: rgba(25, 25, 55, 0.5);
+    
+    /* Границы */
+    --border-glass: rgba(255, 255, 255, 0.08);
+    --border-light: rgba(255, 255, 255, 0.08);
+    --border-card: rgba(255, 255, 255, 0.07);
+    
+    /* Текст */
+    --text-primary: #e6e6ff;
+    --text-secondary: #a0a0cc;
+    --text-accent: #4cc9f0;
+    
+    /* Радиусы */
+    --radius-panel: 16px;
+    --radius-card: 16px;
+    --radius-photo: 12px;
+    
+    /* Тени */
+    --shadow-panel: 0 8px 32px rgba(0, 0, 0, 0.3);
+    --shadow-card: 0 6px 16px rgba(0, 0, 0, 0.2);
+    
     /* Градиенты */
     --gradient-primary: linear-gradient(135deg, hsl(210 85% 55%), hsl(195 90% 65%));
     --gradient-secondary: linear-gradient(135deg, hsl(155 65% 50%), hsl(170 70% 55%));
     --gradient-accent: linear-gradient(135deg, hsl(35 95% 60%), hsl(45 95% 65%));
     --gradient-hero: linear-gradient(135deg, hsl(210 85% 55%) 0%, hsl(155 65% 50%) 100%);
     
-    /* Тени */
+    /* Старые тени (для совместимости) */
     --shadow-sm: 0 1px 2px 0 hsl(210 30% 15% / 0.05);
     --shadow-md: 0 4px 6px -1px hsl(210 30% 15% / 0.1), 0 2px 4px -2px hsl(210 30% 15% / 0.1);
     --shadow-lg: 0 10px 15px -3px hsl(210 30% 15% / 0.1), 0 4px 6px -4px hsl(210 30% 15% / 0.1);
@@ -126,9 +156,19 @@
   }
 
   body {
-    @apply m-0 min-h-screen bg-background text-text font-lato;
+    @apply m-0 min-h-screen font-lato;
+    /* 🎨 СВЕТЛО-ЗЕЛЕНЫЙ ГРАДИЕНТ - убрали темный фон */
+    background: var(--bg-gradient);
+    color: var(--text-primary);
+    overflow: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  
+  #root {
+    background: var(--bg-gradient);
+    min-height: 100vh;
+    overflow: hidden;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -143,17 +183,23 @@
     box-shadow: theme('boxShadow.sm');
   }
 
-  /* ПРОСТЫЕ СТИЛИ ДЛЯ САЙДБАРА - БЕЗ КОНФЛИКТОВ */
+  /* 🎨 САЙДБАР - Glass-морфизм, абсолютный внутри карты */
   .sidebar {
-    position: fixed;
+    position: absolute;
     left: 0;
     top: 0;
-    height: 100vh;
+    height: 100%;
     width: 4rem;
-    background: #ffffff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-    z-index: 70;
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-right: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-panel);
+    z-index: 10;
     transition: width 0.3s ease;
+    overflow: hidden;
+    color: var(--text-primary);
+    padding-top: 64px; /* Отступ под топбар */
   }
 
   /* Скрываем сайдбар на мобильных устройствах */
@@ -164,7 +210,11 @@
   }
 
   .sidebar.w-sidebar-expanded {
-    width: 16rem;
+    width: 18rem; /* Увеличено с 16rem до 18rem (~1.125cm) */
+    /* Увеличиваем z-index при раскрытии, чтобы панель была поверх контента */
+    z-index: 70;
+    /* Добавляем тень для визуального выделения */
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
   }
 
   .sidebar.w-sidebar-expanded .sidebar-text {
@@ -240,7 +290,7 @@
 .map-container .leaflet-container {
   width: 100%;
   height: 100%;
-  z-index: 1;
+  z-index: 0 !important;
 }
 
 /* Стили для кластеров маркеров */

@@ -15,31 +15,28 @@ import {
   MetaInfo,
   Author,
   DateInfo,
-  Actions,
-  ActionButton,
+  BookmarkButton,
   Hashtags,
   Hashtag,
-  BookmarkButton
+  Actions,
+  ActionButton,
 } from './Map.styles';
-import { FaStar, FaStarHalfAlt, FaRegStar } from 'react-icons/fa';
-import StarRating from '../ui/StarRating';
-import MarkerCompletenessWidget from '../Markers/MarkerCompletenessWidget';
-import { useMarkerCompleteness } from '../../hooks/useMarkerCompleteness';
-import { getSummary as getRatingSummary, getUserRating, rate as rateTarget } from '../../services/ratingsService';
+import { getMarkerVisualClasses } from '../../utils/visualStates';
+import { useFavorites } from '../../contexts/FavoritesContext';
+import ModerationBadge from '../Moderation/ModerationBadge';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
+import { useLayoutState } from '../../contexts/LayoutContext';
+import { useContentStore } from '../../stores/contentStore';
 import { MarkerData } from '../../types/marker';
+import { FEATURES } from '../../config/features';
+import StarRating from '../ui/StarRating';
+import { getSummary as getRatingSummary, getUserRating, rate as rateTarget } from '../../services/ratingsService';
+import apiClient from '../../api/apiClient';
 import { markerService } from '../../services/markerService';
 import MarkerFormModal from './MarkerFormModal';
 import ReportModal from './ReportModal';
 import ModalMessage from './ModalMessage';
 import ReportButton from '../Moderation/ReportButton';
-import { useNavigate, useInRouterContext } from 'react-router-dom';
-import { FEATURES } from '../../config/features';
-import apiClient from '../../api/apiClient';
-import { useLayoutState } from '../../contexts/LayoutContext';
-import { useContentStore, ContentType } from '../../stores/contentStore';
-import { getMarkerVisualClasses } from '../../utils/visualStates';
-import { useFavorites } from '../../contexts/FavoritesContext';
-import ModerationBadge from '../Moderation/ModerationBadge';
 
 interface MarkerPopupProps {
   marker: MarkerData;
@@ -53,9 +50,11 @@ interface MarkerPopupProps {
   onAddToBlog?: (marker: MarkerData) => void; // Функция для добавления метки в блог
   isFavorite: boolean;
   isSelected?: boolean; // Для glowing-рамки
+  onRemoveFromFavorites?: (id: string) => void;
+  setSelectedMarkerIds?: React.Dispatch<React.SetStateAction<string[]>> | ((ids: string[]) => void);
 }
 
-const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, onHashtagClick, onMarkerUpdate, onAddToFavorites, onAddToBlog, isFavorite, isSelected }) => {
+const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, onHashtagClick, onMarkerUpdate, onAddToFavorites, onAddToBlog, isFavorite, isSelected, onRemoveFromFavorites, setSelectedMarkerIds }) => {
   const favorites = useFavorites();
   const [showCategorySelection, setShowCategorySelection] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
@@ -255,10 +254,38 @@ const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, o
     if (navigate) navigate('/planner');
   };
 
-  const handleFavoriteClick = () => {
+  const handleFavoriteClick = (e: React.MouseEvent) => {
+    // Предотвращаем закрытие попапа или всплытие клика к Leaflet
+    e.stopPropagation();
+    // Если метка ещё не в избранном — открываем выбор категории для добавления
     if (!isFavorite) {
       setShowCategorySelection(true);
+      return;
     }
+
+    // Если метка уже в избранном — удаляем её
+    try {
+      if (favorites && typeof (favorites as any).removeFavoritePlace === 'function') {
+        (favorites as any).removeFavoritePlace(String(marker.id));
+      } else if (typeof onRemoveFromFavorites === 'function') {
+        onRemoveFromFavorites(String(marker.id));
+      }
+    } catch (err) {}
+
+    // Убираем её из выбранных checkbox'ов, если была отмечена
+    try {
+      if (typeof setSelectedMarkerIds === 'function') {
+        try {
+          const current = (favorites && (favorites as any).selectedMarkerIds) || [];
+          const next = Array.isArray(current) ? current.filter((id: string) => String(id) !== String(marker.id)) : [];
+          (setSelectedMarkerIds as any)(next);
+        } catch (err) {}
+      } else if (favorites && typeof (favorites as any).setSelectedMarkerIds === 'function') {
+        try {
+          (favorites as any).setSelectedMarkerIds((prev: string[]) => (prev || []).filter((id: string) => String(id) !== String(marker.id)));
+        } catch (err) {}
+      }
+    } catch (err) {}
   };
 
   const handleCategorySelect = (category: string) => {
@@ -266,11 +293,17 @@ const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, o
   };
 
   const handleConfirmCategory = () => {
-    if (selectedCategory && favorites) {
-      favorites.addToFavorites(marker, selectedCategory);
-      setShowCategorySelection(false);
-      setSelectedCategory('');
-    }
+    try {
+      if (selectedCategory) {
+        if (favorites && typeof (favorites as any).addToFavorites === 'function') {
+          (favorites as any).addToFavorites(marker, selectedCategory);
+        } else if (typeof onAddToFavorites === 'function') {
+          try { onAddToFavorites(marker); } catch (err) {}
+        }
+      }
+    } catch (err) {}
+    setShowCategorySelection(false);
+    setSelectedCategory('');
   };
 
   const handleCancelCategory = () => {
@@ -363,7 +396,7 @@ const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, o
               <PopupHeader>
                 <PhotoBlock style={{ position: 'relative' }}>
                   <BookmarkButton
-                    onClick={handleFavoriteClick}
+                    onClick={(e: React.MouseEvent) => handleFavoriteClick(e)}
                     title={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
                     aria-label="Добавить в избранное"
                   >
@@ -733,10 +766,33 @@ const MarkerPopup: React.FC<MarkerPopupProps> = React.memo(({ marker, onClose, o
                   Отмена
                 </button>
                 <button
-                  onClick={() => {
-                    // Просто добавляем в избранное без выбора категории
-                    onAddToFavorites(marker);
-                    onClose();
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    // Предпочитаем внешний обработчик, если он передан (попап вне провайдера),
+                    // иначе делаем запись через контекст favorites. Не вызываем оба варианта.
+                    try {
+                      if (favorites && typeof (favorites as any).addToFavorites === 'function') {
+                        try { (favorites as any).addToFavorites(marker, selectedCategory || 'personal'); } catch (err) {}
+                      } else if (typeof onAddToFavorites === 'function') {
+                        try { onAddToFavorites(marker); } catch (err) {}
+                      }
+                    } catch (err) {}
+
+                    // Помечаем метку как выбранную в панели избранного (чекбокс)
+                    if (typeof setSelectedMarkerIds === 'function') {
+                      try {
+                        const current = (favorites && (favorites as any).selectedMarkerIds) || [];
+                        const next = Array.from(new Set([...(Array.isArray(current) ? current : []), String(marker.id)]));
+                        (setSelectedMarkerIds as any)(next);
+                      } catch (err) {}
+                    } else if (favorites && typeof (favorites as any).setSelectedMarkerIds === 'function') {
+                      try {
+                        (favorites as any).setSelectedMarkerIds((prev: string[]) => Array.from(new Set([...(prev || []), String(marker.id)])));
+                      } catch (err) {}
+                    }
+
+                    // Закрываем форму выбора категории, но оставляем попап открытым
+                    setShowCategorySelection(false);
                   }}
                   style={{
                     padding: '6px 12px',

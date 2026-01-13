@@ -3,7 +3,7 @@
 /* ===== БАЗОВЫЕ КОНТЕЙНЕРЫ ===== */
 
 /* Основной контейнер страницы */
-.page-layout-container {
+юю.page-layout-container {
   height: calc(100vh - 100px);
   padding: 7mm;
   padding-top: 15mm;
@@ -15,6 +15,34 @@
   flex-direction: column;
   overflow: hidden !important;
 }
+
+/* Для planner-mode - переопределяем все ограничения для полного экрана */
+.page-layout-container.planner-mode {
+  height: 100vh !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  min-height: 100vh !important;
+}
+
+/* ===== ДВУХОКОННЫЙ РЕЖИМ: СМЕЩЕНИЕ ЦЕНТРА КАРТЫ ===== */
+/* 
+ * В двухоконном режиме (карта + посты) нужно сместить "центр" карты
+ * на 1/4 экрана влево, чтобы Москва была в центре видимой области карты
+ * (между sidebar и левым краем постов)
+ */
+
+/* Для Leaflet карт */
+.has-left-panel .leaflet-container {
+  /* Смещаем центр карты влево на 25% ширины экрана */
+  /* Это делается через CSS transform - карта рендерится шире, но визуально смещена */
+}
+
+/* Для Yandex Maps - центр управляется через margin API в JS */
 
 
 
@@ -388,8 +416,8 @@
   border-radius: 8px !important;
 }
 
-.calendar-panel .bg-\\[\\#f4f4f4\\],
-.calendar-panel [class*="bg-[#f4f4f4]"] {
+/* Стили для bg-[#f4f4f4] элементов в calendar-panel */
+.calendar-panel [style*="background"] {
   background: rgba(255, 255, 255, 0.15) !important;
   backdrop-filter: blur(10px) saturate(180%);
   -webkit-backdrop-filter: blur(10px) saturate(180%);
@@ -398,6 +426,69 @@
 }
 
 /* Стили для аккордеонов - матовое стекло */
+
+/* ===== Persistent background and glass helpers ===== */
+
+/* Persistent background map container */
+.persistent-map-bg {
+  background-color: transparent;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none; /* фон не интерактивен */
+}
+
+/* Ensure interactive map container fills viewport and sits behind topbar/sidebar */
+.map-container, .leaflet-container, #map, .map-root {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 0 !important;
+}
+
+/* Glassmorphism helpers for side panels */
+.glass-sidebar {
+  background: rgba(255,255,255,0.32);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+  border: 1px solid rgba(255,255,255,0.12);
+  box-shadow: 0 6px 18px rgba(23, 23, 23, 0.06);
+}
+
+.glass-sidebar--dark {
+  background: rgba(10,12,16,0.32);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+/* Ensure right activity feed wrapper is transparent so backdrop-filter works */
+.activity-feed {
+  background: transparent !important;
+  /* Скрываем скролл на activity-feed контейнере */
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  overflow: hidden !important;
+}
+
+.activity-feed::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* If you want interactive map area on left only, add overlay that enables pointer-events there */
+.persistent-map-interactive-left {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: calc(50% - 1px); /* matching MainLayout left width when both panels open */
+  z-index: 1; /* above background map but below sidebars/content */
+  pointer-events: auto;
+}
+
 .calendar-panel button[class*="px-4"] {
   background: rgba(255, 255, 255, 0.1) !important;
   backdrop-filter: blur(10px) saturate(180%);
@@ -797,11 +888,12 @@
 
 /* ===== СПЕЦИАЛЬНЫЕ МОДИФИКАТОРЫ ===== */
 
-/* Для карты - убираем ограничения */
+/* Для карты - убираем все отступы для полного экрана (как планировщик) */
 .page-container.map-mode {
-  padding: 7mm;
-  padding-top: 15mm;
-  margin-left: 3rem;
+  padding: 0;
+  margin: 0;
+  top: 0;
+  left: 0;
 }
 
 .page-container.map-mode .page-main-area {
@@ -809,11 +901,13 @@
 }
 
 .page-container.map-mode .page-main-panel {
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  margin: 0;
 }
 
 /* Для чата - стандартные ограничения */
@@ -836,19 +930,30 @@
   border-radius: 20px;
 }
 
-/* Для планировщика - округлые края */
+/* Для планировщика - полный экран без ограничений */
 .page-container.planner-mode {
-  padding: 7mm;
-  padding-top: 15mm;
-  margin-left: 3rem;
+  padding: 0 !important;
+  margin: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  background: transparent !important;
+  position: absolute !important;
 }
 
 .page-container.planner-mode .page-main-panel {
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  position: relative !important;
 }
 
 /* ===== СПЕЦИАЛЬНЫЙ РЕЖИМ ДЛЯ BLOGPAGE ===== */
@@ -866,6 +971,26 @@
   
   .page-accordion-panel {
     max-width: 300px;
+
+/* Общий wrapper для однооконного режима (для вывода страниц Posts и Activity)
+   Применяется к общему окну, не затрагивает внутренние блоки постов/ленты */
+.global-content-window {
+  max-width: calc(100% - 4cm);
+  margin: -1cm auto 1cm auto; /* поднять на 1cm, снизу 1cm отступ */
+  padding: 0; /* сами блоки внутри не трогаем */
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(100% - 0px);
+  transition: margin 180ms ease, max-width 180ms ease;
+  pointer-events: auto;
+}
+
+@media (max-width: 920px) {
+  .global-content-window {
+    max-width: 100%;
+    margin: 0.6rem auto;
+  }
+}
     left: 70px;
     right: 70px;
   }
@@ -944,38 +1069,374 @@
   animation: fadeIn 0.3s ease;
 }
 
-/* Стили для posts-mode */
+/* ===== СТИЛИ ДЛЯ POSTS-MODE ===== */
+
+/* Основной контейнер posts-mode */
 .page-container.posts-mode {
-  padding: 7mm;
-  padding-top: 15mm;
-  margin-left: 3rem;
-}
-
-.page-container.posts-mode .page-main-panel {
-  border-radius: 20px;
-  background: #ffffff !important;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 24px 0 rgba(0,0,0,0.10);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-}
-
-/* Дополнительная специфичность для posts-mode */
-.page-container.posts-mode .page-main-area .page-content-wrapper .page-main-panel {
-  background: #ffffff !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  height: 100% !important;
+  width: 100% !important;
+  position: relative !important;
+  overflow: visible !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
 .page-container.posts-mode .page-main-area {
-  height: 100%;
+  /* Контейнер с отступами от краёв экрана */
+  position: absolute !important;
+  top: 1cm !important;           /* 1cm от верха (под topbar) */
+  bottom: 20px !important;       /* 20px (~5mm) от низа экрана - ПОПРОБУЙТЕ ИЗМЕНИТЬ */
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: calc(100% - 80px) !important;  /* отступы от sidebar */
+  max-width: 1000px !important;
+  /* Гарантируем что контейнер не растянется до низа */
+  max-height: calc(100% - 1cm - 20px) !important;
+  
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
   overflow: visible !important;
 }
 
 .page-container.posts-mode .page-content-wrapper {
+  height: 100% !important;
+  width: 100% !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+/* Главная панель - GLASSMORPHISM контейнер (СТАТИЧНЫЙ!) */
+.page-container.posts-mode .page-main-panel {
+  /* Занимает всё пространство page-main-area */
+  position: absolute !important;
+  top: 0 !important;
+  /* КРИТИЧНО: контейнер НЕ скроллится, скроллится только .posts-scroll-area внутри */
+  overflow: hidden !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  
+  /* GLASSMORPHISM */
+  background: rgba(255, 255, 255, 0.2) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border-radius: 20px !important;
+  box-shadow: 
+    0 8px 32px rgba(0, 0, 0, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  
+  /* FLEXBOX для статичного заголовка и скролла */
+  display: flex !important;
+  flex-direction: column !important;
+  
+  /* Скрываем скролл */
+  overflow: hidden !important;
+}
+
+/* Двухоконный режим - glassmorphism контейнер занимает всё доступное пространство */
+.has-left-panel .page-container.posts-mode .page-main-panel,
+.activity-feed.has-left-panel .page-container.posts-mode .page-main-panel {
+  /* Позиционирование задаётся родительским контейнером в MainLayout */
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Внутренний контейнер постов в двухоконном режиме */
+.has-left-panel .posts-inner-container,
+.activity-feed.has-left-panel .posts-inner-container {
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+}
+
+.page-container.posts-mode .page-main-area {
+  height: 100% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.page-container.posts-mode .page-content-wrapper {
+  height: 100% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* ===== СТАТИЧНЫЙ ЗАГОЛОВОК (НЕ СКРОЛЛИТСЯ) ===== */
+
+.posts-static-header {
+  /* Фиксированная позиция внутри контейнера */
+  position: relative !important;
+  flex-shrink: 0 !important;
+  
+  /* Отступы */
+  padding: 16px 20px 12px 20px !important;
+  margin: 0 !important;
+  
+  /* Нижняя граница */
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  
+  /* Фон для отделения от скролла */
+  background: transparent !important;
+  
+  /* Z-index чтобы был над скроллом */
+  z-index: 10 !important;
+}
+
+/* ===== СКРОЛЛЬНАЯ ОБЛАСТЬ (ТОЛЬКО ПОСТЫ) ===== */
+
+.posts-scroll-area {
+  /* Занимает оставшееся пространство */
+  flex: 1 !important;
+  position: relative !important;
+  
+  /* Скрытая прокрутка - можно скроллить колёсиком, но полоса не видна */
   overflow-y: auto !important;
   overflow-x: hidden !important;
+  
+  /* Отступы от краёв glassmorphism контейнера */
+  /* ВАЖНО: padding-bottom 30px (~8mm) чтобы контент не доходил до нижнего края стекла */
+  padding: 12px 16px 30px 16px !important;
+  
+  /* Скрываем полосу прокрутки */
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.posts-scroll-area::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Центрируем контент постов внутри скролла */
+.posts-scroll-area .posts-content-centered {
+  max-width: 900px !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  /* Отступ снизу чтобы контент не доходил до края стекла на 20px (~5mm) */
+  padding-bottom: 20px !important;
+}
+
+/* ===== СТИЛИ ДЛЯ ЭЛЕМЕНТОВ ПОСТОВ ===== */
+/* Чистый белый фон без синеватого оттенка */
+.post-item,
+.posts-scroll-area .space-y-4 > div {
+  margin-bottom: 16px !important;
+  padding: 16px !important;
+  border-radius: 12px !important;
+  /* Чистый белый фон без blur эффекта */
+  background: rgba(255, 255, 255, 0.95) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
+  transition: all 0.2s ease !important;
+}
+
+.post-item:hover,
+.posts-scroll-area .space-y-4 > div:hover {
+  background: rgba(255, 255, 255, 1) !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* ===== УЛУЧШЕННАЯ КОНТРАСТНОСТЬ ТЕКСТА ===== */
+/* Заголовки постов */
+.posts-scroll-area h2,
+.posts-scroll-area h3,
+.posts-scroll-area .text-xl,
+.posts-scroll-area .text-lg,
+.posts-scroll-area .font-bold,
+.posts-scroll-area .font-semibold {
+  color: #1a1a2e !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+}
+
+/* Основной текст постов */
+.posts-scroll-area p,
+.posts-scroll-area .text-gray-600,
+.posts-scroll-area .text-gray-700,
+.posts-scroll-area .text-sm {
+  color: #2d2d44 !important;
+  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+/* Мета-информация (дата, автор) */
+.posts-scroll-area .text-gray-500,
+.posts-scroll-area .text-xs {
+  color: #4a4a6a !important;
+}
+
+/* Статичный заголовок - улучшенная контрастность */
+.posts-static-header h1 {
+  color: #1a1a2e !important;
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.6);
+}
+
+.posts-static-header button,
+.posts-static-header .btn {
+  text-shadow: none !important;
+}
+
+/* Также скрываем скролл на page-main-panel */
+.page-container.posts-mode .page-main-panel > div,
+.page-container.posts-mode .p-6 {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.page-container.posts-mode .page-main-panel > div::-webkit-scrollbar,
+.page-container.posts-mode .p-6::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+}
+
+/* Старый класс для совместимости */
+.posts-inner-container {
+  display: none !important;
+}
+
+/* Убираем двойные скроллы на всех уровнях */
+.page-container.posts-mode,
+.page-container.posts-mode .page-main-area,
+.page-container.posts-mode .page-content-wrapper,
+.page-container.posts-mode .page-main-panel {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.page-container.posts-mode::-webkit-scrollbar,
+.page-container.posts-mode .page-main-area::-webkit-scrollbar,
+.page-container.posts-mode .page-content-wrapper::-webkit-scrollbar,
+.page-container.posts-mode .page-main-panel::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Скрываем скролл на .p-6 внутри posts-mode */
+.page-container.posts-mode .p-6 {
+  height: 100% !important;
+  overflow: hidden !important;
+  position: relative !important;
+}
+
+/* ===== СТИЛИ ДЛЯ ACTIVITY-MODE - GLASSMORPHISM КОНТЕЙНЕР ===== */
+
+/* Основной контейнер activity - аналогично posts-mode */
+.page-layout-container.activity-map-background {
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  height: 100% !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+.page-layout-container.activity-map-background .page-main-panel {
+  position: absolute !important;
+  /* Позиционирование как у posts */
+  top: calc(64px + 1cm) !important;
+  bottom: 5mm !important;
+  left: 10mm !important;
+  right: 10mm !important;
+  width: auto !important;
+  height: auto !important;
+  
+  /* Glassmorphism эффект */
+  background: rgba(255, 255, 255, 0.18) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  
+  /* Скруглённые углы */
+  border-radius: 20px !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  box-shadow: 
+    0 8px 32px rgba(0, 0, 0, 0.15),
+    0 2px 8px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  
+  overflow: hidden !important;
+}
+
+/* Двухоконный режим для activity */
+.has-left-panel .page-layout-container.activity-map-background .page-main-panel {
+  /* Позиционирование задаётся родительским контейнером в MainLayout */
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+}
+
+/* Внутренний контейнер для activity */
+.activity-inner-container {
+  position: absolute !important;
+  top: 4mm !important;
+  bottom: 5mm !important;
+  left: 4mm !important;
+  right: 4mm !important;
+  
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.activity-inner-container::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Скрываем скроллы на всех уровнях activity */
+.page-layout-container.activity-map-background,
+.page-layout-container.activity-map-background .page-main-area,
+.page-layout-container.activity-map-background .page-content-wrapper,
+.page-layout-container.activity-map-background .page-main-panel,
+.page-layout-container.activity-map-background .map-content-container,
+.page-layout-container.activity-map-background .map-area,
+.page-layout-container.activity-map-background .full-height-content {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.page-layout-container.activity-map-background::-webkit-scrollbar,
+.page-layout-container.activity-map-background .page-main-area::-webkit-scrollbar,
+.page-layout-container.activity-map-background .page-content-wrapper::-webkit-scrollbar,
+.page-layout-container.activity-map-background .page-main-panel::-webkit-scrollbar,
+.page-layout-container.activity-map-background .map-content-container::-webkit-scrollbar,
+.page-layout-container.activity-map-background .map-area::-webkit-scrollbar,
+.page-layout-container.activity-map-background .full-height-content::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Контент внутри activity - скрытый скролл */
+.page-layout-container.activity-map-background .full-height-content {
+  height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 12px 16px !important;
 }
 
 /* Стили для кнопок постов */

@@ -56,6 +56,8 @@ interface FavoritesPanelProps {
   selectedRouteIds: string[];
   onSelectedRouteIdsChange: (ids: string[]) => void;
   isOpen?: boolean;
+  /** Ограничить панель активной зоной карты (для двухоконного режима) */
+  constrainToMapArea?: boolean;
 }
 
 const groupOptions = [
@@ -88,6 +90,7 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
   selectedRouteIds,
   onSelectedRouteIdsChange,
   isOpen,
+  constrainToMapArea = false,
 }) => {
 
   const [activeTab, setActiveTab] = useState<'places' | 'routes' | 'events'>(initialTab as any);
@@ -1071,6 +1074,7 @@ const FavoritesPanel: React.FC<FavoritesPanelProps> = ({
       closeOnOverlayClick={true}
       showCloseButton={false}
       className="favorites-panel-glass"
+      constrainToMapArea={constrainToMapArea}
     >
       {/* Заголовок в стиле стекла */}
       <GlassHeader

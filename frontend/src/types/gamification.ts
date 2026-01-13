@@ -3,8 +3,8 @@
  * Исключены маршруты для предотвращения накруток
  */
 
-// Источники XP (включая все типы контента)
-export type XPSource = 
+// Источники XP (включая все типы контента, включая GPS)
+export type XPSource =
   | 'post_created'
   | 'post_with_photo'
   | 'post_with_marker'
@@ -25,7 +25,10 @@ export type XPSource =
   | 'daily_goal_completed'
   | 'daily_goals_all'
   | 'achievement_unlocked'
-  | 'streak_bonus';
+  | 'streak_bonus'
+  | 'gps_track_recorded'
+  | 'gps_track_long'
+  | 'gps_track_exported';
 
 // Параметры для добавления XP
 export interface XPParams {
@@ -40,6 +43,10 @@ export interface XPParams {
     completeness?: number; // 0-100
     rating?: number; // 0-5
     quality?: 'low' | 'medium' | 'high' | 'perfect';
+    // GPS-specific
+    distance?: number; // meters
+    isTracked?: boolean;
+    format?: 'gpx' | 'kml' | 'geojson';
   };
 }
 

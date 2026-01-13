@@ -22,6 +22,7 @@ import { useFavorites } from '../contexts/FavoritesContext';
 import { blogDraftBus } from '../utils/blogDraftBus';
 import { lazy, Suspense } from 'react';
 import BookCreator from '../components/Blog/BookCreator';
+import { projectManager } from '../services/projectManager';
 // Ленивая загрузка тяжелых компонентов
 const BookView = lazy(() => import('../components/Blog/BookView'));
 const BookDraftsList = lazy(() => import('../components/Blog/BookDraftsList'));
@@ -91,7 +92,7 @@ const BlogPage: React.FC = () => {
     const loadData = async () => {
       try {
         // Загружаем маркеры
-        const markers = await markerService.getAllMarkers();
+        const markers = await projectManager.getMarkers();
         setAvailableMarkers(markers);
         
         // Загружаем события из избранного
@@ -258,7 +259,7 @@ const BlogPage: React.FC = () => {
     const loadAvailableData = async () => {
       try {
         // Загружаем метки
-        const markers = await markerService.getAllMarkers();
+        const markers = await projectManager.getMarkers();
         setAvailableMarkers(markers);
         
         // TODO: Загрузить события из API
@@ -441,7 +442,8 @@ const BlogPage: React.FC = () => {
 
     const newParagraph: BlogParagraph = {
       id: Date.now().toString(),
-      text: '', // Пустой текст - пользователь должен его заполнить
+      text: '' // Пустой текст - пользователь должен его заполнить
+      ,
       type: 'content',
       state: {
         type: 'marker',
@@ -485,7 +487,8 @@ const BlogPage: React.FC = () => {
 
     const newParagraph: BlogParagraph = {
       id: Date.now().toString(),
-      text: '', // Пустой текст - пользователь должен его заполнить
+      text: '' // Пустой текст - пользователь должен его заполнить
+      ,
       type: 'content',
       state: {
         type: 'route',
@@ -529,7 +532,8 @@ const BlogPage: React.FC = () => {
 
     const newParagraph: BlogParagraph = {
       id: Date.now().toString(),
-      text: '', // Пустой текст - пользователь должен его заполнить
+      text: '' // Пустой текст - пользователь должен его заполнить
+      ,
       type: 'content',
       state: {
         type: 'event',

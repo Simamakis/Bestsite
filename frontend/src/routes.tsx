@@ -1,20 +1,26 @@
 import { Routes, Route } from 'react-router-dom';
 import { Suspense } from 'react';
+import { LoadingProvider } from './contexts/LoadingContext';
+import GlobalLoadingOverlay from './components/GlobalLoadingOverlay';
 import {
   LazyHomePage, LazyHome, LazyCalendar, LazyChat,
   LazyActivity, LazyCentrePage, LazyFriends, LazyModerationPage,
-  LazyUserAgreement, LazyPrivacyPolicy
+  LazyUserAgreement, LazyPrivacyPolicy, LazyAnalyticsDashboard
 } from './components/LazyComponents';
 // Posts загружается статически для быстрой загрузки проекта с фокусом на контенте
 import Posts from './pages/Posts';
 import { FEATURES } from './config/features';
 import {
-  PageLoadingFallback, MapLoadingFallback, BlogLoadingFallback, ModerationLoadingFallback
+  PageLoadingFallback, MapLoadingFallback, BlogLoadingFallback, ModerationLoadingFallback,
+  AnalyticsLoadingFallback
 } from './components/LoadingFallback';
 import PersistentMaps from './pages/PersistentMaps';
+import ProfileRoutes from './pages/ProfileRoutes';
 
 const AppRoutes = () => {
   return (
+    <LoadingProvider>
+    <GlobalLoadingOverlay />
     <Routes>
       <Route path="/" element={<Suspense fallback={<PageLoadingFallback />}><LazyHomePage /></Suspense>} />
       <Route path="/home" element={<Suspense fallback={<PageLoadingFallback />}><LazyHome /></Suspense>} />
@@ -35,7 +41,10 @@ const AppRoutes = () => {
       <Route path="/admin/moderation" element={<Suspense fallback={<ModerationLoadingFallback />}><LazyModerationPage /></Suspense>} />
       <Route path="/legal/user-agreement" element={<Suspense fallback={<PageLoadingFallback />}><LazyUserAgreement /></Suspense>} />
       <Route path="/legal/privacy-policy" element={<Suspense fallback={<PageLoadingFallback />}><LazyPrivacyPolicy /></Suspense>} />
+    <Route path="/analytics" element={<Suspense fallback={<AnalyticsLoadingFallback />}><LazyAnalyticsDashboard /></Suspense>} />
+      <Route path="/profile/routes" element={<ProfileRoutes />} />
     </Routes>
+    </LoadingProvider>
   );
 };
 

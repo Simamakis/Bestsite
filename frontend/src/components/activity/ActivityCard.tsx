@@ -13,24 +13,25 @@ import {
 } from 'react-icons/fa';
 
 const CardContainer = styled.div<{ isRead: boolean }>`
-  background: white;
+  /* Transparent glass card similar to Favorites/Posts */
+  background: rgba(255,255,255,0.06);
+  background-image: linear-gradient(135deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
   border-radius: 12px;
   padding: 16px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-  border-left: 4px solid ${props => props.isRead ? '#e0e0e0' : '#3498db'};
+  box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-left: 4px solid ${props => props.isRead ? 'rgba(255,255,255,0.08)' : 'rgba(52,152,219,0.9)'};
   transition: all 0.2s ease;
   cursor: pointer;
   position: relative;
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.16);
+    background: rgba(255,255,255,0.09);
   }
-
-  ${props => !props.isRead && `
-    background: linear-gradient(135deg, #f8f9ff 0%, #ffffff 100%);
-    border-left-color: #3498db;
-  `}
 `;
 
 const CardHeader = styled.div`
@@ -94,10 +95,13 @@ const ActivityTime = styled.div`
 const ActivityMetadata = styled.div`
   margin-top: 12px;
   padding: 8px 12px;
-  background: #f8f9fa;
+  background: rgba(255,255,255,0.04);
+  backdrop-filter: blur(8px) saturate(140%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
   border-radius: 8px;
   font-size: 14px;
   color: #495057;
+  border: 1px solid rgba(255,255,255,0.04);
 `;
 
 const UnreadIndicator = styled.div`

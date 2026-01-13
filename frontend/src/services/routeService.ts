@@ -1,4 +1,5 @@
 import apiClient from '../api/apiClient';
+import storageService from './storageService';
 import { Route } from '../types/route';
 
 // Интерфейс для API ответа
@@ -37,7 +38,7 @@ const transformApiDataToRoute = (apiData: RouteApiData): Route => {
 export const getRouteById = async (routeId: string): Promise<Route | null> => {
   try {
     // Проверяем наличие токена перед запросом
-    const token = localStorage.getItem('token');
+    const token = storageService.getItem('token');
     if (!token) {
       // Для гостей возвращаем null
       return null;
@@ -62,7 +63,7 @@ export const getRouteById = async (routeId: string): Promise<Route | null> => {
 export const getAllRoutes = async (): Promise<Route[]> => {
   try {
     // Проверяем наличие токена перед запросом
-    const token = localStorage.getItem('token');
+    const token = storageService.getItem('token');
     if (!token) {
       // Для гостей возвращаем пустой массив
       return [];

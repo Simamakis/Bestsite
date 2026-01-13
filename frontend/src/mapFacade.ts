@@ -1,11 +1,6 @@
-import { MapContextFacade } from './src/services/mapFacade';
+// Проксируем реэкспорт на сервисный singleton, чтобы разные импорты
+// (`../services/mapFacade` и `../mapFacade`) были согласованы.
+import { mapFacade as servicesMapFacade, INTERNAL as servicesInternal } from './services/map_facade/index';
 
-// Экспортируем экземпляр фасада
-export const mapFacade = MapContextFacade.instance;
-
-// Также экспортируем INTERNAL если нужно
-export const INTERNAL = {
-  api: {
-    map: null
-  }
-};
+export const mapFacade = servicesMapFacade;
+export const INTERNAL = servicesInternal || (mapFacade as any)?.INTERNAL || {};

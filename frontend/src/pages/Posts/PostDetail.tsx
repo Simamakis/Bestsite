@@ -3,6 +3,7 @@ import { PostDTO, ReplyDTO, listReplies, createReply, MapSnapshot } from '../../
 import AskQuestion from '../../components/QnA/AskQuestion';
 import QAPairs from '../../components/QnA/QAPairs';
 import { listPublishedPairsForPost, QnaPair } from '../../services/qnaService';
+import storageService from '../../services/storageService';
 import { useLayoutState } from '../../contexts/LayoutContext';
 import { useAuth } from '../../contexts/AuthContext';
 import apiClient from '../../api/apiClient';
@@ -24,7 +25,7 @@ const PostDetail: React.FC<PostDetailProps> = ({ post, onBack }) => {
   useEffect(() => {
     if (!post) return;
     const key = `post-draft-${post.id}`;
-    const saved = localStorage.getItem(key);
+    const saved = storageService.getItem(key);
     if (saved && !replyBody) setReplyBody(saved);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [post?.id]);
@@ -33,8 +34,8 @@ const PostDetail: React.FC<PostDetailProps> = ({ post, onBack }) => {
     if (!post) return;
     const key = `post-draft-${post.id}`;
     const h = setTimeout(() => {
-      if (replyBody) localStorage.setItem(key, replyBody);
-      else localStorage.removeItem(key);
+      if (replyBody) storageService.setItem(key, replyBody);
+      else storageService.removeItem(key);
     }, 400);
     return () => clearTimeout(h);
   }, [post?.id, replyBody]);
@@ -146,7 +147,7 @@ const PostDetail: React.FC<PostDetailProps> = ({ post, onBack }) => {
       });
       setReplies(prev => [...prev, created]);
       setReplyBody('');
-      if (post) localStorage.removeItem(`post-draft-${post.id}`);
+      if (post) storageService.removeItem(`post-draft-${post.id}`);
       clearAttachments();
     } finally {
       setSending(false);
@@ -157,7 +158,7 @@ const PostDetail: React.FC<PostDetailProps> = ({ post, onBack }) => {
     if (!post || !isAdmin) return;
     setModerating(true);
     try {
-      const token = localStorage.getItem('token');
+      const token = storageService.getItem('token');
       if (!token) {
         alert('Требуется авторизация');
         return;

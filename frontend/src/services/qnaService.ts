@@ -31,9 +31,11 @@ interface StorageShape {
   answers: QnaAnswer[];
 }
 
+import storageService from './storageService';
+
 function load(): StorageShape {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = storageService.getItem(STORAGE_KEY);
     if (!raw) return { questions: [], answers: [] };
     return JSON.parse(raw);
   } catch {
@@ -42,7 +44,7 @@ function load(): StorageShape {
 }
 
 function save(data: StorageShape) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  storageService.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
 function uid(prefix: string) {

@@ -1,0 +1,263 @@
+{
+  "generated": "2026-01-12 21:47:34",
+  "projectKey": "best_site",
+  "totalIssues": 408,
+  "bySeverity": {
+    "MINOR": 135,
+    "MAJOR": 211,
+    "INFO": 11,
+    "CRITICAL": 51
+  },
+  "topFiles": [
+    {
+      "File": "backend/src/controllers/eventController.js",
+      "Count": 22
+    },
+    {
+      "File": "backend/check_marker_integrity.js",
+      "Count": 17
+    },
+    {
+      "File": "frontend/src/styles/PageLayout.css",
+      "Count": 16
+    },
+    {
+      "File": "backend/ws/add_test_messages.php",
+      "Count": 14
+    },
+    {
+      "File": "backend/src/controllers/moderationController.js",
+      "Count": 13
+    },
+    {
+      "File": "backend/test_friends_api.js",
+      "Count": 10
+    },
+    {
+      "File": "frontend/src/pages/ChatNew.css",
+      "Count": 9
+    },
+    {
+      "File": "backend/scripts/wayatom-parser/simple-parser.js",
+      "Count": 9
+    },
+    {
+      "File": "backend/src/routes/posts.js",
+      "Count": 9
+    },
+    {
+      "File": "backend/src/routes/moderationRoutes.js",
+      "Count": 8
+    },
+    {
+      "File": "backend/ws/check_tables.php",
+      "Count": 8
+    },
+    {
+      "File": "backend/scripts/wayatom-parser/working-parser.js",
+      "Count": 8
+    },
+    {
+      "File": "backend/ws/check_server.php",
+      "Count": 8
+    },
+    {
+      "File": "backend/src/controllers/chatController.js",
+      "Count": 8
+    },
+    {
+      "File": "backend/hashtag-chat-server-integrated.js",
+      "Count": 8
+    },
+    {
+      "File": "backend/src/models/Activity.js",
+      "Count": 8
+    },
+    {
+      "File": "backend/ws/server.php",
+      "Count": 7
+    },
+    {
+      "File": "backend/scripts/wayatom-parser/test-insert.js",
+      "Count": 6
+    },
+    {
+      "File": "backend/fix_marker_visibility.js",
+      "Count": 6
+    },
+    {
+      "File": "backend/ws/chat_server.php",
+      "Count": 6
+    }
+  ],
+  "topRules": [
+    {
+      "Rule": "javascript:S1854",
+      "Count": 78
+    },
+    {
+      "Rule": "javascript:S1481",
+      "Count": 73
+    },
+    {
+      "Rule": "css:S4666",
+      "Count": 41
+    },
+    {
+      "Rule": "javascript:S3776",
+      "Count": 39
+    },
+    {
+      "Rule": "javascript:S3358",
+      "Count": 17
+    },
+    {
+      "Rule": "css:S4656",
+      "Count": 16
+    },
+    {
+      "Rule": "javascript:S1128",
+      "Count": 15
+    },
+    {
+      "Rule": "php:S1131",
+      "Count": 13
+    },
+    {
+      "Rule": "javascript:S1135",
+      "Count": 11
+    },
+    {
+      "Rule": "javascript:S108",
+      "Count": 10
+    },
+    {
+      "Rule": "javascript:S2737",
+      "Count": 9
+    },
+    {
+      "Rule": "javascript:S4165",
+      "Count": 8
+    },
+    {
+      "Rule": "javascript:S2814",
+      "Count": 7
+    },
+    {
+      "Rule": "php:S113",
+      "Count": 6
+    },
+    {
+      "Rule": "php:S4833",
+      "Count": 6
+    },
+    {
+      "Rule": "php:S1779",
+      "Count": 6
+    },
+    {
+      "Rule": "javascript:S4144",
+      "Count": 5
+    },
+    {
+      "Rule": "php:S1808",
+      "Count": 5
+    },
+    {
+      "Rule": "php:S103",
+      "Count": 3
+    },
+    {
+      "Rule": "javascript:S3923",
+      "Count": 3
+    }
+  ],
+  "quickFixCount": 27,
+  "byType": {
+    "CODE_SMELL": 378,
+    "VULNERABILITY": 1,
+    "BUG": 29
+  },
+  "topTags": [
+    {
+      "Tag": "unused",
+      "Count": 177
+    },
+    {
+      "Tag": "cwe",
+      "Count": 93
+    },
+    {
+      "Tag": "brain-overload",
+      "Count": 39
+    },
+    {
+      "Tag": "convention",
+      "Count": 33
+    },
+    {
+      "Tag": "confusing",
+      "Count": 29
+    },
+    {
+      "Tag": "psr2",
+      "Count": 26
+    },
+    {
+      "Tag": "es2015",
+      "Count": 18
+    },
+    {
+      "Tag": "suspicious",
+      "Count": 17
+    },
+    {
+      "Tag": "clumsy",
+      "Count": 11
+    },
+    {
+      "Tag": "finding",
+      "Count": 9
+    },
+    {
+      "Tag": "error-handling",
+      "Count": 9
+    },
+    {
+      "Tag": "redundant",
+      "Count": 8
+    },
+    {
+      "Tag": "regex",
+      "Count": 7
+    },
+    {
+      "Tag": "drupal",
+      "Count": 6
+    },
+    {
+      "Tag": "duplicate",
+      "Count": 5
+    },
+    {
+      "Tag": "design",
+      "Count": 4
+    },
+    {
+      "Tag": "bad-practice",
+      "Count": 4
+    },
+    {
+      "Tag": "pitfall",
+      "Count": 3
+    },
+    {
+      "Tag": "accessibility",
+      "Count": 2
+    },
+    {
+      "Tag": "obsolete",
+      "Count": 2
+    }
+  ]
+}

@@ -8,7 +8,7 @@ const FeedContainer = styled.div`
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f8f9fa;
+  background: transparent;
 `;
 
 const FeedContent = styled.div`
@@ -97,11 +97,13 @@ const EmptyText = styled.p`
 interface SimpleActivityFeedProps {
   className?: string;
   filters?: ActivityFiltersType;
+  compact?: boolean;
 }
 
 const SimpleActivityFeedComponent: React.FC<SimpleActivityFeedProps> = ({ 
   className, 
-  filters = {} 
+  filters = {},
+  compact = false,
 }) => {
   const { user } = useAuth();
   const [activities, setActivities] = useState<ActivityItem[]>([]);
@@ -206,7 +208,7 @@ const SimpleActivityFeedComponent: React.FC<SimpleActivityFeedProps> = ({
           </EmptyState>
         ) : (
           <>
-            <ActivitiesList>
+            <ActivitiesList style={{ padding: compact ? 8 : 16 }}>
               {activities.map((activity) => (
                 <ActivityCard
                   key={activity.id}

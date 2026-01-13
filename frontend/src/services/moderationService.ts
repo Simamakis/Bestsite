@@ -18,6 +18,8 @@ export interface ContentData {
   timestamp: Date;
 }
 
+import storageService from './storageService';
+
 export class ModerationService {
   private spamWords: Set<string>;
   private inappropriateWords: Set<string>;
@@ -287,7 +289,7 @@ export class ModerationService {
   }> {
     try {
       // Получаем статистику из localStorage (в будущем - из API)
-      const stats = localStorage.getItem('moderation_stats');
+      const stats = storageService.getItem('moderation_stats');
       if (stats) {
         return JSON.parse(stats);
       }
@@ -318,7 +320,7 @@ export class ModerationService {
   // Сохранение статистики модерации
   private async saveModerationStats(stats: any) {
     try {
-      localStorage.setItem('moderation_stats', JSON.stringify(stats));
+      storageService.setItem('moderation_stats', JSON.stringify(stats));
     } catch (error) {
       }
   }

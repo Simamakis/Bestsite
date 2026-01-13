@@ -3,12 +3,9 @@ import { EventData } from '../types/event';
 
 export const getEventById = async (eventId: string): Promise<EventData | null> => {
   try {
-    console.log('🔍 eventService.getEventById: Запрос события с ID:', eventId);
     const response = await apiClient.get(`/events/${eventId}`);
-    console.log('🔍 eventService.getEventById: Ответ сервера:', response.data);
     return response.data || null;
   } catch (error) {
-    console.error('🔍 eventService.getEventById: Ошибка загрузки события по ID:', error);
     return null;
   }
 };
@@ -16,12 +13,9 @@ export const getEventById = async (eventId: string): Promise<EventData | null> =
 // Функция для получения всех событий
 export const getAllEvents = async (): Promise<EventData[]> => {
   try {
-    console.log('🔍 eventService.getAllEvents: Запрос всех событий');
     const response = await apiClient.get('/events');
-    console.log('🔍 eventService.getAllEvents: Ответ сервера:', response.data);
     return response.data || [];
   } catch (error) {
-    console.error('🔍 eventService.getAllEvents: Ошибка загрузки событий:', error);
     return [];
   }
 };
@@ -29,8 +23,6 @@ export const getAllEvents = async (): Promise<EventData[]> => {
 // Обновление события
 export const updateEvent = async (eventId: string, updates: Partial<EventData & { photo_urls?: string[]; cover_image_url?: string }>): Promise<EventData | null> => {
   try {
-    console.log('🔍 eventService.updateEvent: Обновление события', eventId, updates);
-    
     // Преобразуем photo_urls в строку, если это массив
     const updateData: any = { ...updates };
     if (updateData.photo_urls && Array.isArray(updateData.photo_urls)) {
@@ -38,10 +30,8 @@ export const updateEvent = async (eventId: string, updates: Partial<EventData & 
     }
     
     const response = await apiClient.put(`/events/${eventId}`, updateData);
-    console.log('🔍 eventService.updateEvent: Ответ сервера:', response.data);
     return response.data || null;
   } catch (error) {
-    console.error('🔍 eventService.updateEvent: Ошибка обновления события:', error);
     throw error;
   }
 };
@@ -49,12 +39,9 @@ export const updateEvent = async (eventId: string, updates: Partial<EventData & 
 // Экспортируем функцию getEvents для совместимости
 export const getEvents = async (): Promise<EventData[]> => {
   try {
-    console.log('🔍 eventService.getEvents: Запрос всех событий');
     const response = await apiClient.get('/events');
-    console.log('🔍 eventService.getEvents: Ответ сервера:', response.data);
     return response.data || [];
   } catch (error) {
-    console.error('🔍 eventService.getEvents: Ошибка загрузки событий:', error);
     return [];
   }
 };

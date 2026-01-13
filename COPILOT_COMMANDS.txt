@@ -1,0 +1,17 @@
+﻿## ТЫ Ы Я COPILOT:
+
+1. "Fix all SQL injection vulnerabilities in the project"
+2. "Refactor duplicated functions in files: [список файлов]"
+3. "Add missing error handling in async functions"
+4. "Remove unused imports and variables"
+5. "Simplify complex conditional logic in: [файлы]"
+6. "Fix cross-site scripting (XSS) vulnerabilities"
+7. "Improve code coverage by adding tests for: [модули]"
+8. "Convert callback functions to async/await"
+9. "Add input validation for API endpoints"
+10. "Fix memory leaks in: [компоненты]"
+
+##  С  COPILOT:
+"Here's a SonarQube issue: 'Avoid using alert() for debugging'. 
+The code is: [вставь код]
+Please fix it and explain the solution."

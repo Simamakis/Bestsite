@@ -1,0 +1,822 @@
+{
+  "generated": "2026-01-13 06:46:51",
+  "dryRun": false,
+  "autoRules": [
+    "javascript:S1854",
+    "javascript:S1481",
+    "javascript:S1128"
+  ],
+  "fixesCount": 135,
+  "fixes": [
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 48,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const coordInfo = `${marker.latitude}, ${marker.longitude}`;\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 48,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const coordInfo = `${marker.latitude}, ${marker.longitude}`;\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 47,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const creatorInfo = marker.creator_id ? `UUID: ${marker.creator_id}` : 'NULL';\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 47,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const creatorInfo = marker.creator_id ? `UUID: ${marker.creator_id}` : 'NULL';\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 43,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const invalidRangeMarkers = result.rows.filter(m => m.coord_range_status !== 'Valid coord range');\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 43,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const invalidRangeMarkers = result.rows.filter(m => m.coord_range_status !== 'Valid coord range');\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 42,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const validRangeMarkers = result.rows.filter(m => m.coord_range_status === 'Valid coord range');\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 42,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const validRangeMarkers = result.rows.filter(m => m.coord_range_status === 'Valid coord range');\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 39,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const invalidCoordsMarkers = result.rows.filter(m => m.coord_status !== 'Valid coords');\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 39,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const invalidCoordsMarkers = result.rows.filter(m => m.coord_status !== 'Valid coords');\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 38,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const validCoordsMarkers = result.rows.filter(m => m.coord_status === 'Valid coords');\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 38,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const validCoordsMarkers = result.rows.filter(m => m.coord_status === 'Valid coords');\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 35,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const notNullCreatorMarkers = result.rows.filter(m => m.creator_id !== null);\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 35,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const notNullCreatorMarkers = result.rows.filter(m => m.creator_id !== null);\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 34,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const nullCreatorMarkers = result.rows.filter(m => m.creator_id === null);\r"
+    },
+    {
+      "file": "backend/check_marker_integrity.js",
+      "line": 34,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const nullCreatorMarkers = result.rows.filter(m => m.creator_id === null);\r"
+    },
+    {
+      "file": "backend/check-activity-read-status.js",
+      "line": 17,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     const countResult = await pool.query('SELECT COUNT(*) as count FROM activity_read_status');\r"
+    },
+    {
+      "file": "backend/check-activity-read-status.js",
+      "line": 17,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     const countResult = await pool.query('SELECT COUNT(*) as count FROM activity_read_status');\r"
+    },
+    {
+      "file": "backend/create-books-table.js",
+      "line": 26,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const blogsWithBooks = await client.query('SELECT COUNT(*) FROM blog_posts WHERE book_id IS NOT NULL');\r"
+    },
+    {
+      "file": "backend/create-books-table.js",
+      "line": 26,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const blogsWithBooks = await client.query('SELECT COUNT(*) FROM blog_posts WHERE book_id IS NOT NULL');\r"
+    },
+    {
+      "file": "backend/create-books-table.js",
+      "line": 25,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const booksCount = await client.query('SELECT COUNT(*) FROM books');\r"
+    },
+    {
+      "file": "backend/create-books-table.js",
+      "line": 25,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const booksCount = await client.query('SELECT COUNT(*) FROM books');\r"
+    },
+    {
+      "file": "backend/create-simple-user.js",
+      "line": 56,
+      "rule": "javascript:S1481",
+      "original": "    client.release();\r"
+    },
+    {
+      "file": "backend/create-simple-user.js",
+      "line": 56,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original:     client.release();\r"
+    },
+    {
+      "file": "backend/create-simple-user.js",
+      "line": 49,
+      "rule": "javascript:S1481",
+      "original": "    await client.query(\r"
+    },
+    {
+      "file": "backend/create-simple-user.js",
+      "line": 49,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original:     await client.query(\r"
+    },
+    {
+      "file": "backend/delete-old-chat-tables.js",
+      "line": 17,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:         const result = await pool.query(`DROP TABLE IF EXISTS ${tableName} CASCADE`);\r"
+    },
+    {
+      "file": "backend/delete-old-chat-tables.js",
+      "line": 17,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:         const result = await pool.query(`DROP TABLE IF EXISTS ${tableName} CASCADE`);\r"
+    },
+    {
+      "file": "backend/delete-old-chat-tables.js",
+      "line": 15,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     for (const tableName of tablesToDelete) {\r"
+    },
+    {
+      "file": "backend/delete-old-chat-tables.js",
+      "line": 15,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     for (const tableName of tablesToDelete) {\r"
+    },
+    {
+      "file": "backend/fix_marker_visibility.js",
+      "line": 39,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const after = afterResult.rows[0];\r"
+    },
+    {
+      "file": "backend/fix_marker_visibility.js",
+      "line": 39,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const after = afterResult.rows[0];\r"
+    },
+    {
+      "file": "backend/fix_marker_visibility.js",
+      "line": 20,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const updateResult = await pool.query(`\r"
+    },
+    {
+      "file": "backend/fix_marker_visibility.js",
+      "line": 20,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const updateResult = await pool.query(`\r"
+    },
+    {
+      "file": "backend/fix_marker_visibility.js",
+      "line": 18,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const before = beforeResult.rows[0];\r"
+    },
+    {
+      "file": "backend/fix_marker_visibility.js",
+      "line": 18,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const before = beforeResult.rows[0];\r"
+    },
+    {
+      "file": "backend/hashtag-chat-server-integrated.js",
+      "line": 400,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const result = await pool.query("
+    },
+    {
+      "file": "backend/hashtag-chat-server-integrated.js",
+      "line": 400,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const result = await pool.query("
+    },
+    {
+      "file": "backend/hashtag-chat-server-integrated.js",
+      "line": 390,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const result = await pool.query("
+    },
+    {
+      "file": "backend/hashtag-chat-server-integrated.js",
+      "line": 390,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const result = await pool.query("
+    },
+    {
+      "file": "backend/hashtag-chat-server-integrated.js",
+      "line": 356,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const result = await pool.query("
+    },
+    {
+      "file": "backend/hashtag-chat-server-integrated.js",
+      "line": 356,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const result = await pool.query("
+    },
+    {
+      "file": "backend/remove-debug-logs.js",
+      "line": 33,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     let originalContent = content;\r"
+    },
+    {
+      "file": "backend/remove-debug-logs.js",
+      "line": 33,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     let originalContent = content;\r"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/international-parser.js",
+      "line": 75,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const progress = await this.loadProgress();\r"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/international-parser.js",
+      "line": 75,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const progress = await this.loadProgress();\r"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/parsers/cityParser.js",
+      "line": 73,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     for (const [categoryKey, category] of Object.entries(categories)) {\r"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/parsers/cityParser.js",
+      "line": 73,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     for (const [categoryKey, category] of Object.entries(categories)) {\r"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/simple-parser.js",
+      "line": 155,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:               const result = await pool.query(`"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/simple-parser.js",
+      "line": 155,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:               const result = await pool.query(`"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/simple-parser.js",
+      "line": 55,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:               const result = await pool.query(`"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/simple-parser.js",
+      "line": 55,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:               const result = await pool.query(`"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/working-parser.js",
+      "line": 143,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:               const result = await pool.query(`"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/working-parser.js",
+      "line": 143,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:               const result = await pool.query(`"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/working-parser.js",
+      "line": 54,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:               const result = await pool.query(`"
+    },
+    {
+      "file": "backend/scripts/wayatom-parser/working-parser.js",
+      "line": 54,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:               const result = await pool.query(`"
+    },
+    {
+      "file": "backend/server-simple.js",
+      "line": 67,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:         const chatWSS = new HashtagChatServer(server);"
+    },
+    {
+      "file": "backend/server-simple.js",
+      "line": 67,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:         const chatWSS = new HashtagChatServer(server);"
+    },
+    {
+      "file": "backend/server-simple.js",
+      "line": 17,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import HashtagChatServer from './hashtag-chat-server-integrated.js';"
+    },
+    {
+      "file": "backend/server-simple.js",
+      "line": 8,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import fs from 'fs';"
+    },
+    {
+      "file": "backend/server-simple.js",
+      "line": 7,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import multer from 'multer';"
+    },
+    {
+      "file": "backend/server-simple.js",
+      "line": 4,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import pool from './db.js';"
+    },
+    {
+      "file": "backend/server.js",
+      "line": 445,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:         const chatWSS = new HashtagChatServer(server);"
+    },
+    {
+      "file": "backend/server.js",
+      "line": 445,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:         const chatWSS = new HashtagChatServer(server);"
+    },
+    {
+      "file": "backend/server.js",
+      "line": 41,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import uploadRoutes from './src/routes/uploadRoutes.js';"
+    },
+    {
+      "file": "backend/server.js",
+      "line": 21,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import HashtagChatServer from './hashtag-chat-server-integrated.js';"
+    },
+    {
+      "file": "backend/setup-hashtag-chat.js",
+      "line": 24,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:         const result = await client.query(`SELECT COUNT(*) FROM ${table}`);"
+    },
+    {
+      "file": "backend/setup-hashtag-chat.js",
+      "line": 24,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:         const result = await client.query(`SELECT COUNT(*) FROM ${table}`);"
+    },
+    {
+      "file": "backend/setup-hashtag-chat.js",
+      "line": 22,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     for (const table of tables) {"
+    },
+    {
+      "file": "backend/setup-hashtag-chat.js",
+      "line": 22,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     for (const table of tables) {"
+    },
+    {
+      "file": "backend/src/controllers/aiModerationController.js",
+      "line": 303,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:               approvalResult = data;"
+    },
+    {
+      "file": "backend/src/controllers/aiModerationController.js",
+      "line": 294,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:                 approvalResult = data;"
+    },
+    {
+      "file": "backend/src/controllers/aiModerationController.js",
+      "line": 290,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original:           let approvalResult = null;"
+    },
+    {
+      "file": "backend/src/controllers/analyticsController.js",
+      "line": 279,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const startDate = getStartDate(time_range);\r"
+    },
+    {
+      "file": "backend/src/controllers/analyticsController.js",
+      "line": 279,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const startDate = getStartDate(time_range);\r"
+    },
+    {
+      "file": "backend/src/controllers/analyticsController.js",
+      "line": 14,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const userId = req.user?.id;\r"
+    },
+    {
+      "file": "backend/src/controllers/analyticsController.js",
+      "line": 14,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const userId = req.user?.id;\r"
+    },
+    {
+      "file": "backend/src/controllers/chatController.js",
+      "line": 566,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const { message, user_id, username, reply_to } = req.body;"
+    },
+    {
+      "file": "backend/src/controllers/chatController.js",
+      "line": 566,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const { message, user_id, username, reply_to } = req.body;"
+    },
+    {
+      "file": "backend/src/controllers/chatController.js",
+      "line": 566,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const { message, user_id, username, reply_to } = req.body;"
+    },
+    {
+      "file": "backend/src/controllers/chatController.js",
+      "line": 566,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const { message, user_id, username, reply_to } = req.body;"
+    },
+    {
+      "file": "backend/src/controllers/chatController.js",
+      "line": 94,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const { name, hashtag, title, description, type, creatorId } = req.body;"
+    },
+    {
+      "file": "backend/src/controllers/chatController.js",
+      "line": 94,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const { name, hashtag, title, description, type, creatorId } = req.body;"
+    },
+    {
+      "file": "backend/src/controllers/chatController.js",
+      "line": 94,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const { name, hashtag, title, description, type, creatorId } = req.body;"
+    },
+    {
+      "file": "backend/src/controllers/chatController.js",
+      "line": 94,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const { name, hashtag, title, description, type, creatorId } = req.body;"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 300,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original:     limit = 20"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 299,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     query,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 299,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     query,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 298,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     category,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 298,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     category,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 297,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     end_date,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 297,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     end_date,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 296,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     start_date,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 296,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     start_date,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 295,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original:     radius = 25,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 294,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     longitude,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 294,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     longitude,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 293,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     latitude,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 293,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     latitude,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 292,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     location,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 292,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     location,"
+    },
+    {
+      "file": "backend/src/controllers/eventController.js",
+      "line": 99,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:     let finalStatus = 'pending'; // По умолчанию все требуют модерации"
+    },
+    {
+      "file": "backend/src/controllers/globalGoalsController.js",
+      "line": 86,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original:     const { goalId, actionType, amount = 1 } = req.body;\r"
+    },
+    {
+      "file": "backend/src/controllers/globalGoalsController.js",
+      "line": 1,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import pool from '../../db.js';\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 548,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const deleteResult = await pool.query(\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 548,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const deleteResult = await pool.query(\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 153,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:         tableName = 'chat_messages';\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 127,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:         tableName = 'comments';\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 101,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:         tableName = 'blog_posts';\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 85,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:         tableName = 'map_markers';\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 69,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:         tableName = 'travel_routes';\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 43,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:         tableName = 'posts';\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 27,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:         tableName = 'events';\r"
+    },
+    {
+      "file": "backend/src/controllers/moderationController.js",
+      "line": 2,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import { requireRole } from '../middleware/auth.js';\r"
+    },
+    {
+      "file": "backend/src/controllers/uploadController.js",
+      "line": 5,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import pool from '../../db.js';\r"
+    },
+    {
+      "file": "backend/src/routes/chat.js",
+      "line": 5,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import { authenticateToken } from '../middleware/auth.js';"
+    },
+    {
+      "file": "backend/src/routes/markerDuplication.js",
+      "line": 198,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const { latitude, longitude, title, category, description } = req.body;\r"
+    },
+    {
+      "file": "backend/src/routes/markerDuplication.js",
+      "line": 198,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const { latitude, longitude, title, category, description } = req.body;\r"
+    },
+    {
+      "file": "backend/src/routes/moderationRoutes.js",
+      "line": 146,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original:     let tableName, insertQuery, insertParams;"
+    },
+    {
+      "file": "backend/src/routes/moderationRoutes.js",
+      "line": 146,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original:     let tableName, insertQuery, insertParams;"
+    },
+    {
+      "file": "backend/src/routes/moderationRoutes.js",
+      "line": 139,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const { content_type, local_id, content_data, author_id } = req.body;"
+    },
+    {
+      "file": "backend/src/routes/moderationRoutes.js",
+      "line": 139,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const { content_type, local_id, content_data, author_id } = req.body;"
+    },
+    {
+      "file": "backend/src/routes/moderationRoutes.js",
+      "line": 8,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original:   hideContent,"
+    },
+    {
+      "file": "backend/src/routes/places.js",
+      "line": 2,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import pool from '../database/config.js';"
+    },
+    {
+      "file": "backend/src/routes/posts.js",
+      "line": 323,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original:   let finalStatus = 'pending'; // ПО УМОЛЧАНИЮ ВСЕГДА PENDING!"
+    },
+    {
+      "file": "backend/src/routes/posts.js",
+      "line": 3,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import { authenticateToken } from '../middleware/auth.js';"
+    },
+    {
+      "file": "backend/src/services/smsService.js",
+      "line": 2,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import crypto from 'crypto';\r"
+    },
+    {
+      "file": "backend/src/utils/markerDuplication.js",
+      "line": 77,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original:     similarityThreshold = 0.6, // порог схожести названий (0-1)\r"
+    },
+    {
+      "file": "backend/update_categories.js",
+      "line": 24,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const updateResult = await client.query(`\r"
+    },
+    {
+      "file": "backend/update_categories.js",
+      "line": 24,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const updateResult = await client.query(`\r"
+    },
+    {
+      "file": "backend/update-user-password.js",
+      "line": 35,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:       const user = result.rows[0];\r"
+    },
+    {
+      "file": "backend/update-user-password.js",
+      "line": 35,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:       const user = result.rows[0];\r"
+    },
+    {
+      "file": "backend/websocket-standalone.js",
+      "line": 3,
+      "rule": "javascript:S1128",
+      "original": "// SONAR-AUTO-FIX (javascript:S1128): original: import jwt from 'jsonwebtoken';\r"
+    },
+    {
+      "file": "frontend/remove-debug-logs.js",
+      "line": 33,
+      "rule": "javascript:S1481",
+      "original": "// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     let originalContent = content;\r"
+    },
+    {
+      "file": "frontend/remove-debug-logs.js",
+      "line": 33,
+      "rule": "javascript:S1854",
+      "original": "// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     let originalContent = content;\r"
+    }
+  ]
+}

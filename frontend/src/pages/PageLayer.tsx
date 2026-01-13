@@ -34,20 +34,26 @@ const PAGES = {
 const leftPages = ['map', 'planner', 'calendar'];
 const rightPages = [
   ...(FEATURES.CHAT_ENABLED ? ['chat'] as const : []),
-  'feed', 'posts', 'friends', 'test', 'calendar'
+  'feed', 'posts', 'friends', 'test'
 ];
 
 // КРИТИЧНО: Кэш для загруженных компонентов - предотвращает повторную загрузку
 const loadedComponentsCache = new Map<string, React.ComponentType<any>>();
 
 const PageLayer: React.FC<PageLayerProps> = ({ side }) => {
-  // КРИТИЧНО: Используем ТОЛЬКО store, не props!
+  // КРИТИЧНО: Используем ТОЛЬКО store, не props и не route!
+  // Store является единственным источником истины для отображения контента
   const storeLeftContent = useContentStore((state) => state.leftContent);
   const storeRightContent = useContentStore((state) => state.rightContent);
-  
-  // Определяем активный контент ТОЛЬКО из store
+
+  // ВАЖНО: Используем ТОЛЬКО store, НЕ используем route fallback
+  // Это гарантирует, что store является единственным источником истины
+  // Route fallback может вызывать конфликты при навигации (например, показывать map вместо planner)
   const effectiveActive = side === 'left' ? storeLeftContent : storeRightContent;
   
+  // КРИТИЧНО: isInsetPanel должен быть реактивным - подписываемся на leftContent через селектор
+  // Раньше использовали getState() который не обновлялся при изменении store
+  const isInsetPanel = side === 'right' && storeLeftContent !== null;
   
   // КРИТИЧНО: Монтируем ВСЕ компоненты для этой стороны, но показываем только активный
   // Это предотвращает перемонтирование и сохраняет состояние
@@ -73,50 +79,54 @@ const PageLayer: React.FC<PageLayerProps> = ({ side }) => {
         if (!PageComponent) return null;
         
         const isActive = effectiveActive === pageId;
-        
+
         return (
         <div
-            key={pageId}
+            key={`${side}-${pageId}`}
             className="absolute inset-0"
           style={{ 
-              visibility: isActive ? 'visible' : 'hidden',
+              // ВАЖНО: Используем display вместо visibility для полного скрытия неактивных компонентов
+              // Это предотвращает конфликты инициализации карты между Map и Planner
+              display: isActive ? 'block' : 'none',
               position: isActive ? 'relative' : 'absolute',
             width: '100%', 
             height: '100%',
               pointerEvents: isActive ? 'auto' : 'none',
               zIndex: isActive ? 1 : 0,
-              // КРИТИЧНО: Убираем display: none, чтобы компоненты могли загружаться
-              // Используем только visibility для скрытия, но DOM элемент остается
             }}
         >
-          {/* КРИТИЧНО: Posts загружается СТАТИЧЕСКИ, без Suspense - для немедленной загрузки */}
+          <div className={isInsetPanel ? 'panel-inset' : ''} style={isInsetPanel ? undefined : { width: '100%', height: '100%' }}>
+            {/* КРИТИЧНО: Posts загружается СТАТИЧЕСКИ, без Suspense - для немедленной загрузки */}
             {pageId === 'posts' ? (
-              <PageComponent />
-          ) : (
+              <PageComponent compact={isInsetPanel} />
+            ) : pageId === 'feed' ? (
+              <PageComponent compact={isInsetPanel} />
+            ) : (
               <Suspense 
-                key={`suspense-${pageId}`}
+                key={`suspense-${side}-${pageId}`}
                 fallback={
-              <div className="h-full w-full flex items-center justify-center bg-gray-50">
-              <div className="text-center">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                  <div className="h-full w-full flex items-center justify-center" style={{ background: 'transparent' }}>
+                    <div className="text-center">
+                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
                       <div className="text-gray-600 text-lg">Загрузка {pageId}...</div>
-              </div>
-            </div>
+                    </div>
+                  </div>
                 }
               >
-                {/* КРИТИЧНО: Компонент монтируется даже когда скрыт, чтобы lazy loading начал работать */}
-                <div style={{ width: '100%', height: '100%' }}>
+                {/* ВАЖНО: НЕ включаем isActive в key, чтобы избежать перемонтирования компонентов */}
+                <div key={`component-${side}-${pageId}`} style={{ width: '100%', height: '100%' }}>
                   <PageComponent />
                 </div>
-          </Suspense>
-          )}
+              </Suspense>
+            )}
+          </div>
         </div>
         );
       })}
       
       {/* Показываем сообщение, если нет активной страницы */}
       {!isValidPage && (
-        <div className="h-full w-full flex items-center justify-center bg-gray-100">
+        <div className="h-full w-full flex items-center justify-center" style={{ background: 'transparent' }}>
           <div className="text-gray-500">
             {side === 'left' ? 'Левая панель неактивна' : 'Правая панель неактивна'}
           </div>

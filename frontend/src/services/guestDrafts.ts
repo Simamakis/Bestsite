@@ -10,10 +10,11 @@ export interface GuestDraft<T = any> {
 }
 
 const STORAGE_KEY = 'geoblog_guest_drafts_v1';
+import storageService from './storageService';
 
 function loadAll(): GuestDraft[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = storageService.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -23,7 +24,7 @@ function loadAll(): GuestDraft[] {
 }
 
 function saveAll(drafts: GuestDraft[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts));
+  storageService.setItem(STORAGE_KEY, JSON.stringify(drafts));
 }
 
 export function saveDraft<T = any>(type: DraftType, data: T): GuestDraft<T> {
@@ -52,7 +53,7 @@ export function removeDraft(id: string) {
 
 export function clearDrafts(type?: DraftType) {
   if (!type) {
-    localStorage.removeItem(STORAGE_KEY);
+    storageService.removeItem(STORAGE_KEY);
     return;
   }
   const all = loadAll();

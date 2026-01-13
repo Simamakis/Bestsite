@@ -1,3 +1,4 @@
+import { projectManager } from '../../services/projectManager';
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { MapPin } from 'lucide-react';
@@ -5,10 +6,6 @@ import { useFavorites } from '../../contexts/FavoritesContext';
 import { MarkerData } from '../../types/marker';
 import MarkerPopup from '../Map/MarkerPopup';
 import { createRoot } from 'react-dom/client';
-import { mapFacade } from '../../services/mapFacade/index';
-import { markerService } from '../../services/markerService';
-
-
 interface SimplifiedMapProps {
   markerId?: string;
   className?: string;
@@ -73,7 +70,7 @@ const SimplifiedMap: React.FC<SimplifiedMapProps> = ({
   useEffect(() => {
     const loadMarkers = async () => {
       try {
-        const markers = await markerService.getAllMarkers();
+        const markers = await projectManager.getMarkers();
         setAllMarkers(markers);
       } catch (error) {
         // Используем тестовые данные как fallback
@@ -200,7 +197,8 @@ const SimplifiedMap: React.FC<SimplifiedMapProps> = ({
           markers: [] as any
         };
 
-        await mapFacade.initializeMap(mapRef.current!, cfg);
+        // Инициализация фасада
+        await projectManager.initializeMap(mapRef.current!, cfg);
 
         // Create popup DOM and render MarkerPopup into it
         const popupContent = document.createElement('div');
@@ -216,7 +214,8 @@ const SimplifiedMap: React.FC<SimplifiedMapProps> = ({
         );
 
         // Add marker via facade, include popupContainer for Leaflet adapter
-        mapFacade.addMarker({
+        const mapApi = projectManager.getMapApi();
+        mapApi.addMarker({
           id: selectedMarker.id,
           lat: selectedMarker.latitude,
           lon: selectedMarker.longitude,
@@ -225,7 +224,7 @@ const SimplifiedMap: React.FC<SimplifiedMapProps> = ({
         } as any);
 
         // Center the view
-        try { mapFacade.setView([selectedMarker.latitude, selectedMarker.longitude], 15); } catch {}
+        try { projectManager.getMapApi().setCenter([selectedMarker.latitude, selectedMarker.longitude], 15); } catch {}
 
         setIsLoading(false);
       } catch (err) {
@@ -238,8 +237,8 @@ const SimplifiedMap: React.FC<SimplifiedMapProps> = ({
 
     return () => {
       clearTimeout(timer);
-      // clear map instance via facade
-      try { mapFacade.clear(); } catch {}
+      // clear map instance via facade (forceful destroy for this ephemeral map)
+      try { projectManager.getMapApi().clear({ force: true }); } catch {}
       markersRef.current = [];
     };
   }, [selectedMarker, markerId, allMarkers]);

@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { storageService } from '../services/storageService';
+import { MarkerData } from '../types/marker';
 
 // Типы для избранного
 export interface FavoriteRoute {
@@ -182,101 +184,49 @@ interface FavoritesContextType {
 const FavoritesContext = createContext<FavoritesContextType | undefined>(undefined);
 
 export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Загружаем избранные маршруты из localStorage (без демо-данных)
-  const [favoriteRoutes, setFavoriteRoutes] = useState<FavoriteRoute[]>(() => {
-    const saved = localStorage.getItem('favorites-routes');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return parsed.map((route: any) => ({
-        ...route,
-        addedAt: route.addedAt ? new Date(route.addedAt) : new Date(),
-        categories: route.categories || {
-          personal: true,
-          post: route.purpose === 'post',
-          blog: route.purpose === 'blog',
-          event: route.purpose === 'event'
-        }
-      }));
-    }
-    return [];
-  });
-  
-  const [favoritePlaces, setFavoritePlaces] = useState<FavoritePlace[]>(() => {
-    // Загружаем из localStorage для всех пользователей (до интеграции API)
-    const saved = localStorage.getItem('favorites-places');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      // Преобразуем строки дат обратно в объекты Date
-      return parsed.map((place: any) => ({
-        ...place,
-        coordinates: place.coordinates || [],
-        addedAt: place.addedAt ? new Date(place.addedAt) : new Date()
-      }));
-    }
-    return [];
-  });
+  // Инициализируем пустыми — загрузим асинхронно из IndexedDB при монтировании
+  const [favoriteRoutes, setFavoriteRoutes] = useState<FavoriteRoute[]>([]);
+  const [favoritePlaces, setFavoritePlaces] = useState<FavoritePlace[]>([]);
+  const [favoriteEvents, setFavoriteEvents] = useState<FavoriteEvent[]>([]);
 
-  // Миграция: удаляем старый демо-маршрут из предыдущих сборок, если он остался в localStorage
+  const [favoriteBlogs, setFavoriteBlogs] = useState<FavoriteBlog[]>([]);
+
+  // Миграция: при монтировании переносим данные из localStorage в IndexedDB и загружаем
   useEffect(() => {
-    if (favoriteRoutes.some(r => r.id === 'moscow-center-route')) {
-      setFavoriteRoutes(prev => prev.filter(r => r.id !== 'moscow-center-route'));
-    }
+    (async () => {
+      try {
+        await storageService.migrateFromLocalStorage();
+        const items = await storageService.getFavorites();
+        if (items && items.length) {
+          const routes = items.filter((i: any) => i.type === 'route');
+          const events = items.filter((i: any) => i.type === 'event');
+          const places = items.filter((i: any) => i.type !== 'route' && i.type !== 'event');
+          setFavoriteRoutes(routes.map((r: any) => ({ ...r, addedAt: r.addedAt ? new Date(r.addedAt) : new Date() })));
+          setFavoriteEvents(events.map((e: any) => ({ ...e, addedAt: e.addedAt ? new Date(e.addedAt) : new Date() })));
+          setFavoritePlaces(places.map((p: any) => ({ ...p, coordinates: p.coordinates || [], addedAt: p.addedAt ? new Date(p.addedAt) : new Date() })));
+        }
+      } catch (e) {
+        // ignore
+      }
+    })();
   }, []);
 
-  // Сохраняем избранные места в localStorage (временно для всех пользователей, пока нет API)
+  // Сохраняем все избранные в IndexedDB при изменении
   useEffect(() => {
-    localStorage.setItem('favorites-places', JSON.stringify(favoritePlaces));
-  }, [favoritePlaces]);
-  
-  const [favoriteEvents, setFavoriteEvents] = useState<FavoriteEvent[]>(() => {
-    const saved = localStorage.getItem('favorites-events');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      // Преобразуем строки дат обратно в объекты Date
-      return parsed.map((event: any) => ({
-        ...event,
-        date: event.date ? new Date(event.date) : new Date(),
-        addedAt: event.addedAt ? new Date(event.addedAt) : new Date()
-      }));
-    }
-    
-    // Тестовые данные для демонстрации
-    return [
-      {
-        id: "gorky-park-concert",
-        title: "Концерт в парке Горького",
-        description: "Летний концерт под открытым небом с участием местных и приглашенных артистов",
-        date: "2025-07-15T19:00:00",
-        time: "19:00",
-        location: "Парк Горького, Москва",
-        latitude: 55.7320,
-        longitude: 37.6014,
-        participants: "500+",
-        addedAt: new Date(),
-        category: "concert",
-        purpose: "post",
-        tags: ["концерт", "парк", "лето"],
-        visibility: "public",
-        usageCount: 0,
-        relatedContent: {},
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
+    (async () => {
+      try {
+        const combined = [
+          ...favoritePlaces,
+          ...favoriteRoutes,
+          ...favoriteEvents,
+          ...favoriteBlogs
+        ];
+        await storageService.setFavorites(combined as any[]);
+      } catch (e) {
+        // noop
       }
-    ];
-  });
-  
-  const [favoriteBlogs, setFavoriteBlogs] = useState<FavoriteBlog[]>(() => {
-    const saved = localStorage.getItem('favorites-blogs');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      // Преобразуем строки дат обратно в объекты Date
-      return parsed.map((blog: any) => ({
-        ...blog,
-        publishedAt: blog.publishedAt ? new Date(blog.publishedAt) : new Date()
-      }));
-    }
-    return [];
-  });
+    })();
+  }, [favoritePlaces, favoriteRoutes, favoriteEvents, favoriteBlogs]);
 
   // Глобальное состояние выбранных чекбоксов избранных меток (не сохраняем между сессиями)
   const [selectedMarkerIds, _setSelectedMarkerIds] = useState<string[]>([]);
@@ -289,25 +239,12 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
 
-  // На всякий случай очищаем старые сохранённые ID из предыдущих версий
-  useEffect(() => {
-    try { localStorage.removeItem('favorites-selected-ids'); } catch {}
-  }, []);
-
   // Глобальное состояние открытости панели избранного
   const [favoritesOpen, _setFavoritesOpen] = useState<boolean>(false);
 
   const setFavoritesOpen: React.Dispatch<React.SetStateAction<boolean>> = (next) => {
     _setFavoritesOpen(prev => (typeof next === 'function' ? (next as (p: boolean) => boolean)(prev) : next));
   };
-
-  useEffect(() => {
-    try {
-      if (favoritesOpen) localStorage.setItem('ui-favorites-open', '1');
-      else localStorage.removeItem('ui-favorites-open');
-    } catch {}
-  }, [favoritesOpen]);
-
 
   // Совместимый API для Map.tsx и FavoritesPanel
   const setFavorites = useState<any[]>(() => 
@@ -335,10 +272,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
   }, [favoritePlaces]);
 
-  // Сохраняем в localStorage при изменении
-  useEffect(() => {
-    localStorage.setItem('favorites-routes', JSON.stringify(favoriteRoutes));
-  }, [favoriteRoutes]);
+  // (сохранение маршрутов/прочих реализовано в общем эффекте выше)
 
   // Делаем функцию исправления координат доступной глобально
   useEffect(() => {
@@ -357,17 +291,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem('favorites-places', JSON.stringify(favoritePlaces));
-  }, [favoritePlaces]);
-
-  useEffect(() => {
-    localStorage.setItem('favorites-events', JSON.stringify(favoriteEvents));
-  }, [favoriteEvents]);
-
-  useEffect(() => {
-    localStorage.setItem('favorites-blogs', JSON.stringify(favoriteBlogs));
-  }, [favoriteBlogs]);
+  // Persist handled centrally via storageService (see effect above)
 
   // Функции для маршрутов
   const addFavoriteRoute = (route: Omit<FavoriteRoute, 'addedAt'>) => {
@@ -513,44 +437,89 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         // Совместимый API для Map.tsx и FavoritesPanel
         favorites: favoritePlaces.map(place => ({
           id: place.id,
-          title: place.name,
           latitude: place.coordinates[0],
           longitude: place.coordinates[1],
-          category: place.type,
-          address: place.location
-        })),
-        setFavorites: (newFavorites: any) => {
+          title: place.name,
+          description: place.description || '',
+          address: place.location || '',
+          category: place.type || 'other',
+          subcategory: '',
+          rating: place.rating || 0,
+          rating_count: 0,
+          photo_urls: [],
+          hashtags: [],
+          author_name: place.name || '',
+          created_at: (place.created_at as string) || new Date().toISOString(),
+          updated_at: (place.updated_at as string) || new Date().toISOString(),
+          likes_count: 0,
+          comments_count: 0,
+          shares_count: 0,
+          visibility: 'private',
+          marker_type: 'standard'
+        } as MarkerData)),
+        setFavorites: (newFavorites: MarkerData[] | ((prev: MarkerData[]) => MarkerData[])) => {
           // Если это функция (как в setState), вызываем её с текущим состоянием
           if (typeof newFavorites === 'function') {
             setFavoritePlaces(prev => {
-              const updatedFavorites = newFavorites(prev.map(place => ({
+              const prevAsMarkers: MarkerData[] = prev.map(place => ({
                 id: place.id,
-                title: place.name,
                 latitude: place.coordinates[0],
                 longitude: place.coordinates[1],
-                category: place.type,
-                address: place.location,
-                rating: place.rating
-              })));
-              
+                title: place.name,
+                description: place.description || '',
+                address: place.location || '',
+                category: place.type || 'other',
+                subcategory: '',
+                rating: place.rating || 0,
+                rating_count: 0,
+                photo_urls: [],
+                hashtags: [],
+                author_name: place.name || '',
+                created_at: (place.created_at as string) || new Date().toISOString(),
+                updated_at: (place.updated_at as string) || new Date().toISOString(),
+                likes_count: 0,
+                comments_count: 0,
+                shares_count: 0,
+                visibility: 'private',
+                marker_type: 'standard'
+              }));
+
+              const updatedFavorites = newFavorites(prevAsMarkers);
+
               // Преобразуем обратно в FavoritePlace
-              const newPlaces: FavoritePlace[] = updatedFavorites.map((marker: any) => ({
+              const newPlaces: FavoritePlace[] = updatedFavorites.map((marker: MarkerData) => ({
                 id: marker.id,
-                name: marker.title || marker.name || 'Без названия',
+                name: marker.title || marker.author_name || 'Без названия',
                 location: marker.address || marker.description || '',
                 type: marker.category || 'other',
                 rating: marker.rating || 0,
                 addedAt: new Date(),
-                coordinates: [marker.latitude, marker.longitude]
+                coordinates: [marker.latitude, marker.longitude],
+                latitude: marker.latitude,
+                longitude: marker.longitude,
+                created_at: marker.created_at || new Date().toISOString(),
+                updated_at: marker.updated_at || new Date().toISOString(),
+                categories: {
+                  personal: true,
+                  post: false,
+                  blog: false,
+                  event: false
+                },
+                purpose: 'personal',
+                tags: marker.hashtags || [],
+                description: marker.description || '',
+                visibility: marker.visibility as any || 'private',
+                usageCount: 0,
+                relatedContent: {}
               }));
-              
+
               return newPlaces;
             });
           } else if (Array.isArray(newFavorites)) {
             // Если это массив, заменяем полностью
-            const newPlaces: FavoritePlace[] = newFavorites.map((marker: any) => ({
+            const newPlaces: FavoritePlace[] = newFavorites.map((marker: MarkerData) => ({
               id: marker.id,
-              name: marker.title || marker.name || 'Без названия',
+              name: marker.title || marker.author_name || 'Без названия',
               location: marker.address || marker.description || '',
               type: marker.category || 'other',
               rating: marker.rating || 0,
@@ -558,8 +527,8 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               coordinates: [marker.latitude, marker.longitude],
               latitude: marker.latitude,
               longitude: marker.longitude,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
+              created_at: marker.created_at || new Date().toISOString(),
+              updated_at: marker.updated_at || new Date().toISOString(),
               categories: {
                 personal: true,
                 post: false,
@@ -567,9 +536,9 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 event: false
               },
               purpose: 'personal', // Оставляем для совместимости
-              tags: [],
+              tags: marker.hashtags || [],
               description: marker.description || '',
-              visibility: 'private',
+              visibility: marker.visibility as any || 'private',
               usageCount: 0,
               relatedContent: {}
             }));
@@ -590,7 +559,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             });
           });
         },
-        addToFavorites: (marker: any, category: string = 'personal') => {
+        addToFavorites: (marker: MarkerData, category: string = 'personal') => {
           // Проверяем, что метка не уже в избранном
           const isAlreadyFavorite = favoritePlaces.some(place => place.id === marker.id);
           if (isAlreadyFavorite) {
@@ -600,7 +569,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           // Создаем новое место из метки
           const newPlace: FavoritePlace = {
             id: marker.id,
-            name: marker.title || marker.name || 'Без названия',
+            name: marker.title || marker.author_name || 'Без названия',
             location: marker.address || marker.description || '',
             type: marker.category || 'other',
             rating: marker.rating || 0,

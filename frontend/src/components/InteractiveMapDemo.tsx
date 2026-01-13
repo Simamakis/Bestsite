@@ -343,7 +343,7 @@ const InteractiveMapDemo: React.FC = () => {
       {/* Информационная панель */}
       <div className="absolute top-4 left-4 right-4">
         <div className="bg-white/90 backdrop-blur-sm rounded-xl p-4 border border-gray-200">
-          <h3 className="font-bold text-gray-900 mb-2">ВерныеЦенности.рф</h3>
+          <h3 className="font-bold text-gray-900 mb-2">ГеоБлог.РФ</h3>
           <p className="text-sm text-gray-600">
             Посмотрите, как работает наша платформа: создание маршрутов, метки с информацией, 
             комментарии прямо на карте — всё это ждёт вас в полной версии.

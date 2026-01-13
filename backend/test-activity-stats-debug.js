@@ -5,10 +5,13 @@ async function testActivityStats() {
     // Получаем первого пользователя
     const userResult = await pool.query('SELECT id FROM users LIMIT 1');
     if (userResult.rows.length === 0) {
+      console.log('No users found in database');
       return;
     }
     
     const user_id = userResult.rows[0].id;
+    console.log('Using user_id:', user_id);
+    
     // Тестируем запрос статистики
     const query = `
       SELECT 
@@ -22,10 +25,15 @@ async function testActivityStats() {
          WHERE is_public = true AND activity_type IN ('system_maintenance', 'system_update_available', 'system_update_completed', 'system_feature_added', 'system_feature_removed', 'system_security_alert', 'system_performance_boost')) as system_count
     `;
     
+    console.log('Executing query with user_id:', user_id);
     const result = await pool.query(query, [user_id]);
     
-    } catch (error) {
-    } finally {
+    console.log('Query result:', result.rows[0]);
+    
+  } catch (error) {
+    console.error('Error:', error);
+  } finally {
+    console.log('Test completed');
     process.exit(0);
   }
 }

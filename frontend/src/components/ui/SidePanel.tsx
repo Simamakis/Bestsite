@@ -1,5 +1,6 @@
 // SidePanel.tsx
 import React, { useEffect } from 'react';
+import './SidePanel.css';
 
 interface SidePanelProps {
   isOpen: boolean;
@@ -39,43 +40,15 @@ export const SidePanel: React.FC<SidePanelProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="side-panel-overlay"
-      onClick={handleBackdropClick}
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.1)',
-        backdropFilter: 'blur(4px)',
-        zIndex: 999,
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'flex-end',
-      }}
-    >
-      <div className="side-panel open">
+    <div className="side-panel-overlay" onClick={handleBackdropClick}>
+      <div className={`side-panel open`} role="dialog" aria-modal="true" aria-label={title || 'Side panel'} onClick={(e) => e.stopPropagation()}>
         {title && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '600' }}>{title}</h3>
-            <button
-              onClick={onClose}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                fontSize: '1.5rem',
-                cursor: 'pointer',
-                color: '#666',
-              }}
-              aria-label="Закрыть панель"
-            >
-              ×
-            </button>
+          <div className="side-panel-header">
+            <h3 className="side-panel-title">{title}</h3>
+            <button onClick={onClose} className="side-panel-close" aria-label="Закрыть панель">×</button>
           </div>
         )}
-        {children}
+        <div className="side-panel-body">{children}</div>
       </div>
     </div>
   );

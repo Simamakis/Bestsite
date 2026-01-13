@@ -1,14 +1,20 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 // ЕДИНЫЙ компонент загрузки для всех случаев - одинаковый стиль везде
-const UnifiedLoadingFallback: React.FC<{ message?: string }> = ({ message = 'Загрузка...' }) => (
-  <div className="min-h-screen flex items-center justify-center bg-gray-50">
-    <div className="text-center">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-      <p className="text-gray-600 text-lg">{message}</p>
+const UnifiedLoadingFallback: React.FC<{ message?: string }> = ({ message = 'Загрузка...' }) => {
+  useEffect(() => {
+    try { console.debug('[LoadingFallback] shown:', message); } catch (e) {}
+  }, [message]);
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="text-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+        <p className="text-gray-600 text-lg">{message}</p>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 // Fallback компоненты для Suspense - все используют единый компонент
 export const PageLoadingFallback: React.FC = () => (
@@ -33,6 +39,15 @@ export const ModerationLoadingFallback: React.FC = () => (
     <div className="text-center">
       <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mx-auto"></div>
       <p className="mt-4 text-gray-600">Загрузка панели модерации...</p>
+    </div>
+  </div>
+);
+
+export const AnalyticsLoadingFallback: React.FC = () => (
+  <div className="min-h-screen flex items-center justify-center">
+    <div className="text-center">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto"></div>
+      <p className="mt-4 text-gray-600">Загрузка аналитики...</p>
     </div>
   </div>
 );

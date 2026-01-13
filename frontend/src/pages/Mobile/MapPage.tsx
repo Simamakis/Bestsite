@@ -3,6 +3,7 @@ import MobileMapSettings from '../../components/Mobile/MobileMapSettings';
 import MobileFavoritesPanel from '../../components/Mobile/MobileFavoritesPanel';
 import { Settings, Search } from 'lucide-react';
 import { markerService } from '../../services/markerService';
+import { projectManager } from '../../services/projectManager';
 import { MarkerData } from '../../types/marker';
 import { useFavorites } from '../../contexts/FavoritesContext';
 import { useLocation } from 'react-router-dom';
@@ -51,7 +52,7 @@ const MapPage: React.FC = () => {
     const loadMarkers = async () => {
       try {
         setLoading(true);
-        const response = await markerService.getAllMarkers();
+        const response = await projectManager.getMarkers();
         if (!cancelled) {
           setMarkers(response || []);
         }

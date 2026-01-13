@@ -16,7 +16,7 @@ async function geocodeAddress(address) {
     }
 
     const url = `https://geocode-maps.yandex.ru/1.x/?apikey=${yandexApiKey}&format=json&geocode=${encodeURIComponent(address)}&lang=ru_RU&results=1`;
-    
+
     const response = await fetch(url, {
       headers: {
         'User-Agent': 'Geoblog/1.0'
@@ -30,18 +30,18 @@ async function geocodeAddress(address) {
     }
 
     const data = await response.json();
-    
+
     if (data?.response?.GeoObjectCollection?.featureMember?.length > 0) {
       const geoObject = data.response.GeoObjectCollection.featureMember[0].GeoObject;
       const pos = geoObject.Point.pos.split(' ').map(Number); // 'lon lat'
       const [longitude, latitude] = pos;
-      
+
       // Проверяем, что координаты в пределах РФ
       if (isWithinRussiaBounds(latitude, longitude)) {
         return { latitude, longitude };
       }
     }
-    
+
     return null;
   } catch (error) {
     console.error('Geocoding error:', error);
@@ -94,38 +94,38 @@ export const createEvent = async (req, res) => {
       );
       author_name = userResult.rows[0]?.username || 'Неизвестный автор';
     }
-    
-    // Проверяем роль пользователя - только админ может создавать сразу активные события
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1854): original:     let finalStatus = 'pending'; // По умолчанию все требуют модерации
+
+    // Определяем финальный статус события.
+    // Безопасность: админ может указывать статус, но только из allowlist.
+    const allowedStatuses = ['active', 'pending', 'revision', 'rejected', 'archived'];
+    let finalStatus;
     if (creator_id) {
       const userResult = await pool.query('SELECT role FROM users WHERE id = $1', [creator_id]);
       const userRole = userResult.rows[0]?.role || 'registered';
       if (userRole === 'admin') {
-        // Админ может создать сразу активное событие
-        finalStatus = status || 'active';
+        // Если админ передал статус и он разрешён — применять, иначе по умолчанию 'active'
+        finalStatus = (typeof status === 'string' && allowedStatuses.includes(status)) ? status : 'active';
       } else {
-        // Обычные пользователи создают со статусом 'pending'
         finalStatus = 'pending';
       }
     } else {
-      // Гости всегда создают со статусом 'pending'
       finalStatus = 'pending';
     }
 
     // Геокодирование: если координаты не указаны (null, undefined, 0, 0) или невалидны, но есть location, пытаемся геокодировать
     let finalLatitude = latitude;
     let finalLongitude = longitude;
-    
+
     // Проверяем, что координаты валидны (не null, не undefined, не 0,0, и в пределах РФ)
-    const hasValidCoordinates = 
-      finalLatitude != null && 
-      finalLongitude != null && 
-      !isNaN(finalLatitude) && 
+    const hasValidCoordinates =
+      finalLatitude != null &&
+      finalLongitude != null &&
+      !isNaN(finalLatitude) &&
       !isNaN(finalLongitude) &&
-      finalLatitude !== 0 && 
+      finalLatitude !== 0 &&
       finalLongitude !== 0 &&
       isWithinRussiaBounds(finalLatitude, finalLongitude);
-    
+
     // Если координаты невалидны, но есть location, пытаемся геокодировать
     if (!hasValidCoordinates && location) {
       const geocoded = await geocodeAddress(location);
@@ -150,14 +150,14 @@ export const createEvent = async (req, res) => {
         creator_id, title, description, event_type, start_datetime, end_datetime, 
         location, category, max_participants, is_public, photo_urls, hashtags, 
         author_name, created_at, updated_at, participants_count, likes_count, comments_count,
-        timezone, price, is_recurring, recurrence_rule, cover_image_url, requires_approval, finalStatus,
+        timezone, price, is_recurring, recurrence_rule, cover_image_url, requires_approval, status,
         external_id, external_source, external_url, image_url, attendees_count, organizer, latitude, longitude
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW(), 0, 0, 0,
         $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28
       ) RETURNING *`,
       [
-        creator_id, title, description, event_type, start_datetime, end_datetime, 
+        creator_id, title, description, event_type, start_datetime, end_datetime,
         location, category, max_participants, is_public, photo_urls, hashtags, author_name,
         timezone, price, is_recurring, recurrence_rule, cover_image_url, requires_approval, finalStatus,
         external_id, external_source, external_url, image_url, attendees_count, organizer, finalLatitude, finalLongitude
@@ -193,10 +193,10 @@ export const getEvents = async (req, res) => {
   try {
     const { status, pending } = req.query;
     const userId = req.user?.id || req.user?.userId || null;
-    
+
     let query;
     let params;
-    
+
     // Если запрашиваются события на модерации
     if (pending === 'true' || status === 'pending') {
       query = `
@@ -247,7 +247,7 @@ export const getEventById = async (req, res) => {
   try {
     // Проверяем, является ли ID числом (старый формат) или UUID
     const isNumeric = /^\d+$/.test(id);
-    
+
     let result;
     if (isNumeric) {
       // Если ID числовой, ищем по старому формату (может быть external_id или другой числовой идентификатор)
@@ -277,7 +277,7 @@ export const getEventById = async (req, res) => {
     console.error('Ошибка получения события:', error);
     // Если ошибка связана с форматом UUID, возвращаем 400
     if (error.message && error.message.includes('invalid input syntax for type uuid')) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         message: 'Неверный формат ID события.',
         error: 'Invalid event ID format'
       });
@@ -289,15 +289,15 @@ export const getEventById = async (req, res) => {
 // Поиск внешних событий
 export const searchExternalEvents = async (req, res) => {
   const {
-// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     location,
-// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     latitude,
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     longitude,
-// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original:     radius = 25,
-// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     start_date,
-// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     end_date,
-// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     category,
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     query,
-// SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original:     limit = 20
+    // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     location,
+    // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     latitude,
+    // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     longitude,
+    // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original:     radius = 25,
+    // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     start_date,
+    // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     end_date,
+    // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original:     category,
+    // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     query,
+    // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1481): original:     limit = 20
   } = req.query;
 
   try {
@@ -351,7 +351,7 @@ export const approveEvent = async (req, res) => {
       return res.status(404).json({ message: 'Событие не найдено.' });
     }
 
-    res.json({ 
+    res.json({
       message: 'Событие одобрено и опубликовано.',
       event: result.rows[0]
     });
@@ -390,7 +390,7 @@ export const rejectEvent = async (req, res) => {
 
     // TODO: Сохранить причину отклонения в отдельной таблице или поле
 
-    res.json({ 
+    res.json({
       message: 'Событие отклонено.',
       event: result.rows[0],
       reason: reason || 'Не указана'
@@ -467,9 +467,9 @@ export const updateEvent = async (req, res) => {
         status = COALESCE($14, status),
         updated_at = NOW()
       WHERE id = $15 RETURNING *`,
-      [title, description, start_datetime, end_datetime, location, category, 
-       max_participants, is_public, finalPhotoUrls, hashtags, event_type, 
-       finalCoverImageUrl, finalCoverImageUrl, status, id]
+      [title, description, start_datetime, end_datetime, location, category,
+        max_participants, is_public, finalPhotoUrls, hashtags, event_type,
+        finalCoverImageUrl, finalCoverImageUrl, status, id]
     );
 
     res.json(result.rows[0]);

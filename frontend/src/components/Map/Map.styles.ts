@@ -1,12 +1,20 @@
 import styled from 'styled-components';
 
 export const MapContainer = styled.div`
-  position: relative;
+  /* Располагаем карту фиксированно под шапкой и растягиваем на весь экран */
+  position: fixed;
+  top: var(--facade-map-top, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
   width: 100%;
-  height: 100%;
-  min-height: 400px;
+  height: auto; /* bottom задаёт реальную высоту */
+  min-height: 320px;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  z-index: 0; /* Панели должны располагаться выше */
   will-change: transform; /* Оптимизация для анимаций */
-  transform: translateZ(0); /* Аппаратное ускорение */
 `;
 
 export const MapWrapper = styled.div.attrs(() => ({
@@ -15,6 +23,11 @@ export const MapWrapper = styled.div.attrs(() => ({
   width: 100%;
   height: 100%;
   min-height: 400px;
+  margin: 0 !important;
+  padding: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  background: transparent !important;
 
   .marker-cluster-custom {
     background: none;
@@ -529,5 +542,9 @@ export const GlobalLeafletPopupStyles = styled.div`
   
   .leaflet-popup-tip {
     border-radius: 2px;
+  }
+  /* Убедимся, что элементы управления Leaflet отображаются поверх стеклянных панелей */
+  .leaflet-control {
+    z-index: 1300 !important;
   }
 `;

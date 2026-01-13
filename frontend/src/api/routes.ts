@@ -1,5 +1,6 @@
 import { RouteData } from '../types/route';
 import apiClient from './apiClient';
+import storageService from '../services/storageService';
 
 export interface CreateRouteDto {
   title: string;
@@ -51,7 +52,7 @@ export interface UpdateRouteDto {
 
 export async function getRoutes(token?: string): Promise<RouteData[]> {
   // Проверяем наличие токена перед запросом
-  const actualToken = token || localStorage.getItem('token');
+  const actualToken = token || storageService.getItem('token');
   if (!actualToken) {
     // Для гостей возвращаем пустой массив без запроса к API
     return [];
@@ -70,9 +71,9 @@ export async function getRoutes(token?: string): Promise<RouteData[]> {
 }
 
 export async function createRoute(data: CreateRouteDto, token?: string): Promise<RouteData> {
-  const actualToken = token || localStorage.getItem('token');
+  const actualToken = token || storageService.getItem('token');
   
-  // Если нет токена, сохраняем в localStorage как черновик для гостей
+  // Если нет токена, сохраняем в storageService как черновик для гостей
   if (!actualToken) {
     const { saveDraft } = await import('../services/guestDrafts');
     const draft = saveDraft('route', data);

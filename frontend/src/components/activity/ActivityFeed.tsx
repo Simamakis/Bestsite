@@ -10,14 +10,17 @@ const FeedContainer = styled.div`
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f8f9fa;
+  background: rgba(255,255,255,0.06);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255,255,255,0.08);
 `;
 
 const FeedHeader = styled.div`
-  background: white;
+  background: transparent;
   padding: 20px;
-  border-bottom: 1px solid #e0e0e0;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
 `;
 
 const FeedTitle = styled.h1`
@@ -51,8 +54,10 @@ const FeedMain = styled.div`
 
 const FeedSidebar = styled.div`
   width: 300px;
-  background: white;
-  border-left: 1px solid #e0e0e0;
+  background: rgba(255,255,255,0.06);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
+  border-left: 1px solid rgba(255,255,255,0.06);
   display: flex;
   flex-direction: column;
 `;

@@ -361,7 +361,7 @@ const RealRussiaMapDemo: React.FC = () => {
       {/* Информационная панель */}
       <div className="absolute top-4 left-4 right-4">
         <div className="bg-white/90 backdrop-blur-sm rounded-lg p-3 border border-gray-200">
-          <h3 className="font-bold text-gray-900 text-sm">ВерныеЦенности.рф</h3>
+          <h3 className="font-bold text-gray-900 text-sm">ГеоБлог.РФ</h3>
           <p className="text-xs text-gray-600">
             Путешествие по России: от Москвы до Владивостока по Транссибирской магистрали
           </p>

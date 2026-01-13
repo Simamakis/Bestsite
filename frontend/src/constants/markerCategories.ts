@@ -1,3 +1,4 @@
+// (file contains full implementation below) — removed temporary stub to avoid duplicate declarations
 /**
  * Система категорий маркеров с цветами и иконками
  * Каждая категория имеет:

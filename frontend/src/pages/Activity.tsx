@@ -4,6 +4,7 @@ import { FaFilter, FaCog, FaTimes, FaBell, FaHeart, FaComment } from 'react-icon
 import { ActivityFilters as ActivityFiltersType } from '../services/activityService';
 import '../styles/GlobalStyles.css';
 import '../styles/PageLayout.css';
+import '../styles/MapBackground.css';
 
 // Ленивая загрузка тяжелых компонентов
 const LazyActivityFiltersPanel = lazy(() => import('../components/activity').then(module => ({ default: module.ActivityFiltersPanel })));
@@ -11,6 +12,7 @@ const LazySimpleActivityFeed = lazy(() => import('../components/activity/SimpleA
 
 // Импортируем хук сразу (хуки нельзя делать ленивыми)
 import { useActivityStats } from '../hooks/useActivityStats';
+import { useContentStore } from '../stores/contentStore';
 
 // Стабильный заголовок с красивыми блоками
 const ActivityHeader = React.memo(() => {
@@ -19,18 +21,18 @@ const ActivityHeader = React.memo(() => {
       <div className="flex items-center justify-between w-full">
         <div className="flex items-center space-x-2">
           <FaBell className="w-5 h-5 text-slate-400" />
-          <h1 className="text-lg font-semibold text-slate-800">Лента активности</h1>
+          <h1 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>Лента активности</h1>
         </div>
         
         {/* Статус активности - стабилизирован */}
-        <div className="flex items-center space-x-2 px-3 py-1 bg-gray-100 rounded-full">
+        <div className="flex items-center space-x-2 px-3 py-1 rounded-full" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: '1px solid var(--border-light)' }}>
           <span className="text-lg">⚡</span>
-          <span className="text-sm font-medium text-blue-600">Активный участник</span>
+          <span className="text-sm font-medium" style={{ color: 'var(--text-accent)' }}>Активный участник</span>
         </div>
       </div>
       
       {/* Вдохновляющее сообщение - стабилизировано */}
-      <div className="text-sm text-gray-600 italic text-center mt-2">
+      <div className="text-sm italic text-center mt-2" style={{ color: 'var(--text-secondary)' }}>
         "Будьте в курсе всех событий сообщества"
       </div>
     </div>
@@ -45,7 +47,7 @@ const ActivityStatsBlocks = React.memo(() => {
     return (
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         {[1, 2, 3, 4].map(i => (
-          <div key={i} className="bg-white rounded-lg shadow-md p-4 animate-pulse">
+          <div key={i} className="rounded-lg shadow-md p-4 animate-pulse" style={{ background: 'var(--surface-card)', border: '1px solid var(--border-card)' }}>
             <div className="h-8 bg-gray-200 rounded mb-2"></div>
             <div className="h-4 bg-gray-200 rounded"></div>
           </div>
@@ -103,7 +105,9 @@ const ActivityStatsBlocks = React.memo(() => {
   );
 });
 
-const Activity: React.FC = () => {
+type ActivityProps = { compact?: boolean };
+
+const Activity: React.FC<ActivityProps> = ({ compact = false }) => {
   const { registerPanel, unregisterPanel } = usePanelRegistration();
   const [leftPanelOpen, setLeftPanelOpen] = useState(false);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
@@ -119,8 +123,15 @@ const Activity: React.FC = () => {
     };
   }, [registerPanel, unregisterPanel]);
 
+  // Проверяем, открыта ли карта слева
+  const leftContent = useContentStore((state) => state.leftContent);
+  const isMapOpen = leftContent === 'map' || leftContent === 'planner';
+  
   return (
-    <MirrorGradientContainer className="page-layout-container">
+    <div 
+      className={`page-layout-container activity-map-background ${isMapOpen ? 'map-extension-mode' : ''}`} 
+      style={{ width: '100%', height: '100%', position: 'relative' }}
+    >
       <div className="page-main-area">
         <div className="page-content-wrapper">
           <div className="page-main-panel relative">
@@ -176,14 +187,22 @@ const Activity: React.FC = () => {
 
                 {/* Область контента */}
                 <div className="map-area">
-                  <div className="full-height-content p-6">
-                    {/* Красивые динамические блоки статистики */}
-                    <ActivityStatsBlocks />
-                    
+                  <div className={`full-height-content p-6 ${compact ? 'compact-mode' : ''}`}>
+                    {/* Красивые динамические блоки статистики (скрываем в compact режиме) */}
+                    {!compact && <ActivityStatsBlocks />}
+
                     {/* Лента активности */}
-                    <div className="bg-white rounded-lg shadow-lg">
+                    <div
+                      className={`rounded-lg shadow-lg ${compact ? 'activity-compact' : ''}`}
+                      style={{
+                        background: 'rgba(255,255,255,0.06)',
+                        backdropFilter: 'blur(14px) saturate(160%)',
+                        WebkitBackdropFilter: 'blur(14px) saturate(160%)',
+                        border: '1px solid rgba(255,255,255,0.08)'
+                      }}
+                    >
                       <Suspense fallback={<div className="text-center p-8">Загрузка ленты активности...</div>}>
-                        <LazySimpleActivityFeed filters={filters} />
+                        <LazySimpleActivityFeed filters={filters} compact={compact} />
                       </Suspense>
                     </div>
                   </div>
@@ -227,7 +246,7 @@ const Activity: React.FC = () => {
           </div>
         </div>
       </div>
-    </MirrorGradientContainer>
+    </div>
   );
 };
 

@@ -45,10 +45,10 @@ export default function LoginPage() {
       <div className="max-w-md w-full space-y-8">
         <div>
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            Вход в систему
+            Вход — ГеоБлог.РФ
           </h2>
           <p className="mt-2 text-center text-sm text-gray-600">
-            Horizon Explorer
+            ГеоБлог.РФ — карта ваших путешествий и мест.
           </p>
         </div>
         
@@ -107,6 +107,12 @@ export default function LoginPage() {
           <div className="text-center">
             <p className="text-sm text-gray-600">
               Введите ваши данные для входа
+            </p>
+            <p className="mt-2 text-sm text-gray-500">
+              Офлайн‑режим ГеоБлог.РФ позволяет сохранять черновики, карты и избранные
+              места на устройстве — вы можете просматривать ранее загруженные данные
+              без интернета и публиковать записи, когда сеть восстановится. Это удобно
+              для путешествий в отдалённых местах и при медленном соединении.
             </p>
           </div>
         </form>

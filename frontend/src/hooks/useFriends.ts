@@ -20,14 +20,11 @@ export const useFriends = () => {
 
       try {
         const friendsData = await friendsApi.getFriends(auth.user.id);
-        // Если API вернул пустой массив или ошибку, используем тестовые данные
-        if (!friendsData || friendsData.length === 0) {
-          throw new Error('Нет друзей в API');
-        }
         setFriends(friendsData);
       } catch (err) {
-        console.log('Используем тестовые данные друзей для демонстрации');
-        // Всегда используем моковые данные для демонстрации
+        setError('Ошибка загрузки друзей');
+        setFriends([]);
+        // Загрузка тестовых данных при ошибке API
         setFriends([
           {
             id: '1',
@@ -36,7 +33,7 @@ export const useFriends = () => {
             avatar_url: undefined,
             friendship_id: '1',
             created_at: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 дней назад
-            status: 'online' as const
+            status: 'online'
           },
           {
             id: '2',
@@ -45,7 +42,7 @@ export const useFriends = () => {
             avatar_url: undefined,
             friendship_id: '2',
             created_at: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(), // 15 дней назад
-            status: 'online' as const
+            status: 'online'
           },
           {
             id: '3',
@@ -54,7 +51,7 @@ export const useFriends = () => {
             avatar_url: undefined,
             friendship_id: '3',
             created_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 дней назад
-            status: 'recently' as const
+            status: 'recently'
           },
           {
             id: '4',
@@ -63,7 +60,7 @@ export const useFriends = () => {
             avatar_url: undefined,
             friendship_id: '4',
             created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(), // 3 дня назад
-            status: 'recently' as const
+            status: 'recently'
           },
           {
             id: '5',
@@ -72,7 +69,7 @@ export const useFriends = () => {
             avatar_url: undefined,
             friendship_id: '5',
             created_at: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), // 1 день назад
-            status: 'offline' as const
+            status: 'offline'
           }
         ]);
       } finally {

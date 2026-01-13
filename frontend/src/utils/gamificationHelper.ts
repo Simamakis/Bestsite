@@ -187,3 +187,61 @@ export async function addXPForApproval(contentId: string, options: {
   }
 }
 
+/**
+ * Добавить XP за записанный GPS-трек
+ */
+export async function addXPForTrack(trackId: string, options: {
+  distance?: number; // meters
+  isTracked?: boolean;
+  userId?: string;
+}): Promise<void> {
+  try {
+    const userId = options.userId;
+    if (!userId) return;
+
+    // Базовый XP за трек
+    await gamificationFacade.addXP({
+      userId,
+      source: 'gps_track_recorded',
+      amount: 40,
+      contentId: trackId,
+      contentType: 'route',
+      metadata: { distance: options.distance, isTracked: options.isTracked },
+    });
+
+    // Бонус за длинный трек (>5 km)
+    if ((options.distance || 0) >= 5000) {
+      await gamificationFacade.addXP({
+        userId,
+        source: 'gps_track_long',
+        amount: 20,
+        contentId: trackId,
+        contentType: 'route',
+        metadata: { distance: options.distance },
+      });
+    }
+  } catch (error) {
+    console.error('GamificationHelper.addXPForTrack error:', error);
+  }
+}
+
+/**
+ * Добавить XP за экспорт трека
+ */
+export async function addXPForTrackExport(trackId: string, options: { userId?: string; format?: 'gpx' | 'kml' | 'geojson' }): Promise<void> {
+  try {
+    const userId = options.userId;
+    if (!userId) return;
+    await gamificationFacade.addXP({
+      userId,
+      source: 'gps_track_exported',
+      amount: 10,
+      contentId: trackId,
+      contentType: 'route',
+      metadata: { format: options.format as 'gpx' | 'kml' | 'geojson' | undefined },
+    });
+  } catch (error) {
+    console.error('GamificationHelper.addXPForTrackExport error:', error);
+  }
+}
+

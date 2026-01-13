@@ -1,4 +1,5 @@
 import axios from 'axios';
+import storageService from '../services/storageService';
 
 // Определяем timeout в зависимости от устройства
 // Для мобильных устройств увеличиваем timeout из-за медленного интернета
@@ -24,8 +25,8 @@ const apiClient = axios.create({
 
 // Интерсептор для автоматического добавления токена авторизации
 apiClient.interceptors.request.use((config) => {
-  // Берём токен из localStorage
-  const token = localStorage.getItem('token');
+  // Берём токен из storageService
+  const token = storageService.getItem('token');
   
   // Проверяем валидность токена перед использованием
   if (token) {
@@ -36,9 +37,9 @@ apiClient.interceptors.request.use((config) => {
       
       // Если токен истёк, удаляем его из localStorage
       if (payload.exp && payload.exp < now) {
-        console.warn('⚠️ Токен истёк, удаляем из localStorage');
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        // console.warn('⚠️ Токен истёк, удаляем из storageService');
+        storageService.removeItem('token');
+        storageService.removeItem('user');
         // Не добавляем токен к запросу
         return config;
       }
@@ -49,9 +50,9 @@ apiClient.interceptors.request.use((config) => {
       }
     } catch (error) {
       // Если токен невалидный (не JSON, повреждён), удаляем его
-      console.warn('⚠️ Токен невалидный, удаляем из localStorage:', error);
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
+      // console.warn('⚠️ Токен невалидный, удаляем из localStorage:', error);
+      storageService.removeItem('token');
+      storageService.removeItem('user');
       // Не добавляем токен к запросу
     }
   }
@@ -63,14 +64,14 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => {
     // Логируем успешные ответы для отладки (только для офлайн постов)
-    if (response.config?.url?.includes('/offline-posts')) {
-      console.log('✅ Успешный ответ от сервера (офлайн посты):', {
-        status: response.status,
-        hasData: !!response.data,
-        data: response.data,
-        headers: response.headers
-      });
-    }
+    // if (response.config?.url?.includes('/offline-posts')) {
+    //   console.log('✅ Успешный ответ от сервера (офлайн посты):', {
+    //     status: response.status,
+    //     hasData: !!response.data,
+    //     data: response.data,
+    //     headers: response.headers
+    //   });
+    // }
     return response;
   },
   (error) => {

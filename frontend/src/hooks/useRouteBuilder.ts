@@ -30,7 +30,7 @@ export const useRouteBuilder = () => {
       if (point.sourceId) {
         const existingPoint = prev.activePoints.find(p => p.sourceId === point.sourceId);
         if (existingPoint) {
-          console.log('🔧 Пропускаем дублирование метки с sourceId:', point.sourceId);
+          // console.log('🔧 Пропускаем дублирование метки с sourceId:', point.sourceId);
           return prev; // Не добавляем дубликат
         }
       }
@@ -200,16 +200,12 @@ export const useRouteBuilder = () => {
     setRouteState(prev => {
       const activePoints = prev.activePoints.filter(point => point.isActive);
       
-      console.log('🔧 buildRoute: activePoints:', activePoints);
-      
       if (activePoints.length < 2) {
         throw new Error('Недостаточно активных точек для построения маршрута');
       }
 
       // Сортируем точки по порядку
       const sortedPoints = activePoints.sort((a, b) => a.order - b.order);
-      
-      console.log('🔧 buildRoute: sortedPoints:', sortedPoints);
       
       // ВАЖНО: point.coordinates хранятся в формате [lat, lng] (широта, долгота)
       // getRoutePolyline ожидает [lat, lng] (широта, долгота) - тот же формат!
@@ -218,8 +214,6 @@ export const useRouteBuilder = () => {
         point.coordinates[0], // широта (первый элемент) → первым
         point.coordinates[1]  // долгота (второй элемент) → вторым
       ]);
-
-      console.log('🔧 buildRoute: orsPoints для ORS API:', orsPoints);
 
       // Создаем ключ для текущего маршрута
       const routeKey = sortedPoints.map(p => p.id).sort().join('|');
@@ -235,7 +229,6 @@ export const useRouteBuilder = () => {
           }));
         })
         .catch(error => {
-          console.error('Ошибка построения маршрута:', error);
           setRouteState(currentState => ({ 
             ...currentState, 
             isBuilding: false 

@@ -9,6 +9,8 @@ import { NotificationProvider } from './components/Notifications/NotificationPro
 import { AnalyticsProvider } from './components/AnalyticsProvider';
 import MainLayout from './layouts/MainLayout';
 import MobileLayout from './layouts/MobileLayout';
+import { LoadingProvider } from './contexts/LoadingContext';
+import GlobalLoadingOverlay from './components/GlobalLoadingOverlay';
 import { useAuth } from './contexts/AuthContext';
 import { useIsMobile } from './hooks/use-mobile';
 import WelcomeModalWrapper from './components/Gamification/WelcomeModalWrapper';
@@ -99,6 +101,8 @@ export default function App() {
           <GuestProvider>
             <LayoutProvider>
               <FavoritesProvider>
+                <LoadingProvider>
+                  <GlobalLoadingOverlay />
                 <Routes>
               {/* Страница авторизации */}
               <Route path="/login" element={
@@ -192,6 +196,7 @@ export default function App() {
                 } />
               </Route>
                 </Routes>
+                </LoadingProvider>
               </FavoritesProvider>
             </LayoutProvider>
           </GuestProvider>

@@ -29,39 +29,44 @@ async function checkMarkerIntegrity() {
       WHERE is_active = true
       ORDER BY created_at DESC
     `);
-    
-    // Группируем по creator_id
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const nullCreatorMarkers = result.rows.filter(m => m.creator_id === null);
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const notNullCreatorMarkers = result.rows.filter(m => m.creator_id !== null);
-    
-    // Проверяем координаты
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const validCoordsMarkers = result.rows.filter(m => m.coord_status === 'Valid coords');
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const invalidCoordsMarkers = result.rows.filter(m => m.coord_status !== 'Valid coords');
-    
-    // Проверяем диапазон координат
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const validRangeMarkers = result.rows.filter(m => m.coord_range_status === 'Valid coord range');
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const invalidRangeMarkers = result.rows.filter(m => m.coord_range_status !== 'Valid coord range');
-    
-    // Детальный анализ каждого маркера
-    result.rows.forEach((marker, index) => {
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const creatorInfo = marker.creator_id ? `UUID: ${marker.creator_id}` : 'NULL';
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:       const coordInfo = `${marker.latitude}, ${marker.longitude}`;
-      });
-    
-    // Проверяем, есть ли маркеры с проблемами
-    const problematicMarkers = result.rows.filter(m => 
-      m.coord_status !== 'Valid coords' || 
+
+    // Группировки и быстрый отчёт по координатам
+    const nullCreatorMarkers = result.rows.filter(m => m.creator_id === null);
+    const notNullCreatorMarkers = result.rows.filter(m => m.creator_id !== null);
+
+    const validCoordsMarkers = result.rows.filter(m => m.coord_status === 'Valid coords');
+    const invalidCoordsMarkers = result.rows.filter(m => m.coord_status !== 'Valid coords');
+
+    const validRangeMarkers = result.rows.filter(m => m.coord_range_status === 'Valid coord range');
+    const invalidRangeMarkers = result.rows.filter(m => m.coord_range_status !== 'Valid coord range');
+
+    console.log('Marker integrity summary:', {
+      total: result.rows.length,
+      nullCreator: nullCreatorMarkers.length,
+      withCreator: notNullCreatorMarkers.length,
+      validCoords: validCoordsMarkers.length,
+      invalidCoords: invalidCoordsMarkers.length,
+      validRange: validRangeMarkers.length,
+      invalidRange: invalidRangeMarkers.length
+    });
+
+    // Проверяем, есть ли маркеры с проблемами и выводим первые 20
+    const problematicMarkers = result.rows.filter(m =>
+      m.coord_status !== 'Valid coords' ||
       m.coord_range_status !== 'Valid coord range'
     );
-    
+
     if (problematicMarkers.length > 0) {
-      problematicMarkers.forEach((marker, index) => {
-        });
+      console.log(`Found ${problematicMarkers.length} problematic markers; showing up to 20:`);
+      problematicMarkers.slice(0, 20).forEach((marker) => {
+        console.log({ id: marker.id, title: marker.title, coord_status: marker.coord_status, coord_range_status: marker.coord_range_status });
+      });
     } else {
-      }
-    
+      console.log('No problematic markers found.');
+    }
+
   } catch (error) {
-    } finally {
+  } finally {
     await pool.end();
   }
 }

@@ -321,6 +321,185 @@ frontend/
 └── tsconfig.json
 ```
 
+## 🚩 GPS Tracks (handover)
+
+Кратко: реализация GPS‑треков включает запись в реальном времени, локальное хранение (IndexedDB), надежную очередь синхронизации, экспорт (GPX/KML/GeoJSON) и интеграцию с геймификацией/XP.
+
+Handover и подробное TODO: [frontend/docs/GPS_TRACKS_HANDOVER.md](frontend/docs/GPS_TRACKS_HANDOVER.md)
+
+Ключевые файлы и пути для продолжения работ:
+- Фасад трекинга и экспорт: [src/services/map_facade/MapContextFacade.ts](src/services/map_facade/MapContextFacade.ts)
+- Интерфейсы карт: [src/services/map_facade/IMapRenderer.ts](src/services/map_facade/IMapRenderer.ts)
+- UI страницы маршрутов: [src/pages/ProfileRoutes.tsx](src/pages/ProfileRoutes.tsx)
+- Офлайн-хранилище: [src/services/offlineContentStorage.ts](src/services/offlineContentStorage.ts)
+- Очередь отправки офлайн-контента: [src/services/offlineContentQueue.ts](src/services/offlineContentQueue.ts)
+- Экспорт и сериализаторы (GeoJSON/GPX/KML): [src/services/routeExporters/serializers.ts](src/services/routeExporters/serializers.ts) и [src/services/routeExporters/exportClient.ts](src/services/routeExporters/exportClient.ts)
+- Универсальный фасад для key/value и IndexedDB: [src/services/storageService.ts](src/services/storageService.ts)
+- Сервис XP (frontend): [src/services/xpService.ts](src/services/xpService.ts)
+- Фасад геймификации: [src/services/gamificationFacade.ts](src/services/gamificationFacade.ts)
+- Тесты и конфиги: `tests/` (unit/integration), [tests/setupTests.ts](tests/setupTests.ts), [vitest.config.cjs](vitest.config.cjs)
+- API контракт XP / маршрутов: [frontend/docs/GAMIFICATION_API.md](frontend/docs/GAMIFICATION_API.md) (см. /api/gamification/xp) и [frontend/docs/GEO_ROUTES_API.md](frontend/docs/GEO_ROUTES_API.md) для `/api/routes`.
+
+Подробное описание
+
+### 1. Функциональность
+- Запись GPS-трека в реальном времени: `start / pause / resume / stop` с configurable частотой (по времени/по расстоянию).
+- Ручное добавление и редактирование точек маршрута: вставка/удаление точек, перемещение, добавление waypoints и аннотаций (фото, заметки).
+- Предварительный просмотр трека на карте до сохранения и опции редактирования.
+- Фильтрация и сглаживание: удаление дублей, алгоритмы удаления шумов и агрегации точек.
+- Метрики трека: расстояние, средняя/максимальная скорость, длительность движения/паузы, bounding box, суммарный набор высот (если доступно).
+
+### 2. Офлайн‑поддержка
+- Локальная запись и временное хранение в памяти с периодическим дампом в IndexedDB.
+- Структура IndexedDB: таблица/объект‑хранилище `routes` с полями: `clientId`, `points[]`, `metadata`, `status` (draft|queued|published|failed), `uploadAttempts`, `lastError`.
+- Надёжная очередь отправки: атомарная отправка (mark->upload->confirm), retry с экспоненциальным backoff, manual retry в UI.
+- Дедупликация и конфликт‑менеджмент: временные `clientId`, серверные `serverId` и idempotency keys для предотвращения дубликатов.
+- Обработка ошибок: логирование, UI уведомления, флаги ошибок и инструкции для ручного вмешательства.
+- Permissons и background: проверка разрешений геолокации, fallback при ограничениях фоновой записи (iOS PWA, Android). 
+
+### 3. Форматы и экспорт
+- Поддержка форматов: GPX (trk + trkseg + trkpt), KML (LineString/Placemark), GeoJSON (Feature/LineString с properties).
+- Экспорт: кнопка экспорта в карточке трека и массовый экспорт в профиле; опции включения/исключения высоты/времени и down‑sampling (каждые N метров).
+- Импорт: поддержка импорта GPX/KML/GeoJSON с валидацией CRS и дедупликацией точек.
+- Совместимость: включать metadata (creator, timestamp, distance, device, source) для работы в сторонних навигаторах (Strava, OsmAnd, Komoot).
+
+### 4. Интеграции
+- Система XP: правила начисления через `xpService`/`gamificationFacade` (source='route'), поддержка cooldown, dailyLimit и бонусов за длину/высоту/качество.
+- Геймификация: достижения (первый трек, >X км, серия дней, длинные маршруты), триггеры событий для аудита активности.
+- Карта: слой треков с toggle видимости, стилизация (цвет по скорости/времени), popup по точке с контентом.
+- Посты: встраиваем трек в пост как интерактивный элемент (мини‑map + ссылка на полный маршрут).
+- Backend API: CRUD для маршрутов + экспортный endpoint (см. ниже, раздел API).
+
+### 5. Модерация и безопасность
+- Автоматические проверки: детект резких скачков (teleport), нереальная скорость, точки вне разрешённых зон.
+- ML/эвристики: пометить подозрительные треки для ручной модерации.
+- Ручная модерация: админ может отклонить/скрыть трек; хранится история действий и причина.
+- Защита от накруток: rate limits, дедуп по hash(координат+временной_окно), лимиты на XP за публикации.
+- Приватность: опция округления координат в публичной версии, срок хранения координат, согласие на публикацию геоданных.
+- Уведомления пользователю о статусе (queued/approved/rejected) с причиной отклонения.
+
+### 6. UX/UI
+- Управление: кнопки `Начать запись`, `Пауза`, `Возобновить`, `Остановить` на `Map` и в `Planner`.
+- Визуальные индикаторы: пульсация/красный индикатор при записи, live counter (distance, time), мини‑map внизу экрана при записи.
+- Preview и редактор: drag‑&‑drop точек, редактирование waypoints, добавление фото/заметок по точке.
+- Черновики: мини‑превью в `ProfileRoutes` с thumb, distance, date, статусом и действиями (export, edit, publish, delete, retry).
+- Ошибки: понятные сообщения при проблемах с разрешениями, GPS, upload; toast + inline подсказки.
+- Accessibility: A11y‑поддержка для управления записью и списка маршрутов.
+
+### 7. Data model (пример)
+```
+Route {
+  id: string;
+  clientId?: string; // временный локальный id
+  ownerId: string;
+  status: 'draft'|'queued'|'published'|'rejected'|'failed';
+  points: [{ lat:number, lon:number, alt?:number, ts?:string }];
+  distanceMeters: number;
+  durationMs: number;
+  bbox: [minLon,minLat,maxLon,maxLat];
+  metadata: { name?:string, description?:string, tags?:string[], privacy:'public'|'private', device?:string, source?:string };
+  xpAwarded?: boolean;
+  uploadAttempts?: number;
+  lastError?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+## 🔄 Recent updates (summary)
+
+- Добавлен `storageService` + `indexedDBService` — единая точка для key/value и IndexedDB, с in-memory fallback для тестов. См. [src/services/storageService.ts](src/services/storageService.ts).
+- Миграция: большинство прямых обращений к `localStorage`/`sessionStorage` заменены на `storageService` для устойчивости и тестируемости.
+- Очередь офлайн‑контента улучшена: ретраи с backoff, обработка 5xx как ретраибельных ошибок, поддержка идемпотентности через `client_id` для маршрутов. См. [src/services/offlineContentQueue.ts](src/services/offlineContentQueue.ts).
+- Экспорт маршрутов: серверный экспорт с клиентским fallback; сериализаторы GeoJSON/GPX/KML вынесены в [src/services/routeExporters/serializers.ts](src/services/routeExporters/serializers.ts).
+- Тесты: добавлены unit и integration тесты для очереди, сериализаторов и поведения (GPX/KML валидация, бэкофф, идемпотентность). Конфигурация `vitest` обновлена для совместимости (`vitest.config.cjs`) и добавлен `tests/setupTests.ts` для шима браузерных глобов.
+- Аналитика: оркестратор (`analyticsOrchestrator`) теперь вызывает сервисы неблокирующе (fire-and-forget) и локально обрабатывает ошибки; также мигрирован на `storageService` для session id / consent.
+
+Статус тестов локально: все тесты проходят (unit + integration), примерное количество — ~36 тестов (см. `npm test`).
+
+How to run tests locally:
+
+```bash
+cd frontend
+npm install
+npm test
+```
+
+
+
+
+## 📦 Изолированный `storageService`
+
+Кратко: `storageService` — это лёгкий изолированный фасад для операций с key/value (аналог `localStorage`) и отдельный экземпляр `indexedDBService` для операций с IndexedDB (favorites, routes и пр.). Он предназначен для единообразного доступа к хранилищу и безопасного использования в браузере и в тестах.
+
+- Файлы: `src/services/storageService.ts` (экспорт `storageService` и `indexedDBService`).
+- Синхронный API (localStorage-like): `getItem(key): string | null`, `setItem(key, value): void`, `removeItem(key): void`, `clear(): void`.
+- Асинхронный IndexedDB API: `indexedDBService` экспортирован как экземпляр класса с методами `init()`, `addFavorite()`, `getFavorites()`, `removeFavorite()`, `setFavorites()`, `getFavoritesStats()` и утилитными методами совместимости (`saveRoute`, `getRoutes`, `deleteRoute`, `migrateFromLocalStorage()`).
+- Поведение в окружениях:
+  - В браузере `storageService` использует `localStorage` (с защитой от ошибок). Для более крупных данных и структур используется `indexedDBService`.
+  - В Node / во время тестов используется in-memory fallback (Map), поэтому код, использующий `storageService`, остаётся тестируемым без браузерных глобов.
+
+Пример использования:
+
+```ts
+import storageService, { indexedDBService } from './src/services/storageService';
+
+// простые key/value
+storageService.setItem('draft-route', JSON.stringify(routeDraft));
+const raw = storageService.getItem('draft-route');
+
+// IndexedDB операции
+await indexedDBService.addFavorite({ id: 'p1', type: 'place', name: 'Тест' });
+const favs = await indexedDBService.getFavorites();
+```
+
+Тестирование и миграция:
+- Для тестов проект использует `tests/setupTests.ts`, который обеспечивает shim для отсутствующих браузерных глобов (включая `localStorage`). `storageService` автоматически работает в таком окружении благодаря in-memory fallback.
+- Для миграции старых данных есть метод `migrateFromLocalStorage()` в `indexedDBService`.
+
+Рекомендации:
+- Всегда импортируйте и используйте `storageService` вместо прямого доступа к `localStorage` — это улучшает устойчивость и упрощает тестирование.
+- Для сложных/объёмных данных и структур используйте `indexedDBService`.
+
+```
+
+### 8. API — краткий контракт
+- `POST /api/routes` — создать маршрут
+  payload: `{ metadata, points, clientId? }` → response `{ id, status }`.
+- `GET /api/users/:id/routes` — список маршрутов (фильтр по статусу, pagination).
+- `GET /api/routes/:id` — получить маршрут (geo + metadata).
+- `DELETE /api/routes/:id` — удалить маршрут (soft delete).
+- `POST /api/routes/:id/export?format=gpx|kml|geojson` — сгенерировать файл.
+- `POST /api/gamification/xp` — начисление XP (см. [frontend/docs/GAMIFICATION_API.md](frontend/docs/GAMIFICATION_API.md)).
+
+Рекомендуется создать `frontend/docs/GEO_ROUTES_API.md` с примерами payload/response и кодами ошибок.
+
+### 9. Тестирование и QA
+- Unit: сериализаторы GPX/KML/GeoJSON, distance calc, фильтры/сглаживание.
+- Integration: очередь offline→online, retry, дедупликация, idempotency.
+- UI: flows записи (start/pause/resume/stop), preview/edit, export, `ProfileRoutes` actions.
+- E2E: полный сценарий публикации + триггер XP, модерация отклонения.
+
+### 10. Метрики и мониторинг
+- События аналитики: `record_start`, `record_pause`, `record_stop`, `route_published`, `route_exported`.
+- Метрики: success rate uploads, avg upload attempts, avg route length, battery impact.
+- Логирование ошибок: permission denied, upload failure, parse errors.
+
+### 11. Документы handover
+- `frontend/docs/GPS_TRACKS_HANDOVER.md` — шаги продолжения (уже есть).
+- `frontend/docs/GEO_ROUTES_API.md` — создать API спецификацию для маршрутов.
+- `frontend/docs/GAMIFICATION_API.md` — уже содержит контракт для XP; связать с начислением за маршруты.
+
+Команды локально:
+```powershell
+cd frontend
+npm install
+npm run test
+npm run build
+```
+
+Если хотите — могу сразу создать `frontend/docs/GEO_ROUTES_API.md` с примером payload/response и добавить unit‑тесты для сериализаторов; скажите, что предпочитаете дальше.
+
+
 ## 🎯 Ключевые особенности архитектуры
 
 ### 1. **Посты**
@@ -355,6 +534,31 @@ frontend/
 - **Мини-попапы событий** - glassmorphism попапы с информацией о событии
 - **Единый API** - одинаковый интерфейс для всех провайдеров
 - **Интеграция с календарем** - события из календаря автоматически отображаются на карте
+
+**Map Facade — API (полные функции и типы)**
+
+- **`init(containerId: string, config?: MapConfig): Promise<void>`**: инициализирует рендерер в указанном контейнере. `MapConfig` может содержать `center`, `zoom`, `markers` и дополнительные опции провайдера.
+- **`renderMarkers(markers: UnifiedMarker[]): void`**: отображает список меток. `UnifiedMarker` — единая форма метки с полями `id`, `coordinates: {lat, lon}`, `title`, `description`, `icon`, `color`, `size` и прочими вспомогательными полями.
+- **`renderRoute(route: PersistedRoute): void`**: отображает маршрут. `PersistedRoute` содержит `id`, `waypoints: GeoPoint[]`, опциональную `geometry`, `distance`, `duration` и мета.
+- **`setView(center: GeoPoint, zoom: number): void`**: устанавливает центр и зум карты.
+- **`clear?(): void` (опционально)**: очищает текущие метки/слои — не обязателен для всех адаптеров.
+- **`destroy(): void`**: полностью уничтожает инстанс рендера и освобождает ресурсы.
+- **`planRoute?(waypoints: GeoPoint[]): Promise<PersistedRoute>` (опционально)**: построить маршрут по заданным точкам и вернуть объект маршрута, пригодный для `renderRoute`.
+- **`onClick?(handler: (latLng: [number, number]) => void): void` (опционально)**: подписка на клики по карте.
+
+Ключевые типы (сокращённо):
+
+- `GeoPoint = { lat: number; lon: number }` — координата точки.
+- `MapConfig` — опции инициализации (center, zoom, markers и т.д.).
+- `UnifiedMarker` — единый формат метки, используемый всеми адаптерами.
+- `PersistedRoute` — формат маршрута, сохраняемый в БД и принимаемый фасадом.
+
+Расположение кода:
+
+- Каноничная реализация фасада и адаптеров: [src/services/map_facade](src/services/map_facade)
+- Обёртки совместимости (удаляются): `src/services/mapFacade` — устаревшая папка с дублирующими shim'ами (удалена в текущей ветке).
+
+Рекомендация разработчикам: вносить изменения только в `src/services/map_facade` и добавлять новые методы в интерфейс `IMapRenderer` по мере необходимости; поддерживающие shims более не используются.
 
 ### 4. **Система активности**
 Отслеживание действий пользователей:
@@ -398,6 +602,16 @@ frontend/
 - **Доступ к черновикам** - в личном кабинете и на странице постов
 - **Интеграция с геймификацией** - достижения за офлайн контент
 - **Метаданные офлайн-сессий** - отслеживание времени и действий в офлайне
+
+## **Map Facade — принцип и структура**
+
+- **Единый источник правды**: canonical папка для фасада карт — `src/services/map_facade/`.
+- **Где лежат адаптеры**: реализации адаптеров находятся в `src/services/map_facade/adapters/` (например `OSMMapRenderer.ts`, `MarbleGLRenderer.ts`, `OfflineOSMRenderer.ts`, `YandexPlannerRenderer.ts`).
+- **Шимы и совместимость**: папка `src/services/mapFacade/` (camelCase) содержит совместимые ре-экспорты и устаревшие шимы для обратной совместимости. Новую логику и изменения вносите только в `map_facade` (underscore).
+- **Как добавить адаптер**: создать файл-адаптер в `src/services/map_facade/adapters/`, реализовать интерфейс `IMapRenderer` из `src/services/map_facade/IMapRenderer.ts`, затем экспортировать адаптер из каталога; при необходимости добавьте небольшую shim-обёртку в `src/services/mapFacade` для совместимости.
+- **Почему так**: один canonical каталог минимизирует дублирование, упрощает поиск и тестирование, и обеспечивает единый контракт (`IMapRenderer`) для всех провайдеров карт.
+- **Удаление дубликатов**: старые дубли (реализации и локальные adapters в `mapFacade/adapters`) были заменены на ре-экспорты или перемещены в `map_facade`; безопасные ре-экспорты оставлены для совместимости импорта.
+
 - **Интеграция с активностью** - события офлайн-сессий в ленте активности
 
 ### 8. **Система уведомлений о модерации**
@@ -779,6 +993,41 @@ VITE_YANDEX_MAPS_API_KEY=your_yandex_maps_key
 - **Интеграция с календарем** - события из календаря автоматически отображаются на карте
 - **Мини-попапы событий** - glassmorphism попапы с информацией о событии и кнопкой перехода
 
+### Дополнительно: ссылки, демонстрации и примеры
+
+- **Ссылки на документацию** — добавлены относительные ссылки для удобного просмотра на GitHub:
+  - [Полное руководство разработчика](./docs/GAMIFICATION_DEVELOPER_GUIDE.md)
+  - [План реализации геймификации](./docs/GAMIFICATION_PLAN.md)
+  - [Статус реализации](./docs/GAMIFICATION_STATUS.md)
+
+- **Скриншоты / Демо** — рекомендуем добавить 1–2 изображения или GIF для ключевых экранов (карта, календарь, glassmorphism). Пример разметки (поместите файлы в `public/images/screenshots/`):
+
+  ![Map example](public/images/screenshots/map-01.png)
+  ![Calendar example](public/images/screenshots/calendar-01.png)
+
+  (Если хотите — могу подготовить скриншоты или GIFs и добавить их в репозиторий.)
+
+- **Пример использования Map Facade** — минимальный пример:
+
+```ts
+// Инициализация и простая отрисовка маркера
+await mapFacade.init('map-container', { center: { lat: 55.75, lon: 37.62 }, zoom: 10 });
+mapFacade.renderMarkers([
+  { id: 'm1', coordinates: { lat: 55.75, lon: 37.62 }, title: 'Москва', icon: 'marker', color: '#FF5722' }
+]);
+```
+
+- **Поддержка / FAQ (первичная заготовка)**
+
+  - Куда добавлять новый адаптер? — в `src/services/map_facade/adapters/`, реализуя `IMapRenderer`.
+  - Почему раньше было две папки `map_facade` и `mapFacade`? — сейчас canonical — `src/services/map_facade/`; `src/services/mapFacade/` был устаревшим и удалён, чтобы избежать путаницы.
+  - Как собрать локально? — в папке `frontend` выполните:
+
+  ```bash
+  npm install
+  npm run build
+  ```
+
 ## 🤝 Вклад в проект
 
 1. **Форкните** репозиторий
@@ -789,7 +1038,84 @@ VITE_YANDEX_MAPS_API_KEY=your_yandex_maps_key
 ## 📄 Лицензия
 
 MIT License - см. файл [LICENSE](LICENSE)
+   import { useEffect, useState } from 'react';
+import { AdminLayout } from '../../layouts/AdminLayout';
+import apiClient from '../../api/apiClient';
 
+interface SubscriptionAdmin {
+  id: number;
+  plan: string;
+  status: string;
+  currentPeriodEnd: string;
+  user: { id: number; email: string; name: string };
+}
+
+export default function AdminSubscriptionsPage() {
+  const [subscriptions, setSubscriptions] = useState<SubscriptionAdmin[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetch = async () => {
+      try {
+        const res = await apiClient.get('/api/admin/subscriptions');
+        setSubscriptions(res.data);
+      } catch (e) {
+        alert('Ошибка загрузки подписок');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetch();
+  }, []);
+
+  return (
+    <AdminLayout>
+      <h1 className="text-2xl font-bold mb-6">Подписки пользователей</h1>
+      {loading ? (
+        <p>Загрузка...</p>
+      ) : (
+        <table className="min-w-full bg-white border">
+          <thead>
+            <tr>
+              <th className="py-2 px-4 border">Пользователь</th>
+              <th className="py-2 px-4 border">План</th>
+              <th className="py-2 px-4 border">Статус</th>
+              <th className="py-2 px-4 border">Окончание</th>
+            </tr>
+          </thead>
+          <tbody>
+            {subscriptions.map((sub) => (
+              <tr key={sub.id}>
+                <td className="py-2 px-4 border">{sub.user.email}</td>
+                <td className="py-2 px-4 border">{sub.plan}</td>
+                <td className="py-2 px-4 border">{sub.status}</td>
+                <td className="py-2 px-4 border">{new Date(sub.currentPeriodEnd).toLocaleDateString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </AdminLayout>
+  );
+}
+      { path: '/admin/subscriptions', element: <AdminSubscriptionsPage /> },
+   model UserSubscription {
+  id                 Int      @id @default(autoincrement())
+  userId             Int
+  user               User     @relation(fields: [userId], references: [id])
+  plan               String   @default("free") // free, pro, premium
+  status             String   @default("inactive") // active, inactive, cancelled
+  stripeId           String?  @unique
+  yooKassaId         String?  @unique
+  currentPeriodEnd   DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([userId])
+  @@index([stripeId])
+  @@index([yooKassaId])
+}> npx prisma migrate dev --name add_subscription
+> 
 ## 📞 Контакты
 
 - **Автор:** Максим Иванов (Simakis)

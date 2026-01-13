@@ -14,6 +14,7 @@ import { useRating } from '../../hooks/useRating';
 import { markerService } from '../../services/markerService';
 import { routeService } from '../../services/routeService';
 import { externalEventsService } from '../../services/externalEventsService';
+import { projectManager } from '../../services/projectManager';
 
 interface ActivityItem {
   id: string;
@@ -58,7 +59,7 @@ const RecentActivityFeedView: React.FC = () => {
 
       try {
         const [markers, routes, events] = await Promise.all([
-          markerService.getAllMarkers().catch(() => []),
+          (() => { try { return projectManager.getMarkers(); } catch { return []; } })(),
           routeService.getAllRoutes().catch(() => []),
           externalEventsService.searchEvents({}).catch(() => [])
         ]);

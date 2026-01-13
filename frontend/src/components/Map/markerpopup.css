@@ -77,6 +77,20 @@
   overflow: hidden;
 }
 
+/* Force allow interactions inside popup (fixes overlay/drag layers blocking clicks) */
+.leaflet-popup,
+.leaflet-popup .leaflet-popup-content-wrapper,
+.leaflet-popup .leaflet-popup-content,
+.custom-marker-popup,
+.custom-marker-popup * {
+  pointer-events: auto !important;
+}
+
+/* Ensure popup pane is above possible map overlays */
+.leaflet-popup {
+  z-index: 99999 !important;
+}
+
 /* === НОВЫЕ ВИЗУАЛЬНЫЕ СОСТОЯНИЯ === */
 
 /* 🔥 Оранжевая рамка - для элементов в избранном (готовы к планированию) */

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { mapFacade } from '../../services/mapFacade/index';
+import { projectManager } from '../../services/projectManager';
 import { getRenderableRouteGeometry } from '../../services/routeGeometryUtil';
 import { loadMapsGL } from '../../services/mapsGLLoader';
 import { getRoutePolyline } from '../../services/routingService';
@@ -40,6 +40,8 @@ export const PostMap: React.FC<PostMapProps> = ({
   center,
   zoom = 11,
   glBase = 'opentopo',
+  // mapFacade, // Убрано из пропсов, используем глобальный импорт
+
   markerIconUrl = '/markers/pin.png',
   className,
   style,
@@ -128,7 +130,8 @@ export const PostMap: React.FC<PostMapProps> = ({
     if (!initializedRef.current) return;
     const getMapInstance = () => {
       try {
-        const provider = (mapFacade as any).providers?.[(mapFacade as any).currentProvider];
+        const mapApi = projectManager.getMapApi();
+        const provider = mapApi.providers?.[mapApi.currentProvider];
         return provider?.map || null;
       } catch {
         return null;
@@ -513,7 +516,7 @@ export const PostMap: React.FC<PostMapProps> = ({
       
       try {
         await loadMapsGL();
-        await mapFacade.initializeMap(mapElement, {
+        await projectManager.initializeMap(mapElement, {
           provider: 'mapsgl',
           center: center || DEFAULT_CENTER,
           zoom,
@@ -522,7 +525,8 @@ export const PostMap: React.FC<PostMapProps> = ({
         });
         // Сохраняем ссылку на карту
         setTimeout(() => {
-          const provider = (mapFacade as any).providers?.[(mapFacade as any).currentProvider];
+          const mapApi = projectManager.getMapApi();
+          const provider = mapApi.providers?.[mapApi.currentProvider];
           mapRef.current = provider?.map || null;
         }, 200);
       } catch (e) {
@@ -537,8 +541,9 @@ export const PostMap: React.FC<PostMapProps> = ({
   // Реакция на смену базового стиля без реинициализации
   useEffect(() => {
     if (!initializedRef.current) return;
-    try { mapFacade.setBaseStyle(glBase); } catch {}
-  }, [glBase]);
+    // try { mapFacade.setBaseStyle(glBase); } catch {}
+    // Временно игнорируем смену стиля
+  }, [glBase, initializedRef]);
 
   // Мемоизируем anchors для предотвращения лишних перерендеров
   const memoizedAnchors = useMemo(() => {
@@ -584,7 +589,8 @@ export const PostMap: React.FC<PostMapProps> = ({
       const timer = setTimeout(async () => {
         try {
           // Очищаем карту перед добавлением новых элементов
-          mapFacade.clear();
+          // Non-destructive clear to avoid removing preserved background renderer
+          projectManager.getMapApi().clear();
           // Очищаем отслеживание добавленных меток
           addedMarkerIdsRef.current.clear();
           
@@ -631,7 +637,7 @@ export const PostMap: React.FC<PostMapProps> = ({
               route_data: { geometry: finalGeometry }
             };
             
-            mapFacade.drawRoute(routeForDrawing);
+            projectManager.getMapApi().drawRoute(routeForDrawing);
             
             // Берём маркеры из finalGeometry
             const geometryForMarkers = finalGeometry;
@@ -681,7 +687,7 @@ export const PostMap: React.FC<PostMapProps> = ({
               
               // Используем fitBounds для показа всего маршрута
               // fitBounds принимает массив координат [southWest, northEast]
-              mapFacade.fitBounds({
+              projectManager.getMapApi().fitBounds({
                 southWest: [minLat - latPadding, minLng - lngPadding],
                 northEast: [maxLat + latPadding, maxLng + lngPadding]
               }, 50); // padding 50px со всех сторон
@@ -694,7 +700,7 @@ export const PostMap: React.FC<PostMapProps> = ({
         if (shouldDrawRoute) {
           // Добавляем маркер начала маршрута с буквой A
           if (routeStartMarker) {
-            mapFacade.addMarker({
+            projectManager.getMapApi().addMarker({
               id: routeStartMarker.id,
               lat: routeStartMarker.lat,
               lon: routeStartMarker.lon,
@@ -706,7 +712,7 @@ export const PostMap: React.FC<PostMapProps> = ({
           
           // Добавляем маркер конца маршрута с буквой B
           if (routeEndMarker) {
-            mapFacade.addMarker({
+            projectManager.getMapApi().addMarker({
               id: routeEndMarker.id,
               lat: routeEndMarker.lat,
               lon: routeEndMarker.lon,
@@ -744,7 +750,7 @@ export const PostMap: React.FC<PostMapProps> = ({
               // Помечаем метку как добавленную
               addedMarkerIdsRef.current.add(markerId);
               
-              mapFacade.addMarker({ 
+              projectManager.getMapApi().addMarker({
                 id: markerId, 
                 lat: lat, 
                 lon: lon, 
@@ -791,11 +797,11 @@ export const PostMap: React.FC<PostMapProps> = ({
               if (validAnchors.length === 1) {
                 const anchor = validAnchors[0];
                 try {
-                  mapFacade.setCenter([Number(anchor.lat), Number(anchor.lon)]);
+                  // mapFacade.setCenter([Number(anchor.lat), Number(anchor.lon)]);
                   // setZoom может отсутствовать, игнорируем если нет
-                  if (typeof (mapFacade as any).setZoom === 'function') {
-                    (mapFacade as any).setZoom(13);
-                  }
+                  // if (typeof (mapFacade as any).setZoom === 'function') {
+                  //   (mapFacade as any).setZoom(13);
+                  // }
                 } catch (e) {
                   // Игнорируем ошибки центрирования
                 }
@@ -813,7 +819,7 @@ export const PostMap: React.FC<PostMapProps> = ({
                 
                 try {
                   // fitBounds принимает массив координат [southWest, northEast]
-                  mapFacade.fitBounds({
+                  projectManager.getMapApi().fitBounds({
                     southWest: [minLat - latPadding, minLng - lngPadding],
                     northEast: [maxLat + latPadding, maxLng + lngPadding]
                   }, 50);

@@ -18,6 +18,7 @@ import { EventBlocksSelector } from '../components/Events/EventBlocksSelector';
 import { EventBlocksEditor } from '../components/Events/EventBlocksEditor';
 import EventLocationPicker from '../components/Events/EventLocationPicker';
 import EventLocationModal from '../components/Events/EventLocationModal';
+import storageService from '../services/storageService';
 import { GlassButton } from '../components/Glass';
 import GlassAccordion from '../components/Glass/GlassAccordion';
 import RegionSelector from '../components/Regions/RegionSelector';
@@ -383,7 +384,7 @@ const CalendarPage: React.FC = () => {
   // Обработчик создания события
   const handleCreateEvent = async () => {
     try {
-      const token = localStorage.getItem('token') || '';
+      const token = storageService.getItem('token') || '';
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       };
@@ -1253,7 +1254,7 @@ const CalendarPage: React.FC = () => {
                         const eventId = (window as any).__lastCreatedEventId;
                         if (!eventId) { alert('Сначала сохраните событие. Сейчас показана только оценка и предположительные очки.'); return; }
                         try {
-                          const token = localStorage.getItem('token') || '';
+                          const token = storageService.getItem('token') || '';
                           const resp = await fetch(`/api/events/${eventId}/award-points`, { method: 'POST', headers: token ? { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' } });
                           const js = await resp.json();
                           if (resp.ok && js.success) alert(`Начислено очков: ${js.data.points.totalPoints}`);

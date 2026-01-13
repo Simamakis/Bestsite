@@ -6,8 +6,6 @@ interface Place {
 class YandexMapsService {
   private apiKey: string | null = null;
   private isInitialized: boolean = false;
-  private initPromise: Promise<void> | null = null;
-  private scriptLoaded: boolean = false;
 
   constructor() {
     const key = import.meta.env.VITE_YANDEX_MAPS_API_KEY;
@@ -18,92 +16,49 @@ class YandexMapsService {
       }
   }
 
-  private loadScript(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      if (window.ymaps) {
-        resolve();
-        return;
-      }
-
-      if (this.scriptLoaded) {
-        // Если скрипт уже загружается, ждем его загрузки
-        const checkInterval = setInterval(() => {
-          if (window.ymaps) {
-            clearInterval(checkInterval);
-            resolve();
-          }
-        }, 100);
-
-        // Таймаут на случай, если скрипт не загрузится
-        setTimeout(() => {
-          clearInterval(checkInterval);
-          reject(new Error('Timeout waiting for Yandex Maps script'));
-        }, 10000);
-
-        return;
-      }
-
-      this.scriptLoaded = true;
-
-      // Создаем элемент скрипта
-      const script = document.createElement('script');
-      script.type = 'text/javascript';
-      
-      // Используем API ключ или демо-режим
-      if (this.apiKey) {
-        script.src = `https://api-maps.yandex.ru/2.1/?apikey=${this.apiKey}&lang=ru_RU`;
-        } else {
-        // Демо-режим без API ключа (ограниченная функциональность)
-        script.src = 'https://api-maps.yandex.ru/2.1/?lang=ru_RU';
-        }
-      
-      script.async = true;
-
-      // Обработчики загрузки
-      script.onload = () => {
-        this.scriptLoaded = false;
-        resolve();
-      };
-
-      script.onerror = (error) => {
-        this.scriptLoaded = false;
-        reject(new Error('Failed to load Yandex Maps script'));
-      };
-
-      // Добавляем скрипт в head
-      document.head.appendChild(script);
-    });
-  }
-
   async init(): Promise<void> {
     if (this.isInitialized) {
       return;
     }
 
-    if (this.initPromise) {
-      return this.initPromise;
-    }
+    return new Promise<void>((resolve, reject) => {
+      const win: any = window as any;
+      const ensureReady = () => {
+        try {
+          win.ymaps.ready(() => resolve());
+        } catch (e) {
+          reject(e);
+        }
+      };
 
-    this.initPromise = new Promise((resolve, reject) => {
-      this.loadScript()
-        .then(() => {
-          if (!window.ymaps || !window.ymaps.ready) {
-            reject(new Error('Yandex Maps not loaded properly'));
-            return;
-          }
-          
-          window.ymaps.ready(() => {
+      if (win.ymaps && win.ymaps.ready) {
+        ensureReady();
+        return;
+      }
+
+      // Load script once
+      const script = document.createElement('script');
+      const apiKey = this.apiKey || '';
+      script.src = `https://api-maps.yandex.ru/2.1/?apikey=${encodeURIComponent(apiKey)}&lang=ru_RU`;
+      script.async = true;
+
+      script.onload = () => {
+        setTimeout(() => {
+          if (win.ymaps && win.ymaps.ready) {
+            ensureReady();
             this.isInitialized = true;
-            resolve();
-          });
-        })
-        .catch((error) => {
-          this.initPromise = null; // Сбрасываем промис при ошибке
-          reject(error);
-        });
-    });
+          } else {
+            reject(new Error('Yandex Maps API loaded but ymaps is unavailable'));
+          }
+        }, 0);
+      };
 
-    return this.initPromise;
+      script.onerror = (error) => {
+        reject(new Error('Failed to load Yandex Maps API script'));
+      };
+
+      document.head.appendChild(script);
+    });
   }
 
   async getRoute(points: Array<[number, number]>): Promise<Array<[number, number]>> {
@@ -149,7 +104,8 @@ class YandexMapsService {
                   const lon = c[0];
                   const lat = c[1];
                   if (Number.isFinite(lon) && Number.isFinite(lat)) {
-                    allCoords.push([lon, lat]);
+                    // Normalize to [lat, lon] for consumers (facade/renderers expect [lat, lon])
+                    allCoords.push([lat, lon]);
                   }
                 }
               });

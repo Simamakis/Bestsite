@@ -1,4 +1,22 @@
+
+// ...existing code...
+
+// Внутри компонента Map (или как называется основной компонент):
+// --- ВОССТАНОВЛЕНИЕ ЛОКАЛЬНОГО СОСТОЯНИЯ ДЛЯ МЕТОК ---
+// (ВСТАВИТЬ ВНУТРЬ КОМПОНЕНТА, а не снаружи)
+// const [markersData, setMarkersData] = useState<MarkerData[]>([]);
+// useEffect(() => {
+//   let mounted = true;
+//   (async () => {
+//     try {
+//       const allMarkers = await markerService.getAllMarkers();
+//       if (mounted) setMarkersData(allMarkers);
+//     } catch (e) {}
+//   })();
+//   return () => { mounted = false; };
+// }, []);
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import CircularProgressBar from '../ui/CircularProgressBar';
 // Импортируем Leaflet - используем правильный импорт для Vite
 // Leaflet может экспортироваться по-разному в зависимости от сборщика
 import * as LeafletModule from 'leaflet';
@@ -10,8 +28,9 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useMapStyle } from '../../hooks/useMapStyle';
 import { MapContainer, MapWrapper, LoadingOverlay, ErrorMessage, GlobalLeafletPopupStyles } from './Map.styles';
-import { createRoot } from 'react-dom/client';
-import type { Root } from 'react-dom/client';
+ import { createRoot } from 'react-dom/client';
+ import type { Root } from 'react-dom/client';
+ import { createPortal } from 'react-dom';
 import MarkerPopup from './MarkerPopup';
 import { MarkerData } from '../../types/marker';
 import styled from 'styled-components';
@@ -25,7 +44,7 @@ import { GlassPanel } from '../Glass';
 // AddMarkerButton и FavoritesButtonComponent убраны - теперь в ActionButtons
 import MiniMarkerPopup from './MiniMarkerPopup';
 import EventMiniPopup from './EventMiniPopup';
-import { markerService } from '../../services/markerService';
+import { projectManager } from '../../services/projectManager';
 import { activityService } from '../../services/activityService';
 import { useRussiaRestrictions } from '../../hooks/useRussiaRestrictions';
 import { canCreateMarker } from '../../services/zoneService';
@@ -34,11 +53,14 @@ import { useLayoutState } from '../../contexts/LayoutContext';
 import { FEATURES } from '../../config/features';
 import { getDistanceFromLatLonInKm } from '../../utils/russiaBounds';
 import { getMarkerIconPath, getCategoryColor, getFontAwesomeIconName } from '../../constants/markerCategories';
-import { mapFacade } from '../../services/mapFacade/index';
-import type { MapConfig } from '../../services/mapFacade/index';
+// Импортируем новый MapContextFacade и его типы (через barrel)
+import { mapFacade } from '../../services/map_facade/index';
+import { MapContextFacade } from '../../services/map_facade/index';
+import type { MapConfig } from '../../services/map_facade/index';
 import { useEventsStore } from '../../stores/eventsStore';
 import { MockEvent } from '../TravelCalendar/mockEvents';
 import { getCategoryById } from '../TravelCalendar/TravelCalendar';
+import { markerService } from '../../services/markerService';
 
 // Используем централизованную систему категорий из markerCategories.ts
 // Получаем цвета и иконки оттуда для единообразия
@@ -90,6 +112,8 @@ interface MapProps {
   selectedMarkerIdForPopup?: string | null;
   setSelectedMarkerIdForPopup: (id: string | null) => void; // Добавляем функцию для закрытия попапа
   onAddToFavorites: (marker: MarkerData) => void;
+  onRemoveFromFavorites?: (id: string) => void;
+  setSelectedMarkerIds?: React.Dispatch<React.SetStateAction<string[]>> | ((ids: string[]) => void);
   onAddToBlog?: (marker: MarkerData) => void; // Функция для добавления метки в блог
   onFavoritesClick?: () => void; // Функция для открытия избранного
   favoritesCount?: number; // Количество избранных элементов
@@ -224,17 +248,161 @@ function createLayerIndicator(layerType: 'traffic' | 'bike') {
   return div;
 }
 
+
 const Map: React.FC<MapProps> = ({
-  center, zoom, markers, onMapClick, onHashtagClickFromPopup,
+  center, zoom, markers, onMapClick, onHashtagClickFromPopup, 
   flyToCoordinates, selectedMarkerIdForPopup, setSelectedMarkerIdForPopup, onAddToFavorites, onAddToBlog, isFavorite,
-  onFavoritesClick, favoritesCount, mapSettings, filters, searchRadiusCenter, onSearchRadiusCenterChange, selectedMarkerIds, onBoundsChange, zones = [], routeData, isAddingMarkerMode: externalIsAddingMarkerMode, onAddMarkerModeChange, legendOpen: externalLegendOpen, onLegendOpenChange}) => {
+  onFavoritesClick, favoritesCount, mapSettings, filters, searchRadiusCenter, onSearchRadiusCenterChange, selectedMarkerIds, onBoundsChange, zones = [], routeData, isAddingMarkerMode: externalIsAddingMarkerMode, onAddMarkerModeChange, legendOpen: externalLegendOpen, onLegendOpenChange,
+  onRemoveFromFavorites, setSelectedMarkerIds
+}) => {
+
+  // --- ВОССТАНОВЛЕНИЕ ЛОКАЛЬНОГО СОСТОЯНИЯ ДЛЯ МЕТОК ---
+  const [markersData, setMarkersData] = useState<MarkerData[]>([]);
+
+  // Загружаем метки: если `markers` переданы пропсом — используем их, иначе делаем fetch.
+  useEffect(() => {
+    let mounted = true;
+
+    // Если проп `markers` передан и непустой — используем его как источник правды
+    if (Array.isArray(markers) && markers.length > 0) {
+      setMarkersData(markers);
+      return () => { mounted = false; };
+    }
+
+    // Если проп `markers` пустой, попробуем взять внешние маркеры из фасада (MapPage может их туда записать)
+    try {
+      const ext = (mapFacade as any)?.INTERNAL?.externalMarkers;
+      if (Array.isArray(ext) && ext.length > 0) {
+        setMarkersData(ext as MarkerData[]);
+        return () => { mounted = false; };
+      }
+    } catch (e) {
+      // ignore
+    }
+
+    (async () => {
+      try {
+        const allMarkers = await markerService.getAllMarkers();
+        if (mounted) setMarkersData(allMarkers);
+      } catch (e) {
+        // ignore
+      }
+    })();
+
+    return () => { mounted = false; };
+  }, [markers]);
 
   const { t } = useTranslation();
   const { isDarkMode } = useTheme();
   const layoutContext = useLayoutState();
   const { leftContent, rightContent } = layoutContext || { leftContent: null, rightContent: null };
+  // Двухоконный режим - когда есть посты справа
+  const isTwoPanelMode = rightContent !== null;
   const mapRef = useRef<L.Map | null>(null);
+  const prevTwoPanelModeRef = useRef<boolean>(false);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const initRetryRef = useRef<number>(0);
+   const [portalEl] = useState<HTMLElement | null>(() => {
+     if (typeof document !== 'undefined') {
+       let el = document.getElementById('global-map-root') as HTMLElement | null;
+       if (!el) {
+         el = document.createElement('div');
+         el.id = 'global-map-root';
+         document.body.appendChild(el);
+       }
+       return el;
+     }
+     return null;
+   });
+  // Не выполняем отрисовку портала здесь — `mapContent` определяется ниже,
+  // поэтому рендер с использованием `createPortal` должен происходить
+  // в финальной части компонента, после формирования `mapContent`.
+
+  // Наблюдатель: пытаемся инициализировать карту, когда контейнер получает реальные размеры
+  // Единая инициализация карты через projectManager
+  useEffect(() => {
+    const container = mapContainerRef.current as HTMLElement || document.getElementById('map');
+    if (!container) return;
+    setIsLoading(true);
+    const config: MapConfig = {
+      provider: 'leaflet',
+      center,
+      zoom,
+      markers: []
+    };
+    projectManager.initializeMap(container, { ...config, preserveState: true } as any)
+      .then(() => {
+        setIsLoading(false);
+      })
+      .catch((err) => {
+        setIsLoading(false);
+        setError('Ошибка инициализации карты: ' + (err?.message || err));
+      });
+    // Не нужно повторять инициализацию — rely on projectManager
+  }, [center, zoom]);
+
+  // Устанавливаем CSS-переменную с высотой хедера страницы, чтобы
+  // карта могла корректно смещаться вниз при использовании фона/viewport карты.
+  useEffect(() => {
+    const setFacadeMapTop = () => {
+      try {
+        const headerEl = document.querySelector('.page-header') || document.querySelector('header');
+        const h = headerEl ? (headerEl as HTMLElement).offsetHeight : 0;
+        document.documentElement.style.setProperty('--facade-map-top', `${h}px`);
+        // После изменения переменной — попробуем обновить размер карты
+        if (mapRef.current) {
+          // Немного отложим, чтобы браузер применил новые размеры
+          setTimeout(() => {
+            try {
+              mapRef.current && mapRef.current.invalidateSize();
+            } catch (e) {
+              // ignore
+            }
+          }, 120);
+        }
+      } catch (e) {
+        // ignore
+      }
+    };
+
+    setFacadeMapTop();
+    window.addEventListener('resize', setFacadeMapTop);
+    return () => window.removeEventListener('resize', setFacadeMapTop);
+  }, []);
+
+  // Управление центром карты при двухоконном режиме
+  // В двухоконном режиме смещаем центр карты влево, чтобы он был в центре левой половины
+  useEffect(() => {
+    if (!mapRef.current) return;
+    
+    const map = mapRef.current;
+    const wasInTwoPanelMode = prevTwoPanelModeRef.current;
+    
+    // Если режим изменился
+    if (wasInTwoPanelMode !== isTwoPanelMode) {
+      prevTwoPanelModeRef.current = isTwoPanelMode;
+      
+      try {
+        // Обновляем размер карты
+        map.invalidateSize();
+        
+        if (isTwoPanelMode) {
+          // В двухоконном режиме смещаем карту влево (панель справа занимает ~50%)
+          // Смещаем центр на 25% ширины контейнера вправо, чтобы видимый центр был в левой половине
+          const containerWidth = map.getContainer().offsetWidth;
+          const offset = Math.floor(containerWidth * 0.25);
+          map.panBy([offset, 0], { animate: true, duration: 0.3 });
+        } else {
+          // При возврате в одноэкранный режим смещаем обратно
+          const containerWidth = map.getContainer().offsetWidth;
+          const offset = Math.floor(containerWidth * 0.25);
+          map.panBy([-offset, 0], { animate: true, duration: 0.3 });
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+  }, [isTwoPanelMode]);
   
   // Блок отладки удален - больше не нужен
   
@@ -242,9 +410,10 @@ const Map: React.FC<MapProps> = ({
   const russiaRestrictions = useRussiaRestrictions();
   const activePopupRoots = useRef<Record<string, Root>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [progress, setProgress] = useState(0); // 0-100
   const [error, setError] = useState<string | null>(null);
   const mapStyle = useMapStyle();
-  const [markersData, setMarkersData] = useState<MarkerData[]>([]);
+
   
   // Подписка на события из календаря
   const openEvents = useEventsStore((state) => state.openEvents);
@@ -427,9 +596,7 @@ const Map: React.FC<MapProps> = ({
       );
 
       // Добавляем новый маркер в локальное состояние
-      setMarkersData(prev => {
-        return [...prev, newMarker];
-      });
+      setMarkersData(prev => [...prev, newMarker]);
 
       // Показываем сообщение об успехе
       setMapMessage('Метка успешно добавлена!');
@@ -452,19 +619,34 @@ const Map: React.FC<MapProps> = ({
     tempMarkerRef.current = tempMarker;
   }, [tempMarker]);
 
-  useEffect(() => {
-    setMarkersData(markers);
-  }, [markers]);
 
-  // useEffect для ИНИЦИАЛИЗАЦИИ КАРТЫ (выполняется строго один раз при монтировании)
-  // КРИТИЧНО: Компонент монтируется только когда панель активна, поэтому контейнер имеет размеры
+
+  // useEffect для ИНИЦИАЛИЗАЦИИ КАРТЫ
+  // Инициализируем карту когда левая панель активна (map или planner) ИЛИ
+  // когда сам контейнер карты видим в DOM (пользователь открыл вкладку вручную).
+  // Это предотвращает предзагрузку карты при старте, но позволяет инициализировать
+  // её при явном отображении контейнера (например, по клику пользователя).
   useEffect(() => {
+    const container = mapContainerRef.current || document.getElementById('map');
+    const isContainerVisible = (() => {
+      if (!container) return false;
+      try {
+        const style = window.getComputedStyle(container as Element);
+        return style.visibility !== 'hidden' && style.display !== 'none' && (container as HTMLElement).offsetWidth > 0 && (container as HTMLElement).offsetHeight > 0;
+      } catch (e) {
+        return false;
+      }
+    })();
+
+    if (!(leftContent === 'map' || leftContent === 'planner' || isContainerVisible)) {
+      // Если ни панель не активна и контейнер не видим — ничего не делаем
+      console.debug('Map init skipped: leftContent=', leftContent, 'containerVisible=', isContainerVisible);
+      return;
+    }
         // Отладка удалена
     
-    // Эта проверка должна быть излишней, если зависимость пуста,
-    // но оставляем на всякий случай для дополнительной надежности
+    // Если карта уже инициализирована — ничего не делаем
     if (mapRef.current) {
-          // Карта уже инициализирована
       return;
     }
     
@@ -509,18 +691,36 @@ const Map: React.FC<MapProps> = ({
         }
         
         // КРИТИЧНО: Проверяем, что контейнер имеет размеры и видим
-        // Если контейнер скрыт (width: 0 или visibility: hidden), ждем пока он станет видимым
+        // Используем IntersectionObserver для проверки видимости контейнера
+        const checkVisibility = (element: HTMLElement): boolean => {
+          const style = window.getComputedStyle(element);
+          const isVisible = style.visibility !== 'hidden' && style.display !== 'none';
+          const hasSize = element.offsetWidth > 0 && element.offsetHeight > 0;
+          return isVisible && hasSize;
+        };
+
+        // Ждем, пока контейнер станет видимым и получит размеры
         let sizeAttempts = 0;
-        while ((mapContainer.offsetWidth === 0 || mapContainer.offsetHeight === 0) && sizeAttempts < 50) {
-          // Ожидание размеров контейнера
+        const maxSizeAttempts = 50; // Увеличиваем до 5 секунд для скрытых контейнеров
+        
+        while (!checkVisibility(mapContainer) && sizeAttempts < maxSizeAttempts) {
           await new Promise(resolve => setTimeout(resolve, 100));
           sizeAttempts++;
         }
         
         // КРИТИЧНО: Проверяем размеры контейнера после ожидания
+        // Если контейнер скрыт, но имеет размеры - все равно инициализируем
         if (mapContainer.offsetWidth === 0 || mapContainer.offsetHeight === 0) {
-          // ОШИБКА: Контейнер не имеет размеров
-          setIsLoading(false);
+          // Контейнер не имеет размеров — попробуем отложить и повторить инициализацию несколько раз
+          if (initRetryRef.current < 5) {
+            initRetryRef.current += 1;
+            setTimeout(() => {
+              try { initMapAndLoadMarkers(); } catch (e) { /* ignore */ }
+            }, 300);
+            return;
+          }
+          // После нескольких попыток — фиксируем ошибку
+          // setIsLoading(false); // теперь управляется через прогресс
           setError('Контейнер карты не имеет размеров');
           return;
         }
@@ -535,63 +735,139 @@ const Map: React.FC<MapProps> = ({
           markers: [] // Маркеры добавляются отдельно через useEffect
         };
 
-        // Инициализация фасада
-        await mapFacade.initializeMap(mapContainer, config);
-        // Фасад инициализирован
-
-        // Получаем доступ к экземпляру карты через фасад - ждем немного для инициализации
-        let map = mapFacade.getMap();
-        // getMap() вызван
-        
-        if (!map) {
-          // Ожидание карты
-          await new Promise(resolve => setTimeout(resolve, 100));
-          map = mapFacade.getMap();
-          // getMap() повторный вызов
+        // Сначала проверим, есть ли зарегистрированный фоновый API и используй его
+        let initResult: any = null;
+        try {
+          const registeredApi = (mapFacade as any).getRegisteredApi ? (mapFacade as any).getRegisteredApi() : (mapFacade as any).INTERNAL?.api;
+          if (registeredApi && (registeredApi.map || registeredApi.mapInstance)) {
+            initResult = registeredApi;
+          }
+        } catch (e) {
+          // ignore
         }
-        
-        if (!map) {
-          // КРИТИЧНО: Фасад ОБЯЗАН вернуть карту!
-          // Если карта не получена - это ошибка, не делаем fallback
-          // ОШИБКА: Фасад не вернул карту
+
+        // Если фоновый API не найден — инициализируем фасад (с preserveState:true)
+        if (!initResult) {
+          let initAttempts = 0;
+          const maxInitAttempts = 3;
+          while (initAttempts < maxInitAttempts) {
+            try {
+              initResult = await projectManager.initializeMap(mapContainer, { ...config, preserveState: true } as any);
+              break;
+            } catch (err) {
+              initAttempts++;
+              console.warn('mapFacade.initialize failed, attempt', initAttempts, err);
+              if (initAttempts >= maxInitAttempts) {
+                throw err;
+              }
+              // wait with backoff
+              await new Promise(resolve => setTimeout(resolve, 300 * initAttempts));
+            }
+          }
+        }
+
+        // Попытка получить экземпляр карты из разных возможных мест
+        const facadeApi = (mapFacade as any)?.INTERNAL?.api || initResult || {};
+        if (facadeApi && (facadeApi as any).map) {
+          mapRef.current = (facadeApi as any).map as L.Map;
+        } else if (facadeApi && (facadeApi as any).mapInstance) {
+          mapRef.current = (facadeApi as any).mapInstance as L.Map;
+        } else if (initResult && (initResult as any).map) {
+          mapRef.current = (initResult as any).map as L.Map;
+        } else if ((window as any).L) {
+          // Fallback: если facade не вернул карту, попробуем инициализировать Leaflet напрямую
+          try {
+            const maybeMap = (window as any).L.map(mapContainer, { center, zoom });
+            (window as any).L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(maybeMap);
+            mapRef.current = maybeMap;
+
+            // Register the created map instance on the facade INTERNAL.api so
+            // later calls to mapFacade.clear() / switchToRenderer() can clean it up.
+            try {
+              (mapFacade as any).INTERNAL = (mapFacade as any).INTERNAL || {};
+              (mapFacade as any).INTERNAL.api = (mapFacade as any).INTERNAL.api || {};
+              (mapFacade as any).INTERNAL.api.map = maybeMap;
+              (mapFacade as any).INTERNAL.api.clear = () => {
+                try { maybeMap.remove(); } catch (e) { /* ignore */ }
+              };
+            } catch (e) {
+              // ignore registration errors
+            }
+          } catch (err) {
+            // ничего
+          }
+        }
+
+        if (!mapRef.current) {
           throw new Error('Фасад не вернул карту после инициализации. Проверьте leafletAdapter.');
         } else {
           // Карта получена
           // Фасад вернул карту - используем её
-          // leafletAdapter теперь ВСЕГДА создает tileLayer (OpenStreetMap по умолчанию)
-          // Но мы можем заменить его на нужный тип карты из настроек
           
-          // Находим существующий tileLayer (созданный фасадом)
-          let existingTileLayer: L.TileLayer | null = null;
-          map.eachLayer((layer: any) => {
-            if (layer instanceof L.TileLayer) {
-              existingTileLayer = layer;
-            }
-          });
-          
-          // Если есть существующий tileLayer и тип карты не 'light' (OpenStreetMap по умолчанию)
-          // Заменяем его на нужный тип
+          // Добавляем tileLayer при необходимости
           const tileLayerInfo = getTileLayer(mapSettings.mapType);
-          const existingAttribution = existingTileLayer ? (existingTileLayer as any).getAttribution?.() : null;
-          const needsReplacement = mapSettings.mapType !== 'light' || 
-                                   (existingTileLayer && existingAttribution && existingAttribution.indexOf(tileLayerInfo.attribution) === -1);
           
-          if (needsReplacement && existingTileLayer) {
-            // Удаляем старый tileLayer
-            map.removeLayer(existingTileLayer);
-            existingTileLayer = null;
+          const map = mapRef.current!;
+          
+          // Если mapRef.current не является Leaflet-инстансом, попробуем извлечь внутреннюю карту или создать Leaflet-фоллбек
+          if (mapRef.current && typeof (mapRef.current as any).addLayer !== 'function') {
+            // Попробуем получить вложенный экземпляр карты из фасада/initResult
+            const possibleInner = (facadeApi as any)?.map || (facadeApi as any)?.mapInstance || (initResult && (initResult as any).map) || (initResult && (initResult as any).mapInstance);
+            if (possibleInner && typeof possibleInner.addLayer === 'function') {
+              mapRef.current = possibleInner as L.Map;
+            } else {
+              // Принудительный fallback: создаём собственную Leaflet карту и регистрируем её в фасаде
+              try {
+                const maybeMap = (window as any).L.map(mapContainer, { center, zoom });
+                (window as any).L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(maybeMap);
+                mapRef.current = maybeMap;
+                try {
+                  (mapFacade as any).INTERNAL = (mapFacade as any).INTERNAL || {};
+                  (mapFacade as any).INTERNAL.api = (mapFacade as any).INTERNAL.api || {};
+                  (mapFacade as any).INTERNAL.api.map = maybeMap;
+                  (mapFacade as any).INTERNAL.api.clear = () => { try { maybeMap.remove(); } catch (e) {} };
+                } catch (e) { /* ignore */ }
+              } catch (e) {
+                // если не удалось создать карту — оставляем существующий объект и продолжим (ошибки будут позже)
+              }
+            }
           }
-          
-          // Добавляем нужный tileLayer если его нет или он был заменен
-          if (!existingTileLayer) {
+
+          // Убедимся, что у карты есть tileLayer (для OpenStreetMap)
+          if (mapSettings.mapType === 'light') {
+            // Проверяем, есть ли уже tileLayer
+            let hasTileLayer = false;
+            map.eachLayer((layer: any) => {
+              if (layer instanceof L.TileLayer && 
+                  layer._url === 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png') {
+                hasTileLayer = true;
+                tileLayerRef.current = layer;
+              }
+            });
+            
+            // Если нет - добавляем
+            if (!hasTileLayer) {
+              const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19,
+                subdomains: 'abc',
+              }).addTo(map);
+              tileLayerRef.current = tileLayer;
+            }
+          } else {
+            // Для других типов карт удаляем существующий tileLayer и добавляем нужный
+            map.eachLayer((layer: any) => {
+              if (layer instanceof L.TileLayer) {
+                map.removeLayer(layer);
+              }
+            });
+            
             const tileLayer = L.tileLayer(tileLayerInfo.url, {
               attribution: tileLayerInfo.attribution,
               maxZoom: 19,
               subdomains: 'abc',
             }).addTo(map);
             tileLayerRef.current = tileLayer;
-          } else {
-            tileLayerRef.current = existingTileLayer;
           }
 
           // Добавляем дополнительные слои при инициализации
@@ -611,8 +887,6 @@ const Map: React.FC<MapProps> = ({
           }
         }
 
-        mapRef.current = map;
-
         // КРИТИЧНО: Вызываем invalidateSize после небольшой задержки, чтобы убедиться что контейнер отрендерился
         setTimeout(() => {
           if (mapRef.current) {
@@ -628,12 +902,12 @@ const Map: React.FC<MapProps> = ({
         // КРИТИЧНО: Удаляем группу кластеров, созданную фасадом, если она есть
         // Фасад создает свою группу кластеров (leafletAdapter.ts:44), но мы создаем свою в Map.tsx
         // Нужно удалить группу фасада, чтобы избежать конфликта
-        map.eachLayer((layer: any) => {
+        mapRef.current!.eachLayer((layer: any) => {
           // Проверяем, является ли слой группой кластеров (созданной фасадом)
           if (layer && typeof layer.getLayers === 'function' && layer !== markerClusterGroupRef.current) {
             // Это может быть группа кластеров от фасада - удаляем её
             try {
-              map.removeLayer(layer);
+              mapRef.current!.removeLayer(layer);
             } catch (e) {
               // Игнорируем ошибки удаления
             }
@@ -641,38 +915,49 @@ const Map: React.FC<MapProps> = ({
         });
 
         // Обработчик изменения границ карты для ленивой загрузки
-        map.on('moveend', () => {
-          if (onBoundsChange) {
-            const bounds = map.getBounds();
-            onBoundsChange({
-              north: bounds.getNorth(),
-              south: bounds.getSouth(),
-              east: bounds.getEast(),
-              west: bounds.getWest()
-            });
+        mapRef.current!.on('moveend', () => {
+          if (onBoundsChange && mapRef.current) {
+            const bounds = mapRef.current.getBounds();
+            if (
+              bounds &&
+              typeof bounds.getNorth === 'function' &&
+              typeof bounds.getSouth === 'function' &&
+              typeof bounds.getEast === 'function' &&
+              typeof bounds.getWest === 'function'
+            ) {
+              onBoundsChange({
+                north: bounds.getNorth(),
+                south: bounds.getSouth(),
+                east: bounds.getEast(),
+                west: bounds.getWest()
+              });
+            } else {
+              // Логируем ошибку для отладки
+              console.error('Некорректный объект bounds в moveend:', bounds);
+            }
           }
         });
 
         // Обработчик клика по карте для режима добавления метки
-        map.on('click', async (e: L.LeafletMouseEvent) => {
+        mapRef.current!.on('click', async (e: L.LeafletMouseEvent) => {
           if (isAddingMarkerModeRef.current) {
             if (tempMarkerRef.current) {
-              map.removeLayer(tempMarkerRef.current);
+              mapRef.current!.removeLayer(tempMarkerRef.current);
             }
 
             // Ставим метку ТОЧНО там, где пользователь кликнул
             const clickedLatLng = e.latlng;
             
             // Центрируем карту так, чтобы метка оказалась на 1/4 высоты (3/4 снизу) и по центру по горизонтали
-            const zoom = map.getZoom();
-            const mapSize = map.getSize();
+            const zoom = mapRef.current!.getZoom();
+            const mapSize = mapRef.current!.getSize();
             const targetScreenY = mapSize.y * 0.25; // 1/4 высоты сверху
             const screenCenterY = mapSize.y / 2;
             const offsetY = targetScreenY - screenCenterY;
-            const projectedClick = map.project(clickedLatLng, zoom);
+            const projectedClick = mapRef.current!.project(clickedLatLng, zoom);
             const targetCenterPoint = L.point(projectedClick.x, projectedClick.y - offsetY);
-            const targetCenterLatLng = map.unproject(targetCenterPoint, zoom);
-            map.setView(targetCenterLatLng, zoom, { animate: true });
+            const targetCenterLatLng = mapRef.current!.unproject(targetCenterPoint, zoom);
+            mapRef.current!.setView(targetCenterLatLng, zoom, { animate: true });
 
             const tempIcon = L.divIcon({
               className: 'temp-marker-icon',
@@ -682,7 +967,7 @@ const Map: React.FC<MapProps> = ({
             });
 
             // Создаём метку ТОЧНО там, где пользователь кликнул
-            const newTempMarker = L.marker(clickedLatLng, { icon: tempIcon }).addTo(map);
+            const newTempMarker = L.marker(clickedLatLng, { icon: tempIcon }).addTo(mapRef.current!);
             setTempMarker(newTempMarker);
 
             // Автоматически обнаруживаем место и показываем форму
@@ -768,31 +1053,27 @@ const Map: React.FC<MapProps> = ({
           tempMarkerRef.current = null;
         }
 
-        // Используем mapFacade для очистки карты
-        try {
-          mapFacade.clear();
-        } catch (err) {
-          // Если mapFacade.clear() не работает, очищаем напрямую
-          try {
-            if (mapRef.current) {
-              mapRef.current.remove();
-            }
-          } catch (e) {
-            // Silent cleanup error
-          }
-        }
+        // Не вызываем mapFacade.clear() здесь — позволяем фасаду и фоновым
+        // инстансам корректно сохранять состояние при переключениях панелей.
         mapRef.current = null;
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Инициализируем один раз при монтировании (компонент монтируется только когда панель активна)
+  }, [leftContent]); // Инициализируем при монтировании и при смене leftContent
 
   // КРИТИЧНО: Отслеживаем изменение размера панели и обновляем размер карты
   // Когда leftContent или rightContent меняются, размер панели может измениться
   useEffect(() => {
     if (!mapRef.current) return;
     
-    // Ждем завершения CSS transition (300ms) перед обновлением размера
+    // Немедленно обновляем размер карты
+    try {
+      mapRef.current.invalidateSize();
+    } catch (e) {
+      // Ошибка invalidateSize
+    }
+    
+    // Ждем завершения CSS transition (300ms) перед вторым обновлением размера
     const timeoutId = setTimeout(() => {
       if (mapRef.current) {
         try {
@@ -960,7 +1241,7 @@ const Map: React.FC<MapProps> = ({
 
     // Leaflet уже загружен через прямой импорт, ничего не делаем
     const initLeafletForMarkers = () => {
-      if (!mapRef.current || !L) return;
+      if (!mapRef.current || !L || !(mapRef.current instanceof L.Map)) return;
       
       mapRef.current.eachLayer((layer: any) => {
         if (L && layer instanceof L.Marker && layer !== tempMarkerRef.current) { // Используем ref
@@ -1083,11 +1364,13 @@ const Map: React.FC<MapProps> = ({
 
             // Проверяем, что карта имеет tileLayer (признак готовности)
             let hasTileLayer = false;
-            mapRef.current.eachLayer((layer: any) => {
-              if (layer instanceof L.TileLayer) {
-                hasTileLayer = true;
-              }
-            });
+            if (mapRef.current && mapRef.current instanceof L.Map) {
+              mapRef.current.eachLayer((layer: any) => {
+                if (layer instanceof L.TileLayer) {
+                  hasTileLayer = true;
+                }
+              });
+            }
             
             if (!hasTileLayer) {
               setTimeout(() => {
@@ -1131,16 +1414,17 @@ const Map: React.FC<MapProps> = ({
 
             const fullMarkerData: MarkerData = markerData;
             const isSelected = !!(selectedMarkerIdForPopup && selectedMarkerIdForPopup === markerData.id);
+            const shouldShowSelected = isSelected && isFavorite(markerData) && Array.isArray(selectedMarkerIds) && selectedMarkerIds.includes(markerData.id);
 
-            // Добавляем класс selected к Leaflet попапу
-            if (isSelected) {
+            // Добавляем класс selected к Leaflet попапу только если метка в избранном и отмечена
+            if (shouldShowSelected) {
               popupElement.classList.add('selected');
             } else {
               popupElement.classList.remove('selected');
             }
 
             // Рендерим компонент попапа с обработкой ошибок
-            try {
+              try {
               root.render(
                 <MarkerPopup
                   key={markerData.id}
@@ -1158,9 +1442,11 @@ const Map: React.FC<MapProps> = ({
                     throw new Error('Function not implemented.');
                   }}
                   onAddToFavorites={onAddToFavorites}
+                  onRemoveFromFavorites={onRemoveFromFavorites}
+                  setSelectedMarkerIds={setSelectedMarkerIds}
                   onAddToBlog={onAddToBlog}
                   isFavorite={isFavorite(markerData)}
-                  isSelected={isSelected}
+                  isSelected={shouldShowSelected}
                 />
               );
             } catch (err) {
@@ -1478,11 +1764,13 @@ const Map: React.FC<MapProps> = ({
         // КРИТИЧНО: Убеждаемся, что карта полностью готова перед добавлением группы кластеров
         // Проверяем наличие tileLayer как признак готовности карты
         let hasTileLayer = false;
-        mapRef.current.eachLayer((layer: any) => {
-          if (layer instanceof L.TileLayer) {
-            hasTileLayer = true;
-          }
-        });
+        if (mapRef.current && mapRef.current instanceof L.Map) {
+          mapRef.current.eachLayer((layer: any) => {
+            if (layer instanceof L.TileLayer) {
+              hasTileLayer = true;
+            }
+          });
+        }
         
         if (!hasTileLayer) {
           // Откладываем добавление группы кластеров до готовности карты
@@ -1575,11 +1863,13 @@ const Map: React.FC<MapProps> = ({
     if (!mapRef.current || !routeData) return;
 
     // Удаляем старые маршрутные элементы
-    mapRef.current.eachLayer((layer: L.Layer) => {
-      if ((layer as any).isRouteLayer) {
-        mapRef.current?.removeLayer(layer);
-      }
-    });
+    if (mapRef.current && mapRef.current instanceof L.Map) {
+      mapRef.current.eachLayer((layer: L.Layer) => {
+        if ((layer as any).isRouteLayer) {
+          mapRef.current?.removeLayer(layer);
+        }
+      });
+    }
 
     // Создаем пунктирную линию маршрута (или из маркеров, если полилинии нет)
     let routePolyline: L.Polyline | null = null;
@@ -1773,7 +2063,7 @@ const Map: React.FC<MapProps> = ({
 
     return () => {
       // Очистка при размонтировании
-      if (mapRef.current) {
+      if (mapRef.current && mapRef.current instanceof L.Map) {
         mapRef.current.eachLayer((layer: L.Layer) => {
           if ((layer as any).isRouteLayer) {
             mapRef.current?.removeLayer(layer);
@@ -1798,11 +2088,13 @@ const Map: React.FC<MapProps> = ({
     if (!mapRef.current) return;
 
     // Удаляем старые полигоны зон
-    mapRef.current.eachLayer((layer: L.Layer) => {
-      if (layer instanceof L.Polygon && (layer as any).isZoneLayer) {
-        mapRef.current?.removeLayer(layer);
-      }
-    });
+    if (mapRef.current && mapRef.current instanceof L.Map) {
+      mapRef.current.eachLayer((layer: L.Layer) => {
+        if (layer instanceof L.Polygon && (layer as any).isZoneLayer) {
+          mapRef.current?.removeLayer(layer);
+        }
+      });
+    }
 
     // Добавляем новые полигоны зон
     zones.forEach(zone => {
@@ -1845,44 +2137,57 @@ const Map: React.FC<MapProps> = ({
   }, [flyToCoordinates]);
 
   useEffect(() => {
-    if (
-      selectedMarkerIdForPopup &&
-      mapRef.current &&
-      markerClusterGroupRef.current
-    ) {
-      const handler = () => {
-        markerClusterGroupRef.current!.eachLayer((layer: any) => {
-          if (
-            layer.markerData &&
-            String(layer.markerData.id) === String(selectedMarkerIdForPopup)
-          ) {
-            // Не открываем Leaflet попап, наш React попап уже открыт
-          }
+    if (!mapRef.current || !markerClusterGroupRef.current) return;
+
+    // Когда мы открываем React-попап по id, закроем все Leaflet-попапы
+    if (selectedMarkerIdForPopup) {
+      try {
+        markerClusterGroupRef.current.eachLayer((layer: any) => {
+          try {
+            if (layer && typeof layer.closePopup === 'function') {
+              layer.closePopup();
+            }
+          } catch (e) {}
         });
-        mapRef.current!.off('moveend', handler);
-      };
-      mapRef.current!.on('moveend', handler);
+      } catch (e) {}
     }
   }, [selectedMarkerIdForPopup, markersData]);
 
   // Обновляем класс selected для всех открытых попапов при изменении selectedMarkerIdForPopup
   useEffect(() => {
-    if (markerClusterGroupRef.current) {
-      markerClusterGroupRef.current.eachLayer((layer: any) => {
+    if (!markerClusterGroupRef.current) return;
+    markerClusterGroupRef.current.eachLayer((layer: any) => {
+      try {
         if (layer.getPopup && layer.getPopup()) {
           const popupElement = layer.getPopup().getElement();
-          if (popupElement) {
-            const markerId = layer.markerData?.id;
-            if (markerId && selectedMarkerIdForPopup === markerId) {
-              popupElement.classList.add('selected');
-            } else {
-              popupElement.classList.remove('selected');
-            }
-          }
+          if (!popupElement) return;
+          const markerId = layer.markerData?.id;
+          const markerObj = markersData.find((m: any) => String(m.id) === String(markerId));
+          const markerIsFav = markerObj ? isFavorite(markerObj) : false;
+          const shouldShowSelected = markerId && selectedMarkerIdForPopup === markerId && markerIsFav && Array.isArray(selectedMarkerIds) && selectedMarkerIds.includes(markerId);
+          if (shouldShowSelected) popupElement.classList.add('selected'); else popupElement.classList.remove('selected');
         }
+      } catch (e) {}
+    });
+  }, [selectedMarkerIdForPopup, markersData, selectedMarkerIds]);
+
+  // Если пользователь отмечает метку в панели избранного (selectedMarkerIds),
+  // закрываем Leaflet-попапы для этих меток чтобы не осталось дублей.
+  useEffect(() => {
+    if (!markerClusterGroupRef.current) return;
+    if (!Array.isArray(selectedMarkerIds) || selectedMarkerIds.length === 0) return;
+    try {
+      selectedMarkerIds.forEach((id: string) => {
+        markerClusterGroupRef.current.eachLayer((layer: any) => {
+          try {
+            if (layer.markerData && String(layer.markerData.id) === String(id) && typeof layer.closePopup === 'function') {
+              layer.closePopup();
+            }
+          } catch (e) {}
+        });
       });
-    }
-  }, [selectedMarkerIdForPopup]);
+    } catch (e) {}
+  }, [selectedMarkerIds, markersData]);
 
   // Радиус поиска — используем themeColor
   useEffect(() => {
@@ -1957,11 +2262,16 @@ const Map: React.FC<MapProps> = ({
     return { x: point.x, y: point.y };
   }
 
-  return (
+  const mapContent = (
     <MapContainer>
+      {isLoading && (
+        <div style={{ position: 'absolute', left: '50%', top: '50%', zIndex: 2000, transform: 'translate(-50%, -50%)' }}>
+          <CircularProgressBar value={progress} size={90} />
+        </div>
+      )}
       <GlobalLeafletPopupStyles />
       {/* Блок отладки удален */}
-      <MapWrapper id="map" ref={mapContainerRef} style={mapStyle}>
+      <MapWrapper id="map" className="facade-map-root" ref={mapContainerRef} style={mapStyle}>
         {/* Кнопка настроек (слева) */}
         {/* Кнопка легенды удалена - теперь в MapActionButtons */}
         {/* Кнопки избранного и добавления метки удалены - теперь в MapActionButtons */}
@@ -2049,7 +2359,7 @@ const Map: React.FC<MapProps> = ({
         )}
         {/* Стандартный попап */}
                 {selectedMarkerIdForPopup && (() => {
-          const marker = markers.find(m => m.id === selectedMarkerIdForPopup);
+                  const marker = markersData.find(m => m.id === selectedMarkerIdForPopup);
           if (!marker) return null;
           
           const markerPosition = latLngToContainerPoint(L.latLng(Number(marker.latitude), Number(marker.longitude)));
@@ -2072,11 +2382,11 @@ const Map: React.FC<MapProps> = ({
                 onClose={() => setSelectedMarkerIdForPopup(null)}
                 onHashtagClick={onHashtagClickFromPopup}
                 onMarkerUpdate={(updatedMarker) => {
-                  setMarkersData((prev: MarkerData[]) => prev.map((m: MarkerData) => m.id === updatedMarker.id ? updatedMarker : m));
+                  // Если нужно обновить маркер — используйте обновление в родителе, либо обновите markers проп
                 }}
                 onAddToFavorites={onAddToFavorites}
                 isFavorite={isFavorite(marker)}
-                isSelected={false} // Стандартный попап после клика всегда с белой рамкой
+                isSelected={Boolean(isFavorite(marker) && Array.isArray(selectedMarkerIds) && selectedMarkerIds.includes(marker.id))} // Показываем выделение только для избранных с активным чекбоксом
               />
             </div>
           );
@@ -2243,22 +2553,24 @@ const Map: React.FC<MapProps> = ({
             setMiniPopup(null);
           }}
         >
-          <MiniMarkerPopup
-            marker={miniPopup.marker}
-            onOpenFull={() => {
-              const markerId = lastMiniPopupMarkerId.current;
-              setMiniPopup(null);
-              if (markerId) {
-                setSelectedMarkerIdForPopup(markerId); // Открываем наш React попап
-              }
-            }}
-            isSelected={false} // Мини-попап при hover всегда с белой рамкой
-          />
+                <MiniMarkerPopup
+                  marker={miniPopup.marker}
+                  onOpenFull={() => {
+                    // Используем напрямую id маркера из miniPopup, чтобы избежать гонки состояний
+                    const markerId = miniPopup?.marker?.id;
+                    setMiniPopup(null);
+                    if (markerId) {
+                      // Закрываем все Leaflet попапы и открываем React-попап через id
+                      setSelectedMarkerIdForPopup(markerId);
+                    }
+                  }}
+                  isSelected={false} // Мини-попап при hover всегда с белой рамкой
+                />
         </div>
       )}
       {/* Рендерим MiniMarkerPopup для всех избранных меток с галочками */}
       {selectedMarkerIds?.map((markerId: string) => {
-        const marker = markers?.find(m => m.id === markerId);
+        const marker = markersData.find(m => m.id === markerId) || markers?.find(m => m.id === markerId);
         if (!marker) return null;
         
         // Не показываем мини-попап если:
@@ -2295,7 +2607,13 @@ const Map: React.FC<MapProps> = ({
       {/* Убираем старый код с selectedMarkerIdForPopup для мини-попапов */}
     </MapContainer>
   );
-};
+
+  if (portalEl) {
+    return createPortal(mapContent, portalEl);
+  }
+
+  return mapContent;
+}
 
 // --- Оставляем showTraffic и showBikeLanes как неактивные (заглушки) ---
 // Можно добавить в MapLegend или отдельный блок: "Дорожное движение и велодорожки появятся позже"

@@ -1,6 +1,7 @@
 import apiClient from '../api/apiClient';
 import { recordGuestAction } from './guestActionsService';
 import { addXPForPost } from '../utils/gamificationHelper';
+import storageService from './storageService';
 
 export interface PostReaction {
   emoji: string;
@@ -229,7 +230,7 @@ export const listPosts = async (params: {
 export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
   try {
     // Проверяем токен и его валидность
-    const token = localStorage.getItem('token');
+    const token = storageService.getItem('token');
     let isValidToken = false;
     
     if (token) {
@@ -243,15 +244,15 @@ export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
           isValidToken = true;
         } else {
           // Токен истёк, удаляем его
-          console.warn('⚠️ Токен истёк при создании поста, удаляем из localStorage');
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
+          console.warn('⚠️ Токен истёк при создании поста, удаляем из storageService');
+          storageService.removeItem('token');
+          storageService.removeItem('user');
         }
       } catch (error) {
         // Токен невалидный, удаляем его
-        console.warn('⚠️ Токен невалидный при создании поста, удаляем из localStorage:', error);
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        console.warn('⚠️ Токен невалидный при создании поста, удаляем из storageService:', error);
+        storageService.removeItem('token');
+        storageService.removeItem('user');
       }
     }
     
@@ -296,7 +297,7 @@ export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
     // Проверяем, является ли пользователь админом
     let isAdmin = false;
     try {
-      const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+      const userStr = storageService.getItem('user') || sessionStorage.getItem('user');
       if (userStr) {
         const user = JSON.parse(userStr);
         isAdmin = user?.role === 'admin';
@@ -313,7 +314,7 @@ export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
       const pendingId = `pending_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       const authorName = (() => {
         try {
-          const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+          const userStr = storageService.getItem('user') || sessionStorage.getItem('user');
           if (userStr) {
             const user = JSON.parse(userStr);
             return user?.username || user?.email || 'Пользователь';
@@ -324,7 +325,7 @@ export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
       
       const authorId = (() => {
         try {
-          const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+          const userStr = storageService.getItem('user') || sessionStorage.getItem('user');
           if (userStr) {
             const user = JSON.parse(userStr);
             return user?.id;
@@ -441,7 +442,7 @@ export const createPost = async (data: CreatePostRequest): Promise<PostDTO> => {
       // Используем setTimeout для асинхронного выполнения без блокировки
       setTimeout(() => {
         // Получаем userId из токена или из ответа API
-        const token = localStorage.getItem('token');
+        const token = storageService.getItem('token');
         let userId = post.author_id || undefined;
         
         // Если userId нет в ответе, пытаемся получить из токена (упрощённо)

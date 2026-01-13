@@ -15,6 +15,7 @@ import { MarkerData } from '../types/marker';
 import apiClient from '../api/apiClient';
 import { recordGuestAction } from './guestActionsService';
 import { addXPForMarker } from '../utils/gamificationHelper';
+import storageService from './storageService';
 
 interface ContentSource {
   id: string;
@@ -27,6 +28,9 @@ interface ContentSource {
   creatorId: string;
   hashtags?: string[];
 }
+
+// Единая точка входа через ProjectManager
+import { projectManager } from './projectManager';
 
 export const getAllMarkers = async (): Promise<MarkerData[]> => {
   try {
@@ -163,7 +167,7 @@ export const createMarker = async (markerData: {
             : [])
     };
 
-    const token = localStorage.getItem('token');
+    const token = storageService.getItem('token');
     if (!token) {
       // Save as guest draft
       const { saveDraft } = await import('./guestDrafts');
@@ -210,7 +214,7 @@ export const createMarker = async (markerData: {
     // Проверяем, является ли пользователь админом
     let isAdmin = false;
     try {
-      const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+      const userStr = storageService.getItem('user') || sessionStorage.getItem('user');
       if (userStr) {
         const user = JSON.parse(userStr);
         isAdmin = user?.role === 'admin';
@@ -227,7 +231,7 @@ export const createMarker = async (markerData: {
       const pendingId = `pending_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       const authorName = (() => {
         try {
-          const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+          const userStr = storageService.getItem('user') || sessionStorage.getItem('user');
           if (userStr) {
             const user = JSON.parse(userStr);
             return user?.username || user?.email || 'Пользователь';
@@ -238,7 +242,7 @@ export const createMarker = async (markerData: {
       
       const authorId = (() => {
         try {
-          const userStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+          const userStr = storageService.getItem('user') || sessionStorage.getItem('user');
           if (userStr) {
             const user = JSON.parse(userStr);
             return user?.id;
@@ -294,7 +298,7 @@ export const createMarker = async (markerData: {
       // Используем setTimeout для асинхронного выполнения без блокировки
       setTimeout(() => {
         // Получаем userId из токена
-        const token = localStorage.getItem('token');
+        const token = storageService.getItem('token');
         let userId = marker.creator_id || undefined;
         
         // Если userId нет в ответе, пытаемся получить из токена (упрощённо)
@@ -380,6 +384,8 @@ export const uploadImage = async (file: File): Promise<string> => {
 export const markerService = {
   getAllMarkers,
   getMarkersByBounds,
+  // Экспортируем ProjectManager для централизованного доступа
+  projectManager,
   getMarkersByCategories, // Новая функция для фильтрации по категориям
   createMarkerFromContent,
   createMarker,

@@ -27,9 +27,10 @@ interface CreatePostModalProps {
   isOpen: boolean;
   onClose: () => void;
   onPostCreated: (post: PostDTO) => void;
+  initialRoute?: any;
 }
 
-const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPostCreated }) => {
+const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPostCreated, initialRoute }) => {
   // Тип поста
   const [postType, setPostType] = useState<PostType>('simple');
   
@@ -92,6 +93,16 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
       setError(null);
     }
   }, [isOpen]);
+
+  // Если передан начальный маршрут (например, при навигации из профиля), применяем его как hook
+  useEffect(() => {
+    if (isOpen && initialRoute) {
+      const r = initialRoute;
+      setHookRouteId(r.id || r.track?.id || null);
+      setHookType('route');
+      setHasHook(true);
+    }
+  }, [isOpen, initialRoute]);
   
   // Обработка выбора формата путеводителя
   const handleFormatSelect = (format: GuideFormat) => {
@@ -467,40 +478,59 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
   return (
     <>
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+        <div 
+          className="rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col"
+          style={{
+            background: 'var(--glass-bg-modal)',
+            backdropFilter: 'blur(14px)',
+            WebkitBackdropFilter: 'blur(14px)',
+            border: '1px solid var(--border-light)',
+            borderRadius: 'var(--radius-panel)',
+            boxShadow: 'var(--shadow-panel)'
+          }}
+        >
         {/* Заголовок */}
         <div className="flex items-center justify-between p-6 border-b">
-            <h2 className="text-xl font-semibold text-gray-800">Создать пост</h2>
+            <h2 className="text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>Создать пост</h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            className="transition-colors"
+            style={{ color: 'var(--text-secondary)' }}
           >
             <FaTimes size={20} />
           </button>
         </div>
 
           {/* Переключатель типа поста */}
-          <div className="p-4 border-b bg-gray-50">
+          <div className="p-4 border-b" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderColor: 'var(--border-light)' }}>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setPostType('simple')}
-                className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all ${
-                  postType === 'simple'
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'bg-white text-gray-700 hover:bg-gray-100'
-                }`}
+                className="flex-1 px-4 py-2 rounded-lg font-medium transition-all"
+                style={{
+                  background: postType === 'simple' ? 'var(--text-accent)' : 'var(--glass-bg)',
+                  color: postType === 'simple' ? '#ffffff' : 'var(--text-primary)',
+                  backdropFilter: postType !== 'simple' ? 'blur(14px)' : 'none',
+                  WebkitBackdropFilter: postType !== 'simple' ? 'blur(14px)' : 'none',
+                  border: postType !== 'simple' ? '1px solid var(--border-light)' : 'none',
+                  borderRadius: 'var(--radius-panel)'
+                }}
               >
                 📝 Простой пост
               </button>
               <button
                 type="button"
                 onClick={() => setPostType('guide')}
-                className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all ${
-                  postType === 'guide'
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'bg-white text-gray-700 hover:bg-gray-100'
-                }`}
+                className="flex-1 px-4 py-2 rounded-lg font-medium transition-all"
+                style={{
+                  background: postType === 'guide' ? 'var(--text-accent)' : 'var(--glass-bg)',
+                  color: postType === 'guide' ? '#ffffff' : 'var(--text-primary)',
+                  backdropFilter: postType !== 'guide' ? 'blur(14px)' : 'none',
+                  WebkitBackdropFilter: postType !== 'guide' ? 'blur(14px)' : 'none',
+                  border: postType !== 'guide' ? '1px solid var(--border-light)' : 'none',
+                  borderRadius: 'var(--radius-panel)'
+                }}
               >
                 🗺️ Путеводитель
               </button>
@@ -508,18 +538,32 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
           </div>
           {/* Выбор стиля карты для предпросмотра/поста - показываем только если есть крючок контента */}
           {((postType === 'simple' && hasHook) || (postType === 'guide' && guideSections.some(s => s.hasMap))) && (
-            <div className="p-4 border-b bg-gray-50">
-              <div className="flex items-center gap-3 text-sm text-gray-700">
+            <div className="p-4 border-b" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderColor: 'var(--border-light)' }}>
+              <div className="flex items-center gap-3 text-sm" style={{ color: 'var(--text-primary)' }}>
                 <span className="font-medium">Стиль карты:</span>
                 <button
                   type="button"
                   onClick={() => setMapBase('opentopo')}
-                  className={`px-3 py-1.5 rounded ${mapBase === 'opentopo' ? 'bg-blue-600 text-white' : 'bg-white border'}`}
+                  className="px-3 py-1.5 rounded"
+                  style={{
+                    background: mapBase === 'opentopo' ? 'var(--text-accent)' : 'var(--glass-bg)',
+                    color: mapBase === 'opentopo' ? '#ffffff' : 'var(--text-primary)',
+                    border: mapBase !== 'opentopo' ? '1px solid var(--border-light)' : 'none',
+                    backdropFilter: mapBase !== 'opentopo' ? 'blur(14px)' : 'none',
+                    WebkitBackdropFilter: mapBase !== 'opentopo' ? 'blur(14px)' : 'none'
+                  }}
                 >OpenTopoMap</button>
                 <button
                   type="button"
                   onClick={() => setMapBase('alidade')}
-                  className={`px-3 py-1.5 rounded ${mapBase === 'alidade' ? 'bg-blue-600 text-white' : 'bg-white border'}`}
+                  className="px-3 py-1.5 rounded"
+                  style={{
+                    background: mapBase === 'alidade' ? 'var(--text-accent)' : 'var(--glass-bg)',
+                    color: mapBase === 'alidade' ? '#ffffff' : 'var(--text-primary)',
+                    border: mapBase !== 'alidade' ? '1px solid var(--border-light)' : 'none',
+                    backdropFilter: mapBase !== 'alidade' ? 'blur(14px)' : 'none',
+                    WebkitBackdropFilter: mapBase !== 'alidade' ? 'blur(14px)' : 'none'
+                  }}
                 >Alidade Smooth</button>
               </div>
             </div>
@@ -532,14 +576,20 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
               {/* Заголовок */}
               {(postType === 'simple' || (postType === 'guide' && guideFormatSelected)) && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
                     {postType === 'guide' ? 'Заголовок путеводителя *' : 'Заголовок (необязательно)'}
                   </label>
                   <input
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:border-blue-500 focus:outline-none"
+                    className="w-full border rounded-lg px-3 py-2 focus:outline-none"
+                    style={{
+                      background: 'var(--glass-bg)',
+                      border: '1px solid var(--border-light)',
+                      color: 'var(--text-primary)',
+                      borderRadius: 'var(--radius-panel)'
+                    }}
                     placeholder={postType === 'guide' ? 'Путешествие по Алтаю...' : 'Введите заголовок...'}
                   />
                 </div>
@@ -548,7 +598,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
               {/* Основной текст */}
               {(postType === 'simple' || (postType === 'guide' && guideFormatSelected)) && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
                     {postType === 'guide' ? 'Вступление *' : 'Текст поста *'}
                   </label>
                   <textarea
@@ -563,10 +613,10 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
               {/* Загрузка фото */}
               {(postType === 'simple' || (postType === 'guide' && guideFormatSelected)) && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
                     Фотографии (до 10 штук)
                   </label>
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+                <div className="border-2 border-dashed rounded-lg p-4" style={{ borderColor: 'var(--border-light)', borderRadius: 'var(--radius-panel)' }}>
                   <input
                     type="file"
                     accept="image/*"
@@ -578,12 +628,14 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
                   />
                   <label
                     htmlFor="photo-upload"
-                    className={`cursor-pointer flex flex-col items-center justify-center py-4 ${
-                      uploadedFiles.length >= 10 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-50'
-                    }`}
+                    className="cursor-pointer flex flex-col items-center justify-center py-4"
+                    style={{
+                      opacity: uploadedFiles.length >= 10 ? 0.5 : 1,
+                      cursor: uploadedFiles.length >= 10 ? 'not-allowed' : 'pointer'
+                    }}
                   >
-                    <FaPlus size={24} className="text-gray-400 mb-2" />
-                    <span className="text-sm text-gray-600">
+                    <FaPlus size={24} className="mb-2" style={{ color: 'var(--text-secondary)' }} />
+                    <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
                       {uploadedFiles.length >= 10 ? 'Достигнут лимит фото' : 'Нажмите для загрузки фото'}
                     </span>
                   </label>
@@ -615,9 +667,9 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
               
               {/* Простой пост: крючок контента */}
               {postType === 'simple' && (
-                <div className="border border-gray-200 rounded-lg p-4">
+                <div className="border rounded-lg p-4" style={{ borderColor: 'var(--border-light)', borderRadius: 'var(--radius-panel)' }}>
                   <div className="flex items-center justify-between mb-3">
-                    <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                    <label className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
                       <input
                         type="checkbox"
                         checked={hasHook}
@@ -635,52 +687,64 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
             
                   {hasHook && (
                     <div className="space-y-4">
-                      <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Маршруты</div>
+                      <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>Маршруты</div>
                       {(favorites?.favoriteRoutes && (favorites.favoriteRoutes.filter(r => r.purpose === 'post').length > 0
                         ? favorites.favoriteRoutes.filter(r => r.purpose === 'post')
                         : favorites.favoriteRoutes)).map(route => (
                 <button
                   key={route.id}
                           onClick={() => handleHookSelect('route', route.id)}
-                          className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-                            hookType === 'route' && hookRouteId === route.id
-                              ? 'bg-blue-100 text-blue-800 border-2 border-blue-500'
-                              : 'bg-gray-50 text-gray-700 hover:bg-gray-100 border border-gray-200'
-                          }`}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors"
+                          style={{
+                            background: hookType === 'route' && hookRouteId === route.id ? 'rgba(76, 201, 240, 0.3)' : 'var(--glass-bg)',
+                            color: hookType === 'route' && hookRouteId === route.id ? 'var(--text-accent)' : 'var(--text-primary)',
+                            border: hookType === 'route' && hookRouteId === route.id ? '2px solid var(--text-accent)' : '1px solid var(--border-light)',
+                            backdropFilter: hookType !== 'route' || hookRouteId !== route.id ? 'blur(14px)' : 'none',
+                            WebkitBackdropFilter: hookType !== 'route' || hookRouteId !== route.id ? 'blur(14px)' : 'none',
+                            borderRadius: 'var(--radius-panel)'
+                          }}
                 >
                   <FaRoute size={14} />
                           <span className="flex-1 text-left">{route.title}</span>
                 </button>
               ))}
-                      <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mt-4">Метки</div>
+                      <div className="text-xs font-semibold uppercase tracking-wide mt-4" style={{ color: 'var(--text-secondary)' }}>Метки</div>
                       {(favorites?.favoritePlaces && (favorites.favoritePlaces.filter(p => (p as any).purpose === 'post').length > 0
                         ? favorites.favoritePlaces.filter(p => (p as any).purpose === 'post')
                         : favorites.favoritePlaces)).map(place => (
                 <button
                   key={place.id}
                           onClick={() => handleHookSelect('marker', place.id)}
-                          className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-                            hookType === 'marker' && hookMarkerId === place.id
-                              ? 'bg-green-100 text-green-800 border-2 border-green-500'
-                              : 'bg-gray-50 text-gray-700 hover:bg-gray-100 border border-gray-200'
-                          }`}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors"
+                          style={{
+                            background: hookType === 'marker' && hookMarkerId === place.id ? 'rgba(76, 201, 240, 0.3)' : 'var(--glass-bg)',
+                            color: hookType === 'marker' && hookMarkerId === place.id ? 'var(--text-accent)' : 'var(--text-primary)',
+                            border: hookType === 'marker' && hookMarkerId === place.id ? '2px solid var(--text-accent)' : '1px solid var(--border-light)',
+                            backdropFilter: hookType !== 'marker' || hookMarkerId !== place.id ? 'blur(14px)' : 'none',
+                            WebkitBackdropFilter: hookType !== 'marker' || hookMarkerId !== place.id ? 'blur(14px)' : 'none',
+                            borderRadius: 'var(--radius-panel)'
+                          }}
                 >
                   <FaMapMarkerAlt size={14} />
                           <span className="flex-1 text-left">{place.name}</span>
                 </button>
               ))}
-                      <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mt-4">События</div>
+                      <div className="text-xs font-semibold uppercase tracking-wide mt-4" style={{ color: 'var(--text-secondary)' }}>События</div>
                       {(favorites?.favoriteEvents && (favorites.favoriteEvents.filter(e => (e as any).purpose === 'post').length > 0
                         ? favorites.favoriteEvents.filter(e => (e as any).purpose === 'post')
                         : favorites.favoriteEvents)).map(event => (
                 <button
                   key={event.id}
                           onClick={() => handleHookSelect('event', event.id)}
-                          className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-                            hookType === 'event' && hookEventId === event.id
-                              ? 'bg-purple-100 text-purple-800 border-2 border-purple-500'
-                              : 'bg-gray-50 text-gray-700 hover:bg-gray-100 border border-gray-200'
-                          }`}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-colors"
+                          style={{
+                            background: hookType === 'event' && hookEventId === event.id ? 'rgba(185, 103, 255, 0.3)' : 'var(--glass-bg)',
+                            color: hookType === 'event' && hookEventId === event.id ? '#b967ff' : 'var(--text-primary)',
+                            border: hookType === 'event' && hookEventId === event.id ? '2px solid #b967ff' : '1px solid var(--border-light)',
+                            backdropFilter: hookType !== 'event' || hookEventId !== event.id ? 'blur(14px)' : 'none',
+                            WebkitBackdropFilter: hookType !== 'event' || hookEventId !== event.id ? 'blur(14px)' : 'none',
+                            borderRadius: 'var(--radius-panel)'
+                          }}
                 >
                   <FaCalendar size={14} />
                           <span className="flex-1 text-left">{event.title}</span>
@@ -698,7 +762,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
                   {!guideFormatSelected ? (
                     <div>
                       <div className="mb-4">
-                        <h3 className="text-lg font-semibold text-gray-800 mb-2">Выберите формат путеводителя</h3>
+                        <h3 className="text-lg font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>Выберите формат путеводителя</h3>
                         <p className="text-sm text-gray-600">Выберите, как вы хотите оформить свой путеводитель</p>
                       </div>
                       <GuideFormatSelector
@@ -719,7 +783,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
                               {guideFormat === 'focus' && '🎯'}
                             </div>
                             <div>
-                              <div className="font-semibold text-gray-800">
+                              <div className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                                 {guideFormat === 'mobile' && 'Мобильный гид'}
                                 {guideFormat === 'desktop' && 'Десктоп-обзор'}
                                 {guideFormat === 'article' && 'Статья-исследование'}
@@ -888,7 +952,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
                 {postType === 'simple' ? (
                   <div className="space-y-3">
                     {title && (
-                      <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
+                      <h3 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>{title}</h3>
                     )}
                     <p className="text-sm text-gray-600 whitespace-pre-wrap">{body || 'Введите текст...'}</p>
                     {photoPreviewUrls.length > 0 && (
@@ -985,9 +1049,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
                       <div key={section.id} className={`border rounded-lg p-3 ${
                         guideFormat === 'focus' ? 'border-orange-300 bg-orange-50' : 'border-gray-200'
                       }`}>
-                        <h4 className={`text-sm font-semibold mb-2 ${
-                          guideFormat === 'focus' ? 'text-orange-900' : 'text-gray-800'
-                        }`}>
+                        <h4 className="text-sm font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
                           {guideFormat === 'focus' && '✅ '}
                           {section.title || `Секция ${idx + 1}`}
                         </h4>
@@ -1023,7 +1085,8 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
             <button
               type="button"
               onClick={() => setShowPreview(!showPreview)}
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+              className="flex items-center gap-2 px-4 py-2 transition-colors"
+              style={{ color: 'var(--text-secondary)' }}
             >
               <FaEye size={14} />
               {showPreview ? 'Скрыть' : 'Показать'} предпросмотр
@@ -1123,7 +1186,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
                       >
                         <FaRoute size={16} className="text-blue-600" />
                         <div className="flex-1">
-                          <div className="font-medium text-gray-800">{route.title}</div>
+                          <div className="font-medium" style={{ color: 'var(--text-primary)' }}>{route.title}</div>
                           {route.description && (
                             <div className="text-sm text-gray-600 mt-1">{route.description.substring(0, 100)}...</div>
                           )}
@@ -1150,7 +1213,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
                       >
                         <FaMapMarkerAlt size={16} className="text-green-600" />
                         <div className="flex-1">
-                          <div className="font-medium text-gray-800">{place.name}</div>
+                          <div className="font-medium" style={{ color: 'var(--text-primary)' }}>{place.name}</div>
                           {place.description && (
                             <div className="text-sm text-gray-600 mt-1">{place.description.substring(0, 100)}...</div>
                           )}
@@ -1177,7 +1240,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, onPo
                       >
                         <FaCalendar size={16} className="text-purple-600" />
                         <div className="flex-1">
-                          <div className="font-medium text-gray-800">{event.title}</div>
+                          <div className="font-medium" style={{ color: 'var(--text-primary)' }}>{event.title}</div>
                           {event.description && (
                             <div className="text-sm text-gray-600 mt-1">{event.description.substring(0, 100)}...</div>
                           )}
