@@ -68,6 +68,8 @@ router.get('/posts', async (req, res) => {
         userRole = userResult.rows[0]?.role || 'registered';
       } catch (err) {
         console.warn('Ошибка проверки роли в GET /posts:', err);
+        // Явно обрабатываем ошибку и оставляем роль гостя
+        userRole = 'guest';
       }
     }
     const isAdmin = userRole === 'admin';
@@ -153,7 +155,7 @@ router.get('/posts', async (req, res) => {
 
     // Лимит и оффсет
     query += ` LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
-    params.push(parseInt(limit), parseInt(offset));
+    params.push(Number.parseInt(limit), Number.parseInt(offset));
 
     const result = await pool.query(query, params);
 
@@ -182,14 +184,16 @@ router.get('/posts', async (req, res) => {
         try {
           row.constructor_data = JSON.parse(row.constructor_data);
         } catch (e) {
-          // Оставляем как есть, если не JSON
+          console.warn(`Не удалось распарсить constructor_data для поста ${row.id}:`, e);
+          // Оставляем исходную строку
         }
       }
       if (row.payload && typeof row.payload === 'string') {
         try {
           row.payload = JSON.parse(row.payload);
         } catch (e) {
-          // Оставляем как есть, если не JSON
+          console.warn(`Не удалось распарсить payload для поста ${row.id}:`, e);
+          // Оставляем исходную строку
         }
       }
       return row;
@@ -211,7 +215,7 @@ router.get('/posts', async (req, res) => {
     }
 
     const countResult = await pool.query(countQuery, countParams);
-    const total = parseInt(countResult.rows[0].total);
+    const total = Number.parseInt(countResult.rows[0].total);
 
     console.log(`📊 GET /posts: возвращено ${processedRows.length} постов из ${total} всего`);
     if (processedRows.length > 0) {
@@ -326,6 +330,7 @@ router.post('/posts', optionalAuthenticateToken, async (req, res) => {
 
   let userRole = isGuest ? 'guest' : 'registered';
   let isAdmin = false;
+  let finalStatus = 'pending';
   // SONAR-AUTO-FIX (javascript:S1854): original:   let finalStatus = 'pending';
   // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1854): original:   let finalStatus = 'pending'; // ПО УМОЛЧАНИЮ ВСЕГДА PENDING!
 
