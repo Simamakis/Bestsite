@@ -1,6 +1,7 @@
 // backend/routes/posts.js
+// backend/routes/posts.js
 import express from 'express';
-// SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: import { authenticateToken } from '../middleware/auth.js';
+// SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: import { authenticateToken } from '../middleware/auth.js';
 import { optionalAuthenticateToken } from '../middleware/optionalAuth.js';
 import pool from '../../db.js';
 
@@ -320,12 +321,12 @@ router.post('/posts', optionalAuthenticateToken, async (req, res) => {
   const isGuest = !author_id;
 
   console.log('🔍 НАЧАЛО ПРОВЕРКИ РОЛИ И СТАТУСА');
-  console.log(`   Пользователь из токена: ${isGuest ? 'ГОСТЬ (нет токена или невалидный)' : author_id}`);
+  // SONAR-AUTO-FIX (javascript:S1854): original:   console.log(`   Пользователь из токена: ${isGuest ? 'ГОСТЬ (нет токена или невалидный)' : author_id}`);
   console.log(`   Токен в заголовке: ${req.headers['authorization'] ? 'есть' : 'нет'}`);
 
   let userRole = isGuest ? 'guest' : 'registered';
   let isAdmin = false;
-  let finalStatus = 'pending';
+  // SONAR-AUTO-FIX (javascript:S1854): original:   let finalStatus = 'pending';
   // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1854): original:   let finalStatus = 'pending'; // ПО УМОЛЧАНИЮ ВСЕГДА PENDING!
 
   if (!isGuest && author_id) {
