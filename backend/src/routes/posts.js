@@ -1,7 +1,5 @@
 // backend/routes/posts.js
-// backend/routes/posts.js
 import express from 'express';
-// SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: // SONAR-AUTO-FIX (javascript:S1128): original: import { authenticateToken } from '../middleware/auth.js';
 import { optionalAuthenticateToken } from '../middleware/optionalAuth.js';
 import pool from '../../db.js';
 
