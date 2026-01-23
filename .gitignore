@@ -63,4 +63,4 @@ __pycache__/
 *.dylib
 
 # Документация
-docs/_build/
+docs/_build/# Explicit ignore for tracked env file\nbackend/scripts/wayatom-parser/config.env
