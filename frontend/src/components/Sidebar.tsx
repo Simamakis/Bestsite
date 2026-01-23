@@ -129,16 +129,27 @@ const Sidebar: React.FC = () => {
       
       preloadRoute(leftRoute);
       
-      // ВАЖНО: Сначала устанавливаем store СИНХРОННО, потом навигация
-      // Это гарантирует, что store обновится ДО того, как MainLayout синхронизация сработает
-      store.setLeftContent(item.id as ContentType);
-      if (!store.rightContent) {
-        store.setRightContent('posts');
-      }
+      // Проверяем, является ли текущая левая панель той же самой
+      const isCurrentlyActive = store.leftContent === item.id;
       
-      // Затем навигация - MainLayout синхронизация увидит уже правильный store
-      if (location.pathname !== leftRoute) {
-        navigate(leftRoute);
+      if (isCurrentlyActive) {
+        // ЗАКРЫВАЕМ левую панель - переключаем на полноэкранный режим правой панели
+        store.setLeftContent(null);
+        // Переходим на главную страницу или посты
+        if (store.rightContent === 'posts' || !store.rightContent) {
+          navigate('/');
+        }
+      } else {
+        // ОТКРЫВАЕМ левую панель
+        store.setLeftContent(item.id as ContentType);
+        if (!store.rightContent) {
+          store.setRightContent('posts');
+        }
+        
+        // Навигация на соответствующий маршрут
+        if (location.pathname !== leftRoute) {
+          navigate(leftRoute);
+        }
       }
       
       setIsExpanded(false);
@@ -150,10 +161,24 @@ const Sidebar: React.FC = () => {
         preloadRoute('/posts');
       }
       
-      store.toggleRightPanel(item.id as ContentType);
+      // Проверяем, закрываем ли мы панель (она уже активна)
+      const isCurrentlyActive = store.rightContent === item.id;
       
-      if (item.id === 'posts' && location.pathname !== '/' && location.pathname !== '/posts') {
-        navigate('/posts');
+      if (isCurrentlyActive) {
+        // Закрываем правую панель
+        store.setRightContent(null);
+        // Если есть левая панель (карта/планировщик), она останется на полный экран
+        // Если нет левой панели, открываем посты
+        if (!store.leftContent) {
+          store.setRightContent('posts');
+        }
+      } else {
+        // Открываем правую панель
+        store.setRightContent(item.id as ContentType);
+        
+        if (item.id === 'posts' && location.pathname !== '/' && location.pathname !== '/posts') {
+          navigate('/posts');
+        }
       }
       
       setIsExpanded(false);

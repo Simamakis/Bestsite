@@ -81,22 +81,31 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     const store = useContentStore.getState();
     
     // Если путь указывает на карту или планировщик - открываем соответствующую панель
+    // НО НЕ трогаем rightContent если она уже установлена через Sidebar
     if (location.pathname === '/map') {
-      // ВАЖНО: Всегда устанавливаем, даже если уже 'map', чтобы гарантировать синхронизацию
-      store.setLeftContent('map');
-      if (!store.rightContent) {
-        store.setRightContent('posts');
+      // Если leftContent уже 'map' - не трогаем (установлено из Sidebar)
+      if (store.leftContent !== 'map') {
+        store.setLeftContent('map');
+        // Открываем посты только при первом переходе на карту
+        if (store.rightContent === null) {
+          store.setRightContent('posts');
+        }
       }
     } else if (location.pathname === '/planner') {
-      // ВАЖНО: Всегда устанавливаем, даже если уже 'planner', чтобы гарантировать синхронизацию
-      store.setLeftContent('planner');
-      if (!store.rightContent) {
-        store.setRightContent('posts');
+      // Если leftContent уже 'planner' - не трогаем (установлено из Sidebar)
+      if (store.leftContent !== 'planner') {
+        store.setLeftContent('planner');
+        // Открываем посты только при первом переходе на планировщик
+        if (store.rightContent === null) {
+          store.setRightContent('posts');
+        }
       }
     } else if (location.pathname === '/calendar') {
-      store.setLeftContent('calendar');
-      if (!store.rightContent) {
-        store.setRightContent('posts');
+      if (store.leftContent !== 'calendar') {
+        store.setLeftContent('calendar');
+        if (store.rightContent === null) {
+          store.setRightContent('posts');
+        }
       }
     } else if (location.pathname === '/' || location.pathname === '/posts') {
       // Главная страница или посты - открываем только посты (без карты)

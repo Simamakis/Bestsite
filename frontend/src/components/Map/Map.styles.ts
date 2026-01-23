@@ -15,6 +15,8 @@ export const MapContainer = styled.div`
   background: transparent !important;
   z-index: 0; /* Панели должны располагаться выше */
   will-change: transform; /* Оптимизация для анимаций */
+  /* Карта должна получать события мыши */
+  pointer-events: auto;
 `;
 
 export const MapWrapper = styled.div.attrs(() => ({

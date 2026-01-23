@@ -1,5 +1,5 @@
 // Общие типы и интерфейс для адаптеров карт
-export type MapContext = 'osm' | 'planner' | 'posts' | 'offline';
+export type MapContext = 'osm' | 'planner' | 'offline';
 
 export type GeoPoint = {
   lat: number;
@@ -63,6 +63,12 @@ export interface CalendarEvent {
 
 export type FavoriteItem = any;
 
+export type DraftPost = any;
+export type DraftMarker = any;
+export type DraftRoute = any;
+export type DraftEvent = any;
+
+
 export interface MapMarker {
   id?: string;
   lat: number;
@@ -110,10 +116,6 @@ export interface MapActionButton {
 
 export type DateRange = { from: Date; to: Date };
 
-export type DraftPost = any;
-export type DraftMarker = any;
-export type DraftRoute = any;
-export type DraftEvent = any;
 
 export interface MapFacadeDependencies {
   accessControlService: { isPremium: () => boolean };
@@ -129,7 +131,7 @@ export interface MapFacadeDependencies {
   notificationService?: { notify?: (opts: { type?: string; title?: string; message?: string }) => void };
   userService?: { getCurrentUser?: () => { id?: string } };
   offlineContentQueue: { saveDraft?: (type: string, draft: any) => Promise<void>; syncPosts?: () => Promise<void>; getDrafts?: (type?: string) => Promise<any[]>; syncAll?: () => Promise<void> };
-  moderationService: { submitPost?: (d: DraftPost) => Promise<void> };
+  moderationService: { submitPost?: (d: any) => Promise<void> };
   eventsStore: { getEvents?: (range: DateRange) => Promise<CalendarEvent[]> };
   gamificationFacade: { recordAction?: (action: string, meta?: any) => Promise<void>; isActionRateLimited?: (action: string) => boolean };
   activityService: { recordActivity?: (a: any) => void };
@@ -140,6 +142,9 @@ export interface IMapRenderer {
   init(containerId: string, config?: MapConfig): Promise<void>;
   renderMarkers(markers: UnifiedMarker[]): void;
   renderRoute(route: PersistedRoute): void;
+  // optional remove helpers used by facade
+  removeMarker?: (id: string) => void;
+  removeRoute?: (id: string) => void;
   setView(center: GeoPoint, zoom: number): void;
   // clear может быть опциональным — некоторые рендереры не реализуют его
   clear?: () => void;

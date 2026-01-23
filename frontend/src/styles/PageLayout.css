@@ -898,6 +898,12 @@
 
 .page-container.map-mode .page-main-area {
   height: 100%;
+  /* Пропускаем клики к карте */
+  pointer-events: none;
+}
+
+.page-container.map-mode .page-content-wrapper {
+  pointer-events: none;
 }
 
 .page-container.map-mode .page-main-panel {
@@ -908,6 +914,13 @@
   border: none;
   padding: 0;
   margin: 0;
+  /* Пропускаем клики сквозь панель к карте Leaflet */
+  pointer-events: none;
+}
+
+/* Интерактивные элементы внутри map-mode должны получать события */
+.page-container.map-mode .page-main-panel > * {
+  pointer-events: auto;
 }
 
 /* Для чата - стандартные ограничения */
@@ -954,6 +967,13 @@
   width: 100% !important;
   height: 100% !important;
   position: relative !important;
+  /* Пропускаем клики к карте планировщика */
+  pointer-events: none;
+}
+
+/* Интерактивные элементы внутри planner-mode должны получать события */
+.page-container.planner-mode .page-main-panel > * {
+  pointer-events: auto;
 }
 
 /* ===== СПЕЦИАЛЬНЫЙ РЕЖИМ ДЛЯ BLOGPAGE ===== */

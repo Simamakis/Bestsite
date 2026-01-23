@@ -2,5 +2,5 @@ projectKey=best_site
 serverUrl=http://localhost:9000
 serverVersion=9.9.4.87374
 dashboardUrl=http://localhost:9000/dashboard?id=best_site
-ceTaskId=AZu4szM0C-3SO28twkaN
-ceTaskUrl=http://localhost:9000/api/ce/task?id=AZu4szM0C-3SO28twkaN
+ceTaskId=AZu6nMTPYK7ZM7JDqrNj
+ceTaskUrl=http://localhost:9000/api/ce/task?id=AZu6nMTPYK7ZM7JDqrNj

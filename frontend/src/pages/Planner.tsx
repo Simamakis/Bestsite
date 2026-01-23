@@ -27,6 +27,7 @@ import { getregioncity } from '../stores/regionCities';
 import { useEventsStore } from '../stores/eventsStore';
 import { MockEvent } from '../components/TravelCalendar/mockEvents';
 import { useLayoutState } from '../contexts/LayoutContext';
+import { useContentStore } from '../stores/contentStore';
 import { projectManager } from '../services/projectManager';
 import { useRussiaRestrictions } from '../hooks/useRussiaRestrictions';
 import { getCategoryById } from '../components/TravelCalendar/TravelCalendar';
@@ -189,10 +190,10 @@ const Planner: React.FC<PlannerProps> = function Planner() {
     });
   }, [user?.id, loadPendingRoutes]);
   // Получаем состояние layout для проверки двухоконного режима
-  const layoutContext = useLayoutState();
-  const { leftContent, rightContent } = layoutContext || { leftContent: null, rightContent: null };
+  // ВАЖНО: используем store напрямую для реактивности
+  const rightContentFromStore = useContentStore((state) => state.rightContent);
   // Двухоконный режим - когда есть посты справа
-  const isTwoPanelMode = rightContent !== null;
+  const isTwoPanelMode = rightContentFromStore !== null;
   const handleFacadeMapReady = useCallback(() => setIsMapReady(true), []);
 
   // Управление margin карты при двухоконном режиме
@@ -959,6 +960,69 @@ const buildAndSetRoute = useCallback(async (points: any[]): Promise<Route | null
 
             {/* Основной контент */}
             <div className="h-full relative flex flex-col" style={{ width: '100%', height: '100%' }}>
+              {/* Стеклянный блок с инструментами: RegionSelector + Запрещенные зоны
+                  ВАЖНО: Вынесен на верхний уровень чтобы выпадающий список не обрезался
+                  Стиль: тёмное матовое стекло */}
+              <div 
+                className="absolute flex items-center gap-3"
+                style={{
+                  // Отступ сверху - больше в двухоконном режиме
+                  top: isTwoPanelMode ? '80px' : '16px',
+                  // В двухоконном режиме центр активной зоны карты = 25% от левого края
+                  // В одноэкранном режиме - по центру (50%)
+                  left: isTwoPanelMode ? '25%' : '50%',
+                  transform: 'translateX(-50%)',
+                  // Тёмное матовое стекло
+                  background: 'rgba(30, 30, 35, 0.6)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: '16px',
+                  padding: '8px 16px',
+                  boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  transition: 'left 0.3s ease-in-out, top 0.3s ease-in-out',
+                  zIndex: 9999,
+                  // Включаем события мыши для этого блока
+                  pointerEvents: 'auto'
+                }}
+              >
+                {/* Селектор регионов */}
+                <RegionSelector />
+                
+                {/* Переключатель запрещенных зон - тёмный стиль */}
+                <button
+                  onClick={() => setShowZonesLayer(!showZonesLayer)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200"
+                  style={{
+                    background: showZonesLayer ? 'rgba(76, 201, 240, 0.3)' : 'rgba(255, 255, 255, 0.1)',
+                    border: `1px solid ${showZonesLayer ? 'rgba(76, 201, 240, 0.5)' : 'rgba(255, 255, 255, 0.15)'}`,
+                    color: showZonesLayer ? '#4cc9f0' : 'rgba(255, 255, 255, 0.9)'
+                  }}
+                  title={showZonesLayer ? 'Скрыть запрещённые зоны' : 'Показать запрещённые зоны'}
+                >
+                  <FaRoute className="w-4 h-4" />
+                  <span className="text-sm font-medium whitespace-nowrap">
+                    {showZonesLayer ? 'Зоны' : 'Зоны'}
+                  </span>
+                </button>
+              </div>
+              
+              {/* Кнопки действий планировщика - в двухоконном режиме рендерим ВНЕ map-area чтобы избежать overflow: hidden */}
+              {isTwoPanelMode && (
+                <PlannerActionButtons
+                  onSettingsClick={() => setSettingsOpen(true)}
+                  onFavoritesClick={() => setFavoritesOpen(true)}
+                  favoritesCount={(favorites as any)?.favoritePlaces?.length || 0}
+                  onLayersClick={() => setShowZonesLayer(!showZonesLayer)}
+                  showZonesLayer={showZonesLayer}
+                  onClearMapClick={handleClearAllClickMarkers}
+                  onSaveRouteClick={() => openTitleModalAndSuggest()}
+                  markersCount={facadeMarkers.length}
+                  hasMarkersOrRoutes={facadeMarkers.length > 0 || facadeRoutes.length > 0}
+                  isTwoPanelMode={true}
+                />
+              )}
+              
               <div className="map-content-container flex-1 flex flex-col min-h-0" style={{ width: '100%', height: '100%' }}>
               {/* Область карты */}
                 <div className="map-area flex-1 min-h-0" style={{ width: '100%', height: '100%', position: 'relative' }}>
@@ -973,60 +1037,21 @@ const buildAndSetRoute = useCallback(async (points: any[]): Promise<Route | null
                       </div>
                     )}
                     
-                    {/* Стеклянный блок с инструментами: RegionSelector + Запрещенные зоны
-                        В двухоконном режиме - в центре левой половины экрана (25% от левого края)
-                        В одноэкранном режиме - по центру экрана */}
-                    <div 
-                      className="absolute top-4 z-[9999] flex items-center gap-3"
-                      style={{
-                        // В двухоконном режиме центр активной зоны карты = 25% от левого края
-                        // В одноэкранном режиме - по центру (50%)
-                        left: isTwoPanelMode ? '25%' : '50%',
-                        transform: 'translateX(-50%)',
-                        background: 'rgba(255, 255, 255, 0.85)',
-                        backdropFilter: 'blur(10px) saturate(180%)',
-                        WebkitBackdropFilter: 'blur(10px) saturate(180%)',
-                        borderRadius: '16px',
-                        padding: '8px 16px',
-                        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)',
-                        border: '1px solid rgba(255, 255, 255, 0.3)',
-                        transition: 'left 0.3s ease-in-out'
-                      }}
-                    >
-                      {/* Селектор регионов */}
-                      <RegionSelector />
-                      
-                      {/* Переключатель запрещенных зон */}
-                      <button
-                        onClick={() => setShowZonesLayer(!showZonesLayer)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200"
-                        style={{
-                          background: showZonesLayer ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255, 255, 255, 0.5)',
-                          border: `1px solid ${showZonesLayer ? 'rgba(59, 130, 246, 0.4)' : 'rgba(0, 0, 0, 0.1)'}`,
-                          color: showZonesLayer ? '#1e40af' : '#374151'
-                        }}
-                        title={showZonesLayer ? 'Скрыть запрещённые зоны' : 'Показать запрещённые зоны'}
-                      >
-                        <FaRoute className="w-4 h-4" />
-                        <span className="text-sm font-medium whitespace-nowrap">
-                          {showZonesLayer ? 'Зоны' : 'Зоны'}
-                        </span>
-                      </button>
-                    </div>
-                    
-                    {/* Стеклянная колонка кнопок действий */}
-                    <PlannerActionButtons
-                      onSettingsClick={() => setSettingsOpen(true)}
-                      onFavoritesClick={() => setFavoritesOpen(true)}
-                      favoritesCount={(favorites as any)?.favoritePlaces?.length || 0}
-                      onLayersClick={() => setShowZonesLayer(!showZonesLayer)}
-                      showZonesLayer={showZonesLayer}
-                      onClearMapClick={handleClearAllClickMarkers}
-                      onSaveRouteClick={() => openTitleModalAndSuggest()}
-                      markersCount={facadeMarkers.length}
-                      hasMarkersOrRoutes={facadeMarkers.length > 0 || facadeRoutes.length > 0}
-                      isTwoPanelMode={isTwoPanelMode}
-                    />
+                    {/* Кнопки действий - в однооконном режиме внутри map-area */}
+                    {!isTwoPanelMode && (
+                      <PlannerActionButtons
+                        onSettingsClick={() => setSettingsOpen(true)}
+                        onFavoritesClick={() => setFavoritesOpen(true)}
+                        favoritesCount={(favorites as any)?.favoritePlaces?.length || 0}
+                        onLayersClick={() => setShowZonesLayer(!showZonesLayer)}
+                        showZonesLayer={showZonesLayer}
+                        onClearMapClick={handleClearAllClickMarkers}
+                        onSaveRouteClick={() => openTitleModalAndSuggest()}
+                        markersCount={facadeMarkers.length}
+                        hasMarkersOrRoutes={facadeMarkers.length > 0 || facadeRoutes.length > 0}
+                        isTwoPanelMode={false}
+                      />
+                    )}
                     
                   {/* Карта: единая инициализация через projectManager */}
                   <div id="planner-map-container" style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />

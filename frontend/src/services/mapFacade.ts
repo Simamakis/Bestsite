@@ -24,7 +24,6 @@ import type {
 // Адаптеры карт
 import { OSMMapRenderer } from './map_facade/adapters/OSMMapRenderer';
 import { YandexPlannerRenderer } from './map_facade/adapters/YandexPlannerRenderer';
-import { MarbleGLRenderer } from './map_facade/adapters/MarbleGLRenderer';
 import { OfflineOSMRenderer } from './map_facade/adapters/OfflineOSMRenderer';
 
 // Утилиты маркеров
@@ -34,9 +33,12 @@ let getCategoryByKey: (key: string | undefined) => { id: string; color?: string;
 try {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const mc = require('../../constants/markerCategories');
-  if (mc && mc.getCategoryByKey) getCategoryByKey = mc.getCategoryByKey;
+  if (mc?.getCategoryByKey) getCategoryByKey = mc.getCategoryByKey;
 } catch (e) {
-  // fallback already defined
+  // fallback already defined, log only if not a module-not-found error
+  if (e instanceof Error && !e.message.includes('MODULE_NOT_FOUND')) {
+    console.warn('[mapFacade] Failed to load markerCategories:', e.message);
+  }
 }
 
 export class MapContextFacade {
@@ -53,8 +55,8 @@ export class MapContextFacade {
   private trackingActive = false;
   private trackingPoints: GeoPoint[] = [];
   private trackingStartTime: Date | null = null;
-  private trackingPaused = false;
-  private trackingPausedTime = 0;
+  private readonly trackingPaused = false; // unused here but kept for API compatibility
+  private readonly trackingPausedTime = 0;
   private geoLocationWatchId: number | null = null;
 
   // Зависимости (DI)
@@ -111,9 +113,6 @@ export class MapContextFacade {
         break;
       case 'planner':
         this.currentRenderer = new YandexPlannerRenderer();
-        break;
-      case 'posts':
-        this.currentRenderer = new MarbleGLRenderer();
         break;
       case 'offline':
         if (this.isOfflineCapable()) {
@@ -189,27 +188,119 @@ export class MapContextFacade {
     if (!this.deps.accessControlService.isPremium()) {
       throw new Error('GPS tracking is premium-only');
     }
+    if (this.trackingActive) return;
+
     this.trackingActive = true;
     this.trackingPoints = [];
     this.trackingStartTime = new Date();
-    // Здесь — navigator.geolocation.watchPosition → сохранять в this.trackingPoints
+
+    if (!('geolocation' in navigator)) {
+      throw new Error('Geolocation API not available');
+    }
+
+    this.geoLocationWatchId = navigator.geolocation.watchPosition(
+      (pos) => this.handlePosition(pos),
+      (err) => this.deps.notificationService?.notify?.({ type: 'error', title: 'GPS error', message: err.message }),
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+    );
   }
 
   async stopTracking(): Promise<TrackedRoute> {
+    if (!this.trackingActive && this.geoLocationWatchId == null) {
+      throw new Error('Tracking is not active');
+    }
+
     this.trackingActive = false;
+    if (this.geoLocationWatchId != null) {
+      navigator.geolocation.clearWatch(this.geoLocationWatchId);
+      this.geoLocationWatchId = null;
+    }
+
     const now = new Date();
-    const duration = this.trackingStartTime ? now.getTime() - this.trackingStartTime.getTime() : 0;
+    const duration = this.trackingStartTime ? now.getTime() - this.trackingStartTime.getTime() - this.trackingPausedTime : 0;
+
+    const distance = this.calculateDistance(this.trackingPoints);
+    const bbox = this.calculateBBox(this.trackingPoints);
 
     const track: TrackedRoute = {
       id: crypto.randomUUID(),
       points: [...this.trackingPoints],
       startTime: this.trackingStartTime!,
       endTime: now,
-      distance: 0, // рассчитывается позже
+      distance,
       duration,
-      metadata: { recordingMode: 'foot', accuracy: 10 },
+      metadata: { recordingMode: 'foot', accuracy: this.estimateAccuracy(this.trackingPoints) },
+      bbox,
     };
+
+    try {
+      await this.deps.offlineContentQueue.saveDraft?.('route', { id: track.id, track, isTracked: true });
+    } catch (saveError) {
+      console.error('[mapFacade] Failed to save draft route, falling back to storage:', saveError instanceof Error ? saveError.message : String(saveError));
+      if (this.deps.storageService.saveRoute) { try { this.deps.storageService.saveRoute(track as any); } catch (err) { console.debug('[mapFacade] storageService.saveRoute fallback failed:', err); } }
+    }
+
     return track;
+  }
+
+  private handlePosition(pos: GeolocationPosition): void {
+    if (!this.trackingActive) return;
+    const coords = pos.coords;
+    if (coords.accuracy && coords.accuracy > 50) return;
+
+    const point: GeoPoint = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy } as any;
+
+    const last = this.trackingPoints.at(-1);
+    if (last) {
+      const d = this.haversineDistance([last.lat, last.lon], [point.lat, point.lon]);
+      if (d < 5) return;
+    }
+
+    this.trackingPoints.push(point);
+  }
+
+  private haversineDistance(a: [number, number], b: [number, number]): number {
+    const toRad = (v: number) => (v * Math.PI) / 180;
+    const R = 6371000; // meters
+    const dLat = toRad(b[0] - a[0]);
+    const dLon = toRad(b[1] - a[1]);
+    const lat1 = toRad(a[0]);
+    const lat2 = toRad(b[0]);
+    const sinDLat = Math.sin(dLat / 2);
+    const sinDLon = Math.sin(dLon / 2);
+    const aa = sinDLat * sinDLat + Math.cos(lat1) * Math.cos(lat2) * sinDLon * sinDLon;
+    const c = 2 * Math.atan2(Math.sqrt(aa), Math.sqrt(1 - aa));
+    return R * c;
+  }
+
+  private calculateDistance(points: GeoPoint[]): number {
+    if (!points?.length || points.length < 2) return 0;
+    let sum = 0;
+    for (let i = 1; i < points.length; i++) {
+      const a: [number, number] = [points[i - 1].lat, points[i - 1].lon];
+      const b: [number, number] = [points[i].lat, points[i].lon];
+      sum += this.haversineDistance(a, b);
+    }
+    return sum;
+  }
+
+  private calculateBBox(points: GeoPoint[]) {
+    if (!points || points.length === 0) return null;
+    let minLat = Infinity, minLon = Infinity, maxLat = -Infinity, maxLon = -Infinity;
+    for (const p of points) {
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lon < minLon) minLon = p.lon;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lon > maxLon) maxLon = p.lon;
+    }
+    return { south: minLat, west: minLon, north: maxLat, east: maxLon };
+  }
+
+  private estimateAccuracy(points: GeoPoint[]): number {
+    if (!points || !points.length) return 0;
+    const acc = points.map((p) => (p as any).accuracy || 0).filter(Boolean);
+    if (!acc.length) return 0;
+    return Math.round(acc.reduce((a, b) => a + b, 0) / acc.length);
   }
 
   exportTrack(track: TrackedRoute, format: 'gpx' | 'kml' | 'geojson'): Blob {
@@ -258,7 +349,11 @@ export class MapContextFacade {
   }
 
   removeMarker(id: string): void {
-    // TODO: реализовать при необходимости
+    try {
+      this.currentRenderer?.removeMarker?.(id);
+    } catch (error_) {
+      console.debug('[mapFacade] removeMarker failed:', error_);
+    }
   }
 
   drawRoute(route: Route): void {
@@ -274,7 +369,11 @@ export class MapContextFacade {
   }
 
   removeRoute(id: string): void {
-    // TODO
+    try {
+      this.currentRenderer?.removeRoute?.(id);
+    } catch (error_) {
+      console.debug('[mapFacade] removeRoute failed:', error_);
+    }
   }
 
   clear(): void {
@@ -282,31 +381,50 @@ export class MapContextFacade {
   }
 
   getBounds(): Bounds | null {
-    return null; // заглушка
+    try {
+      return (this.currentRenderer as any)?.getBounds?.() ?? null;
+    } catch (error_) {
+      console.debug('[mapFacade] getBounds failed:', error_);
+      return null;
+    }
   }
 
   getCenter(): [number, number] | null {
-    return null; // заглушка
+    try {
+      return (this.currentRenderer as any)?.getCenter?.() ?? null;
+    } catch (error_) {
+      console.debug('[mapFacade] getCenter failed:', error_);
+      return null;
+    }
   }
 
   onClick(handler: (latLng: [number, number]) => void): void {
-    // Пробрасывается в рендерер, если поддерживается
+    try {
+      const r = this.currentRenderer as any;
+      if (r?.onClick) r.onClick(handler);
+    } catch (error_) { console.debug('[mapFacade] onClick failed:', error_); }
   }
 
   onRouteStats(handler: (stats: RouteStats) => void): void {
-    // Используется только в YandexPlannerRenderer
+    try {
+      const r = this.currentRenderer as any;
+      if (r?.onRouteStats) r.onRouteStats(handler);
+    } catch (error_) { console.debug('[mapFacade] onRouteStats failed:', error_); }
   }
 
   onRouteGeometry(handler: (coords: Array<[number, number]>) => void): void {
-    // Используется только в YandexPlannerRenderer
+    try {
+      const r = this.currentRenderer as any;
+      if (r?.onRouteGeometry) r.onRouteGeometry(handler);
+    } catch (error_) { console.debug('[mapFacade] onRouteGeometry failed:', error_); }
   }
 
   fitBounds(bounds: Bounds, padding = 24): void {
-    // заглушка
+    try { (this.currentRenderer as any)?.fitBounds?.(bounds, padding); } catch (error_) { console.debug('[mapFacade] fitBounds failed:', error_); }
   }
 
   limitBounds(bounds: Bounds): void {
-    // заглушка
+    try { (this.currentRenderer as any)?.limitBounds?.(bounds); } catch (error_) { console.debug('[mapFacade] limitBounds failed:', error_); }
   }
 
   // === Интеграции ===

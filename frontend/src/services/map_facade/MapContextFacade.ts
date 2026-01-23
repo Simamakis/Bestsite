@@ -7,24 +7,17 @@ import type {
   PersistedRoute,
   TrackedRoute,
   CalendarEvent,
-  FavoriteItem,
   MapMarker,
   Route,
-  RouteStats,
   Bounds,
   MapAnalyticsEvent,
   MapActionButton,
-  DraftPost,
-  DraftMarker,
-  DraftRoute,
-  DraftEvent,
   DateRange,
 } from './IMapRenderer';
 
 // Адаптеры карт (каноничные расположения)
 import { OSMMapRenderer } from './adapters/OSMMapRenderer';
 import { YandexPlannerRenderer } from './adapters/YandexPlannerRenderer';
-import { MarbleGLRenderer } from './adapters/MarbleGLRenderer';
 import { OfflineOSMRenderer } from './adapters/OfflineOSMRenderer';
 
 // Попытка импортировать утилиту категорий — если модуль недоступен при сборке,
@@ -33,18 +26,20 @@ let getCategoryByKey: (key: string | undefined) => { id: string; color?: string;
 try {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const mc = require('../../constants/markerCategories');
-  if (mc && mc.getCategoryByKey) getCategoryByKey = mc.getCategoryByKey;
+  if (mc?.getCategoryByKey) getCategoryByKey = mc.getCategoryByKey;
 } catch (e) {
-  // fallback already defined
+  console.warn('[MapContextFacade] Failed to load markerCategories:', (e instanceof Error) ? e.message : String(e));
 }
+
+const objectHasOwn = (obj: any, prop: PropertyKey) => (Object as any).hasOwn ? (Object as any).hasOwn(obj, prop) : Object.getOwnPropertyDescriptor(obj, prop) !== undefined;
 
 export class MapContextFacade {
   private activeContext: MapContext = 'osm';
   private isOnline = true;
   private currentRenderer: IMapRenderer | null = null;
   // Event handler registries
-  private clickHandlers: Array<(latLng: [number, number]) => void> = [];
-  private routeGeometryHandlers: Array<(coords: Array<[number, number]>) => void> = [];
+  private readonly clickHandlers: Array<(latLng: [number, number]) => void> = [];
+  private readonly routeGeometryHandlers: Array<(coords: Array<[number, number]>) => void> = [];
 
   private splitScreenState = {
     left: 'osm' as MapContext | 'calendar',
@@ -55,14 +50,15 @@ export class MapContextFacade {
   private trackingActive = false;
   private trackingPoints: GeoPoint[] = [];
   private trackingStartTime: Date | null = null;
-  private trackingPaused = false;
-  private trackingPausedTime = 0;
+  private trackingPaused = false; // Переменное свойство (используется в MapContextFacade.startTracking)
+  private readonly trackingPausedTime = 0;
   private geoLocationWatchId: number | null = null;
 
   // Зависимости (DI)
   private readonly deps: MapFacadeDependencies;
   // Буфер для внешних меток, пока рендерер не инициализирован
   private pendingExternalMarkers: any[] = [];
+  private readonly isInitializing = false;
 
   constructor(dependencies: MapFacadeDependencies) {
     this.deps = dependencies;
@@ -70,7 +66,7 @@ export class MapContextFacade {
     try {
       (this as any).INTERNAL = (this as any).INTERNAL || {};
       const internalObj = (this as any).INTERNAL;
-      if (!Object.prototype.hasOwnProperty.call(internalObj, 'externalMarkers')) {
+      if (!objectHasOwn(internalObj, 'externalMarkers')) {
         let _externalMarkers: any = internalObj.externalMarkers;
         Object.defineProperty(internalObj, 'externalMarkers', {
           configurable: true,
@@ -81,16 +77,16 @@ export class MapContextFacade {
             try {
               const toUnified = (m: any) => ({ id: m.id || crypto.randomUUID(), coordinates: { lat: m.lat ?? m.latitude, lon: m.lon ?? m.longitude }, title: m.title || m.name });
               const arr = Array.isArray(val) ? val.map(toUnified) : [];
-              if (this.currentRenderer && this.currentRenderer.renderMarkers) {
+              if (this.currentRenderer?.renderMarkers) {
                 this.currentRenderer.renderMarkers(arr);
               } else {
                 this.pendingExternalMarkers = arr;
               }
-            } catch (e) { /* ignore */ }
+            } catch (err) { console.debug('[MapContextFacade] Failed processing externalMarkers set:', err); }
           }
         });
       }
-    } catch (e) { /* ignore */ }
+    } catch (error_) { console.debug('[MapContextFacade] Ignored error during constructor setup:', error_); }
 
     this.switchToRenderer(this.activeContext);
   }
@@ -124,57 +120,59 @@ export class MapContextFacade {
   private switchToRenderer(context: MapContext): void {
     this.currentRenderer?.destroy();
 
-    if (!this.isOnline && context === 'offline') {
-      if (this.isOfflineCapable()) {
-        this.currentRenderer = new OfflineOSMRenderer();
-      }
+    if (!this.isOnline) {
+      this.switchToOfflineRenderer(context);
       return;
     }
 
-    if (!this.isOnline) return;
+    this.switchToOnlineRenderer(context);
+    this.bindRendererEventHandlers();
+  }
 
-    switch (context) {
-      case 'osm':
-        this.currentRenderer = new OSMMapRenderer();
-        break;
-      case 'planner':
-        this.currentRenderer = new YandexPlannerRenderer();
-        break;
-      case 'posts':
-        this.currentRenderer = new MarbleGLRenderer();
-        break;
-      case 'offline':
-        if (this.isOfflineCapable()) {
-          this.currentRenderer = new OfflineOSMRenderer();
-        }
-        break;
-      default:
-        this.currentRenderer = null;
+  private switchToOfflineRenderer(context: MapContext): void {
+    if (context === 'offline' && this.isOfflineCapable()) {
+      this.currentRenderer = new OfflineOSMRenderer();
     }
+  }
 
-    // If renderer provides event hooks, bind existing handlers
+  private switchToOnlineRenderer(context: MapContext): void {
+    const rendererMap: Record<MapContext, any> = {
+      'osm': OSMMapRenderer,
+      'planner': YandexPlannerRenderer,
+      'offline': this.isOfflineCapable() ? OfflineOSMRenderer : null,
+    };
+
+    const RendererClass = rendererMap[context];
+    if (RendererClass) {
+      this.currentRenderer = new RendererClass();
+    } else {
+      this.currentRenderer = null;
+    }
+  }
+
+  private bindRendererEventHandlers(): void {
     try {
-      if (this.currentRenderer) {
-        const r = this.currentRenderer as any;
-        if (r.onClick && this.clickHandlers.length > 0) {
-          // bind a forwarder so renderer events call facade handlers
-          r.onClick((coords: [number, number]) => {
-            this.clickHandlers.forEach(h => {
-              try { h(coords); } catch (e) { /* ignore */ }
-            });
-          });
-        }
+      if (!this.currentRenderer) return;
 
-        if (r.onRouteGeometry && this.routeGeometryHandlers.length > 0) {
-          r.onRouteGeometry((coords: Array<[number, number]>) => {
-            this.routeGeometryHandlers.forEach(h => {
-              try { h(coords); } catch (e) { /* ignore */ }
-            });
+      const r = this.currentRenderer as any;
+
+      if (r.onClick && this.clickHandlers.length > 0) {
+        r.onClick((coords: [number, number]) => {
+          this.clickHandlers.forEach(h => {
+            try { h(coords); } catch (error_) { console.debug('[MapContextFacade] click handler error:', error_); }
           });
-        }
+        });
       }
-    } catch (e) {
-      // ignore binding errors
+
+      if (r.onRouteGeometry && this.routeGeometryHandlers.length > 0) {
+        r.onRouteGeometry((coords: Array<[number, number]>) => {
+          this.routeGeometryHandlers.forEach(h => {
+            try { h(coords); } catch (error_) { console.debug('[MapContextFacade] routeGeometry handler error:', error_); }
+          });
+        });
+      }
+    } catch (error_) {
+      console.debug('[MapContextFacade] Ignored binding error:', error_);
     }
   }
 
@@ -183,7 +181,7 @@ export class MapContextFacade {
     this.trackMapEvent({ action: 'favorite_added', context: this.activeContext, coordinates: (item as any).coordinates });
   }
 
-  getFavorites(): FavoriteItem[] {
+  getFavorites(): any[] {
     return this.deps.storageService.getFavorites?.() ?? [];
   }
 
@@ -191,7 +189,7 @@ export class MapContextFacade {
     this.deps.storageService.removeFromFavorites?.(itemId);
   }
 
-  async createPost(draft: DraftPost): Promise<void> {
+  async createPost(draft: any): Promise<void> {
     if (!this.isOnline) {
       await this.deps.offlineContentQueue.saveDraft?.('post', draft);
       return;
@@ -255,7 +253,7 @@ export class MapContextFacade {
 
   async stopTracking(): Promise<TrackedRoute> {
     if (!this.trackingActive && this.geoLocationWatchId == null) {
-      return Promise.reject(new Error('Tracking is not active'));
+      throw new Error('Tracking is not active');
     }
 
     this.trackingActive = false;
@@ -285,22 +283,12 @@ export class MapContextFacade {
     try {
       await this.deps.offlineContentQueue.saveDraft?.('route', { id: track.id, track, isTracked: true });
       // notify
-      this.deps.notificationService?.notify?.({ type: 'info', title: 'Трек сохранён', message: `Дистанция ${ (distance/1000).toFixed(2) } км` });
+      this.deps.notificationService?.notify?.({ type: 'info', title: 'Трек сохранён', message: `Дистанция ${(distance / 1000).toFixed(2)} км` });
       // Gamification: award XP using helper
-      try {
-        const userId = this.deps.userService?.getCurrentUser?.()?.id;
-        // lazy import helper to avoid circular deps
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const { addXPForTrack } = require('../../utils/gamificationHelper');
-        if (addXPForTrack && userId) {
-          await addXPForTrack(track.id, { distance, isTracked: true, userId });
-        }
-      } catch (e) {
-        // ignore gamification errors
-      }
-    } catch (e) {
-      // fallback to storageService
-      await this.deps.storageService.saveRoute?.(track as any);
+      await this.awardXPForTrack(track, distance);
+    } catch (saveError) {
+      console.error('[MapContextFacade] Failed to save draft route, falling back to storage:', saveError instanceof Error ? saveError.message : String(saveError));
+      if (this.deps.storageService.saveRoute) { try { this.deps.storageService.saveRoute(track as any); } catch (err) { console.debug('[MapContextFacade] storageService.saveRoute fallback failed:', err); } }
     }
 
     return track;
@@ -334,7 +322,7 @@ export class MapContextFacade {
     const point: GeoPoint = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy } as any;
 
     // ignore tiny movements (<5m)
-    const last = this.trackingPoints[this.trackingPoints.length - 1];
+    const last = this.trackingPoints.at(-1);
     if (last) {
       const d = this.haversineDistance([last.lat, last.lon], [point.lat, point.lon]);
       if (d < 5) return;
@@ -381,7 +369,7 @@ export class MapContextFacade {
   }
 
   private estimateAccuracy(points: GeoPoint[]): number {
-    if (!points || !points.length) return 0;
+    if (!points?.length) return 0;
     const acc = points.map((p) => (p as any).accuracy || 0).filter(Boolean);
     if (!acc.length) return 0;
     return Math.round(acc.reduce((a, b) => a + b, 0) / acc.length);
@@ -444,7 +432,9 @@ export class MapContextFacade {
   }
 
   removeMarker(id: string): void {
-    try { (this.currentRenderer as any)?.removeMarker?.(id); } catch { /* ignore */ }
+    try {
+      this.currentRenderer?.removeMarker?.(id);
+    } catch (err) { console.debug('[MapContextFacade] Failed to remove marker:', err); }
   }
 
   drawRoute(route: Route): void {
@@ -460,7 +450,9 @@ export class MapContextFacade {
   }
 
   removeRoute(id: string): void {
-    try { (this.currentRenderer as any)?.removeRoute?.(id); } catch { /* ignore */ }
+    try {
+      this.currentRenderer?.removeRoute?.(id);
+    } catch (err) { console.debug('[MapContextFacade] Failed to remove route:', err); }
   }
 
   // Clear map overlays/markers without destroying a registered background renderer by default.
@@ -469,18 +461,18 @@ export class MapContextFacade {
     const force = !!opts.force;
     try {
       if (force) {
-        try { this.currentRenderer?.destroy?.(); } catch (e) { /* ignore */ }
+        try { this.currentRenderer?.destroy?.(); } catch (error_) { console.debug('[MapContextFacade] Error destroying renderer:', error_); }
         this.currentRenderer = null;
         try {
           (this as any).INTERNAL = (this as any).INTERNAL || {};
           (this as any).INTERNAL.api = null;
-        } catch (e) { /* ignore */ }
+        } catch (error_) { console.debug('[MapContextFacade] Error clearing INTERNAL api:', error_); }
       } else {
         // Non-forcing clear should only remove dynamic overlays/markers/routes
-        try { this.currentRenderer?.clear?.(); } catch (e) { /* ignore */ }
+        try { this.currentRenderer?.clear?.(); } catch (error_) { console.debug('[MapContextFacade] Error clearing renderer:', error_); }
       }
     } catch (e) {
-      // ignore
+      console.debug('[MapContextFacade] Error in clear():', e);
     }
   }
 
@@ -504,43 +496,53 @@ export class MapContextFacade {
     this.clickHandlers.push(handler);
     try {
       const r = this.currentRenderer as any;
-      if (r && r.onClick) {
+      if (r?.onClick) {
         r.onClick((coords: [number, number]) => {
-          try { handler(coords); } catch (e) { /* ignore */ }
+          try { handler(coords); } catch (error_) { console.debug('[MapContextFacade] onClick handler error:', error_); }
         });
       }
-    } catch (e) { /* ignore */ }
+    } catch (error_) { console.debug('[MapContextFacade] onClick setup failed:', error_); }
   }
 
   onRouteGeometry(handler: (coords: Array<[number, number]>) => void): void {
     this.routeGeometryHandlers.push(handler);
     try {
       const r = this.currentRenderer as any;
-      if (r && r.onRouteGeometry) {
+      if (r?.onRouteGeometry) {
         r.onRouteGeometry((coords: Array<[number, number]>) => {
-          try { handler(coords); } catch (e) { /* ignore */ }
+          try { handler(coords); } catch (error_) { console.debug('[MapContextFacade] onRouteGeometry handler error:', error_); }
         });
       }
-    } catch (e) { /* ignore */ }
+    } catch (error_) { console.debug('[MapContextFacade] onRouteGeometry setup failed:', error_); }
   }
 
   fitBounds(bounds: Bounds, padding = 24): void {
-    try { (this.currentRenderer as any)?.fitBounds?.(bounds, padding); } catch { /* ignore */ }
+    try {
+      (this.currentRenderer as any)?.fitBounds?.(bounds, padding);
+    } catch (error_) { console.debug('[MapContextFacade] fitBounds error:', error_); }
   }
 
   limitBounds(bounds: Bounds): void {
-    try { (this.currentRenderer as any)?.limitBounds?.(bounds); } catch { /* ignore */ }
+    try {
+      (this.currentRenderer as any)?.limitBounds?.(bounds);
+    } catch (error_) { console.debug('[MapContextFacade] limitBounds error:', error_); }
   }
 
   async getEventsForMap(dateRange: DateRange, bounds?: Bounds): Promise<CalendarEvent[]> {
     return this.deps.eventsStore.getEvents?.(dateRange) ?? [];
   }
 
-  highlightEventOnMap(eventId: string): void {}
+  highlightEventOnMap(eventId: string): void {
+    try {
+      (this.currentRenderer as any)?.highlightEvent?.(eventId);
+    } catch (error_) {
+      console.debug('[MapContextFacade] highlightEventOnMap failed:', error_);
+    }
+  }
 
   async saveOfflineDraft(
     type: 'post' | 'marker' | 'route' | 'event',
-    draft: DraftPost | DraftMarker | DraftRoute | DraftEvent
+    draft: any
   ): Promise<void> {
     await this.deps.offlineContentQueue.saveDraft?.(type, draft);
   }
@@ -584,113 +586,152 @@ export class MapContextFacade {
   }
 
   // Backwards-compatible initializer used across components
-  async initialize(container: HTMLElement | string, cfg?: any): Promise<this> {
-    // Allow callers to pass either explicit `context` (planner/osm/etc.)
-    // or a `provider` alias coming from UI components (yandex/leaflet/mapsgl).
+  async initialize(container: HTMLElement | string, cfg?: any): Promise<any> {
+    this.initializeContext(cfg);
+    this.logInitialization(container, cfg);
+
+    let initResult: any = null;
+    if (this.currentRenderer?.init) {
+      const containerId = this.resolveContainerId(container);
+      initResult = await this.initializeRenderer(containerId, cfg);
+    }
+
+    this.setupInternalAPI(initResult);
+    this.renderInitialMarkers(cfg);
+
+    return initResult || this;
+  }
+
+  private initializeContext(cfg?: any): void {
     const providerToContext: Record<string, MapContext> = {
       yandex: 'planner',
-      leaflet: 'osm',
-      mapsgl: 'posts'
+      leaflet: 'osm'
     };
-    const context = (cfg && cfg.context) || (cfg && cfg.provider && providerToContext[cfg.provider]) || 'osm';
+    const context = (cfg?.context) || (cfg?.provider && providerToContext[cfg.provider]) || 'osm';
     try {
-      this.setActiveContext(context as any);
-    } catch (e) {
-      // ignore
+      this.setActiveContext(context);
+    } catch (error_) {
+      console.debug('[MapContextFacade] Ignored error during context init:', error_);
     }
+  }
+
+  private logInitialization(container: HTMLElement | string, cfg?: any): void {
     try {
       const id = typeof container === 'string' ? container : (container as any).id || '(no-id)';
       let w = 0, h = 0;
       try {
         const el = typeof container === 'string' ? document.getElementById(container) : (container as any);
-        if (el) { w = el.offsetWidth || 0; h = el.offsetHeight || 0; }
-      } catch (e) { /* ignore */ }
-      // lightweight debug trace to help reproduce init races
-      try { console.debug && console.debug('[mapFacade] initialize start', { context, container: id, width: w, height: h, cfg }); } catch (e) { /* ignore */ }
-    } catch (e) { /* ignore */ }
-    let initResult: any = null;
-    if (this.currentRenderer && this.currentRenderer.init) {
-      const containerId = typeof container === 'string' ? container : (container as any).id || ((container as any).id = 'map-' + Math.random().toString(36).slice(2,9));
-      // If caller requested to preserve existing renderer state and an internal API
-      // already exists, return it to allow background->foreground reuse.
-      try {
-        if (cfg && cfg.preserveState) {
-          const internalApi = (this as any).INTERNAL?.api;
-          if (internalApi && (internalApi.map || internalApi.mapInstance)) {
-            return internalApi as any;
-          }
-        }
-      } catch (e) { /* ignore */ }
-      try {
-        initResult = await this.currentRenderer.init(containerId, cfg);
-      } catch (e) {
-        // ignore renderer init errors but keep initResult null
-      }
-    }
+        w = el?.offsetWidth || 0;
+        h = el?.offsetHeight || 0;
+      } catch (error_) { console.debug('[MapContextFacade] logInitialization element read failed:', error_); }
+      console.debug?.('[mapFacade] initialize start', { context: cfg?.context, container: id, width: w, height: h });
+    } catch (error_) { console.debug('[MapContextFacade] logInitialization failed:', error_); }
+  }
 
-    // Экспонируем внутренний API/инстанс рендерера для обратной совместимости
-    // и для внешних компонентов, которые ожидают доступ через mapFacade.INTERNAL.api
+  private resolveContainerId(container: HTMLElement | string): string {
+    if (typeof container === 'string') return container;
+    if ((container as any).id) return (container as any).id;
+    (container as any).id = 'map-' + Math.random().toString(36).slice(2, 9);
+    return (container as any).id;
+  }
+
+  private async initializeRenderer(containerId: string, cfg?: any): Promise<any> {
+    try {
+      if (cfg?.preserveState) {
+        const internalApi = (this as any).INTERNAL?.api;
+        if (internalApi?.map || internalApi?.mapInstance) {
+          return internalApi;
+        }
+      }
+      return await this.currentRenderer?.init(containerId, cfg);
+    } catch (error_) {
+      console.debug('[MapContextFacade] renderer init failed:', error_);
+      return null;
+    }
+  }
+
+  private setupInternalAPI(initResult: any): void {
     try {
       (this as any).INTERNAL = (this as any).INTERNAL || {};
       (this as any).INTERNAL.api = initResult || (this as any).INTERNAL.api || {};
-
-      // Ensure INTERNAL.externalMarkers is defined (may have been set in constructor)
-      try {
-        const internalObj = (this as any).INTERNAL;
-        if (!Object.prototype.hasOwnProperty.call(internalObj, 'externalMarkers')) {
-          let _externalMarkers: any = internalObj.externalMarkers;
-          Object.defineProperty(internalObj, 'externalMarkers', {
-            configurable: true,
-            enumerable: true,
-            get: () => _externalMarkers,
-            set: (val: any) => {
-              _externalMarkers = val;
-              try {
-                const toUnified = (m: any) => ({ id: m.id || crypto.randomUUID(), coordinates: { lat: m.lat ?? m.latitude, lon: m.lon ?? m.longitude }, title: m.title || m.name });
-                const arr = Array.isArray(val) ? val.map(toUnified) : [];
-                if (this.currentRenderer && this.currentRenderer.renderMarkers) {
-                  this.currentRenderer.renderMarkers(arr);
-                } else {
-                  this.pendingExternalMarkers = arr;
-                }
-              } catch (e) { /* ignore */ }
-            }
-          });
-        }
-      } catch (e) { /* ignore */ }
-    } catch (e) {
-      // ignore
+      this.setupExternalMarkersProperty();
+    } catch (error_) {
+      console.debug('[MapContextFacade] setupInternalAPI failed:', error_);
     }
+  }
 
-    // If renderer provided initial markers via cfg, render them now
+  private setupExternalMarkersProperty(): void {
     try {
-      if (cfg && Array.isArray(cfg.markers) && cfg.markers.length > 0) {
-        const toUnified = (m: any) => ({ id: m.id || crypto.randomUUID(), coordinates: { lat: m.lat ?? m.latitude, lon: m.lon ?? m.longitude }, title: m.title || m.name });
-        const arr = cfg.markers.map(toUnified);
-        this.currentRenderer?.renderMarkers?.(arr);
+      const internalObj = (this as any).INTERNAL;
+      if (!objectHasOwn(internalObj, 'externalMarkers')) {
+        let _externalMarkers: any = internalObj.externalMarkers;
+        Object.defineProperty(internalObj, 'externalMarkers', {
+          configurable: true,
+          enumerable: true,
+          get: () => _externalMarkers,
+          set: (val: any) => {
+            _externalMarkers = val;
+            this.renderExternalMarkers(val);
+          }
+        });
       }
-      // If we had pending external markers (set before init), render them now
-      try {
-        if (this.pendingExternalMarkers && this.pendingExternalMarkers.length > 0) {
-          this.currentRenderer?.renderMarkers?.(this.pendingExternalMarkers);
-          this.pendingExternalMarkers = [];
-        }
-      } catch (e) { /* ignore */ }
-    } catch (e) { /* ignore */ }
+    } catch (err) { console.debug('[MapContextFacade] Error setting up externalMarkers property:', err); }
+  }
 
-    // Возвращаем либо результат инициализации рендерера (если он есть), либо сам фасад
-    return (initResult || this) as any;
+  private renderExternalMarkers(markers: any): void {
+    try {
+      const arr = Array.isArray(markers) ? markers.map((m: any) => this.toUnifiedMarker(m)) : [];
+      if (this.currentRenderer?.renderMarkers) {
+        this.currentRenderer.renderMarkers(arr);
+      } else {
+        this.pendingExternalMarkers = arr;
+      }
+    } catch (error_) { console.debug('[MapContextFacade] renderExternalMarkers failed:', error_); }
+  }
+
+  private renderInitialMarkers(cfg?: any): void {
+    try {
+      if (cfg?.markers?.length > 0) {
+        this.currentRenderer?.renderMarkers?.(cfg.markers.map((m: any) => this.toUnifiedMarker(m)));
+      }
+      if (this.pendingExternalMarkers?.length > 0) {
+        this.currentRenderer?.renderMarkers?.(this.pendingExternalMarkers);
+        this.pendingExternalMarkers = [];
+      }
+    } catch (error_) { console.debug('[MapContextFacade] renderInitialMarkers failed:', error_); }
+  }
+
+  private toUnifiedMarker(m: any) {
+    return {
+      id: m.id || crypto.randomUUID(),
+      coordinates: { lat: m.lat ?? m.latitude, lon: m.lon ?? m.longitude },
+      title: m.title || m.name
+    };
+  }
+
+  private async awardXPForTrack(track: TrackedRoute, distance: number): Promise<void> {
+    try {
+      const userId = this.deps.userService?.getCurrentUser?.()?.id;
+      // lazy import helper to avoid circular deps
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { addXPForTrack } = require('../../utils/gamificationHelper');
+      if (addXPForTrack && userId) {
+        await addXPForTrack(track.id, { distance, isTracked: true, userId });
+      }
+    } catch (error_) {
+      console.warn('[MapContextFacade] Gamification error:', error_);
+    }
   }
 
   // Compatibility hooks
   onRouteStats(handler: (stats: any) => void): void {
     try {
       const r = this.currentRenderer as any;
-      if (r && r.onRouteStats) {
+      if (r?.onRouteStats) {
         r.onRouteStats(handler);
         return;
       }
-    } catch (e) { /* ignore */ }
+    } catch (error_) { console.debug('[MapContextFacade] onRouteStats setup failed:', error_); }
     // otherwise no-op
   }
 
@@ -701,7 +742,7 @@ export class MapContextFacade {
       (this as any).INTERNAL = (this as any).INTERNAL || {};
       (this as any).INTERNAL.api = api;
       if (containerId) (this as any).INTERNAL.containerId = containerId;
-    } catch (e) { /* ignore */ }
+    } catch (error_) { console.debug('[MapContextFacade] registerBackgroundApi failed:', error_); }
   }
 
   getRegisteredApi(): any {

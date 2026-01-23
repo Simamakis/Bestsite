@@ -33,5 +33,8 @@
     "**/*.code-search": true,
     "**/sonar_automation/cache": true,
     "**/backups": true
-  }
+  },
+  "cSpell.words": [
+    "админа"
+  ]
 }

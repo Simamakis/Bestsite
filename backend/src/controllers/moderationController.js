@@ -545,7 +545,7 @@ export const rejectContent = async (req, res) => {
     }
 
     // УДАЛЯЕМ контент из БД при отклонении (не сохраняем в БД)
-// SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original: // SONAR-AUTO-FIX (javascript:S1854): original: // SONAR-AUTO-FIX (javascript:S1481): original:     const deleteResult = await pool.query(
+    await pool.query(
       `DELETE FROM ${tableName} 
        WHERE ${idColumn}::text = $1
        RETURNING *`,

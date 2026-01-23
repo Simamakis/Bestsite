@@ -1,0 +1,28 @@
+{
+    "version": "0.2",
+    "language": "en,ru",
+    "languages": {
+        "en": true,
+        "ru": true
+    },
+    "dictionaries": [
+        "cspell-dict-ru/Russian.txt"
+    ],
+    "dictionaryDefinitions": [
+        {
+            "name": "cspell-dict-ru",
+            "path": "node_modules/cspell-dict-ru/Russian.txt"
+        }
+    ],
+    "ignoreWords": [
+        "maplibre",
+        "mapsgl"
+    ],
+    "ignorePaths": [
+        "node_modules",
+        "dist",
+        "build",
+        ".next",
+        "coverage"
+    ]
+}

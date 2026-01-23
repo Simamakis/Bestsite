@@ -4,13 +4,13 @@ import { useLayoutState } from '../contexts/LayoutContext';
 import { MirrorGradientContainer, usePanelRegistration } from '../components/MirrorGradientProvider';
 import PageLayout from '../components/PageLayout';
 import { listPosts, createPost, PostDTO, toggleReaction } from '../services/postsService';
-import { FaPlus, FaCog, FaEdit, FaFileAlt, FaCloud } from 'react-icons/fa';
+import { FaPlus, FaCog, FaEdit, FaFileAlt, FaCloud, FaTimes } from 'react-icons/fa';
+import { useContentStore } from '../stores/contentStore';
 import AdsIcon from '../../Только промты!!!!/icons8-реклама-64.png';
 import '../styles/GlobalStyles.css';
 import '../styles/PageLayout.css';
 import CreatePostModal from '../components/Posts/CreatePostModal';
 import PostCard from '../components/Posts/PostCard';
-import { loadMapsGL } from '../services/mapsGLLoader';
 import { useAuth } from '../contexts/AuthContext';
 import AdminModerationModal from '../components/Moderation/AdminModerationModal';
 import { getPendingContentCounts } from '../services/localModerationStorage';
@@ -47,6 +47,16 @@ const PostsPage: React.FC = () => {
   const [showDraftsPanel, setShowDraftsPanel] = useState(false);
   const [draftsCount, setDraftsCount] = useState(0);
 
+  // Проверяем двухоконный режим - есть ли левая панель (карта/планировщик)
+  const leftContent = useContentStore((state) => state.leftContent);
+  const isTwoPanelMode = leftContent !== null;
+
+  // Функция закрытия правой панели (постов) в двухоконном режиме
+  const handleClosePanel = useCallback(() => {
+    const store = useContentStore.getState();
+    store.setRightContent(null);
+  }, []);
+
   useEffect(() => {
     registerPanel();
     return () => {
@@ -54,17 +64,11 @@ const PostsPage: React.FC = () => {
     };
   }, [registerPanel, unregisterPanel]);
 
-  useEffect(() => {
-    loadMapsGL().catch(() => {
-      // Игнорируем ошибки предзагрузки
-    });
-  }, []);
-
   // Примечание: Обработка ошибок расширений браузера теперь централизована в main.tsx
 
   useEffect(() => {
     let cancelled = false;
-    
+
     const loadPosts = async () => {
       try {
         setLoading(true);
@@ -72,7 +76,7 @@ const PostsPage: React.FC = () => {
           limit: 100, // Увеличиваем лимит, чтобы получить больше постов для фильтрации
           content_type: contentFilter === 'all' ? 'all' : contentFilter
         };
-        
+
         // Для админа: показываем ВСЕ посты (включая pending) для визуального предпросмотра
         // Посты со статусом pending должны отображаться сразу после создания
         if (isAdmin) {
@@ -86,11 +90,11 @@ const PostsPage: React.FC = () => {
           // Для обычных пользователей: НЕ устанавливаем статус, чтобы получить все посты
           // Затем отфильтруем на фронтенде: покажем активные посты всех пользователей + свои посты на модерации
         }
-        
+
         const response = await listPosts(params);
         if (!cancelled) {
           let postsData = response.data || [];
-          
+
           // Для обычных пользователей фильтруем посты:
           // - Показываем активные посты всех пользователей
           // - Показываем свои посты со статусом 'pending' (на модерации)
@@ -108,7 +112,7 @@ const PostsPage: React.FC = () => {
               return false;
             });
           }
-          
+
           setPosts(postsData);
           console.log('✅ Посты загружены:', postsData.length, 'постов');
           if (postsData.length > 0) {
@@ -158,10 +162,10 @@ const PostsPage: React.FC = () => {
     };
 
     loadDraftsCount();
-    
+
     // Обновляем счётчик каждые 5 секунд
     const interval = setInterval(loadDraftsCount, 5000);
-    
+
     return () => clearInterval(interval);
   }, []);
 
@@ -172,7 +176,7 @@ const PostsPage: React.FC = () => {
         limit: 50,
         content_type: contentFilter === 'all' ? 'all' : contentFilter
       };
-      
+
       // Для админа добавляем фильтр по статусу
       if (isAdmin) {
         // Если админ выбрал конкретный статус - фильтруем по нему
@@ -185,7 +189,7 @@ const PostsPage: React.FC = () => {
         // Не устанавливаем params.status, чтобы получить все посты, затем отфильтруем на фронтенде
         // Это позволит пользователю видеть свои посты со статусом 'pending'
       }
-      
+
       console.log('📥 Загружаем посты с параметрами:', params);
       const response = await listPosts(params);
       if (response.data) {
@@ -210,13 +214,13 @@ const PostsPage: React.FC = () => {
     const handleContentApproved = async (event: Event) => {
       const customEvent = event as CustomEvent;
       const { contentType, contentId, authorId } = customEvent.detail || {};
-      
+
       console.log('📨 Получено событие content-approved:', { contentType, contentId, authorId });
-      
+
       // Если это пост, обновляем список для ВСЕХ пользователей
       if (contentType === 'post') {
         console.log('🔄 Событие одобрения поста получено:', contentId, 'автор:', authorId);
-        
+
         // ПРИНУДИТЕЛЬНО загружаем активные посты несколько раз для надежности
         const forceReloadActivePosts = async (attempt: number = 1) => {
           try {
@@ -224,7 +228,7 @@ const PostsPage: React.FC = () => {
               limit: 50,
               content_type: contentFilter === 'all' ? 'all' : contentFilter
             };
-            
+
             // ВАЖНО: После одобрения показываем активные посты для ВСЕХ (включая админа)
             // Если админ выбрал 'all', временно переключаемся на 'active' для обновления
             if (isAdmin && statusFilter === 'all') {
@@ -235,7 +239,7 @@ const PostsPage: React.FC = () => {
             } else {
               params.status = 'active';
             }
-            
+
             console.log(`🔄 Попытка ${attempt}: Принудительная загрузка постов:`, params);
             const response = await listPosts(params);
             if (response.data) {
@@ -247,15 +251,15 @@ const PostsPage: React.FC = () => {
                 status: p.status,
                 author: p.author_name
               })));
-              
+
               // Проверяем, есть ли одобренный пост в списке
-              const approvedPost = response.data.find(p => 
-                p.id === contentId || 
+              const approvedPost = response.data.find(p =>
+                p.id === contentId ||
                 p.id?.toString() === contentId?.toString() ||
                 p.id === `post:${contentId}` ||
                 p.id === contentId?.toString()
               );
-              
+
               if (approvedPost) {
                 console.log('✅ Одобренный пост найден в списке!', approvedPost.id);
                 // Если админ выбрал 'all', перезагружаем все посты
@@ -280,14 +284,14 @@ const PostsPage: React.FC = () => {
             }
           }
         };
-        
+
         // Множественные попытки с разными задержками
         setTimeout(() => forceReloadActivePosts(1), 500);
         setTimeout(() => forceReloadActivePosts(2), 1200);
         setTimeout(() => forceReloadActivePosts(3), 2000);
         setTimeout(() => forceReloadActivePosts(4), 3000);
         setTimeout(() => forceReloadActivePosts(5), 4500);
-        
+
         // Также обновляем через reloadPosts для надежности
         setTimeout(() => {
           console.log('🔄 Дополнительное обновление через reloadPosts');
@@ -359,10 +363,10 @@ const PostsPage: React.FC = () => {
         notificationElement.innerHTML = `
           <div class="flex items-center gap-3">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              ${notification.status === 'rejected' 
-                ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path>'
-                : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>'
-              }
+              ${notification.status === 'rejected'
+            ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path>'
+            : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>'
+          }
             </svg>
             <div>
               <div class="font-semibold">${notification.status === 'rejected' ? 'Контент отклонён' : 'Требуется доработка'}</div>
@@ -390,7 +394,7 @@ const PostsPage: React.FC = () => {
       window.removeEventListener('storage', handleStorageChange);
       unsubscribe();
     };
-    
+
     return () => {
       console.log('🔇 Удаляем обработчики событий');
       window.removeEventListener('content-approved', handleContentApproved);
@@ -405,7 +409,7 @@ const PostsPage: React.FC = () => {
       const filtered = prev.filter(p => p.id !== newPost.id);
       return [newPost, ...filtered];
     });
-    
+
     // Перезагружаем список постов для получения актуальных данных
     const loadPosts = async () => {
       try {
@@ -419,7 +423,7 @@ const PostsPage: React.FC = () => {
         // Тихая ошибка - не показываем пользователю
       }
     };
-    
+
     // Небольшая задержка перед перезагрузкой, чтобы дать серверу время сохранить
     setTimeout(loadPosts, 1000);
   };
@@ -448,7 +452,7 @@ const PostsPage: React.FC = () => {
     try {
       // Формируем тело поста
       let body = postData.description || postData.body || '';
-      
+
       // Извлекаем фото URL
       let photoUrls: string | undefined;
       if (postData.photoUrls) {
@@ -460,12 +464,12 @@ const PostsPage: React.FC = () => {
           .map((img: any) => img.src);
         photoUrls = urls.length > 0 ? urls.join(',') : undefined;
       }
-      
+
       // Извлекаем данные карты (крючки)
       let marker_id: string | undefined;
       let route_id: string | undefined;
       let event_id: string | undefined;
-      
+
       if (postData.map?.elements) {
         // Берем первый маркер, если есть
         if (postData.map.elements.markers && Array.isArray(postData.map.elements.markers) && postData.map.elements.markers.length > 0) {
@@ -475,7 +479,7 @@ const PostsPage: React.FC = () => {
             marker_id = undefined;
           }
         }
-        
+
         // Берем первый маршрут, если есть
         if (postData.map.elements.routes && Array.isArray(postData.map.elements.routes) && postData.map.elements.routes.length > 0) {
           const firstRoute = postData.map.elements.routes[0];
@@ -484,7 +488,7 @@ const PostsPage: React.FC = () => {
             route_id = undefined;
           }
         }
-        
+
         // Берем первое событие, если есть
         if (postData.map.elements.events && Array.isArray(postData.map.elements.events) && postData.map.elements.events.length > 0) {
           const firstEvent = postData.map.elements.events[0];
@@ -494,13 +498,13 @@ const PostsPage: React.FC = () => {
           }
         }
       }
-      
+
       // Валидация: убеждаемся, что есть хотя бы заголовок или описание
       if (!postData.title && !body.trim()) {
         alert('❌ Добавьте заголовок или описание поста');
         return;
       }
-      
+
       // Показываем информацию о том, что сохраняем
       const infoMessage = [
         `📝 Заголовок: ${postData.title || 'нет'}`,
@@ -510,7 +514,7 @@ const PostsPage: React.FC = () => {
         `🗺️ Маршрут: ${route_id ? 'есть' : 'нет'}`,
         `📅 Событие: ${event_id ? 'есть' : 'нет'}`
       ].join('\n');
-      
+
       // Создаем пост через API
       const createPostData = {
         title: postData.title?.trim() || undefined,
@@ -521,15 +525,15 @@ const PostsPage: React.FC = () => {
         event_id: event_id,
         template: 'mobile'
       };
-      
+
       const created = await createPost(createPostData);
-      
+
       // Показываем успех
       alert(`✅ Пост успешно создан!\n\n${infoMessage}`);
-      
+
       // Добавляем пост в список
       handlePostCreated(created);
-      
+
       // Закрываем конструктор
       setShowPostConstructor(false);
     } catch (error) {
@@ -564,24 +568,24 @@ const PostsPage: React.FC = () => {
     return (
       <Suspense fallback={<div className="text-center p-8">Загрузка интерактивного просмотра...</div>}>
         <LazyInteractivePostView
-        post={selectedPost}
-        onClose={handleCloseInteractivePost}
-        onReaction={async (postId: string, emoji: string) => {
-          try {
-            await toggleReaction(postId, emoji);
-            // Обновляем локально после успешного ответа
-          } catch (error) {
-          }
-        }}
-        onLike={(postId) => {
-          // TODO: Реализовать лайк
-        }}
-        onComment={(postId) => {
-          // TODO: Реализовать комментарии
-        }}
-        onShare={(postId) => {
-          // TODO: Реализовать поделиться
-        }}
+          post={selectedPost}
+          onClose={handleCloseInteractivePost}
+          onReaction={async (postId: string, emoji: string) => {
+            try {
+              await toggleReaction(postId, emoji);
+              // Обновляем локально после успешного ответа
+            } catch (error) {
+            }
+          }}
+          onLike={(postId) => {
+            // TODO: Реализовать лайк
+          }}
+          onComment={(postId) => {
+            // TODO: Реализовать комментарии
+          }}
+          onShare={(postId) => {
+            // TODO: Реализовать поделиться
+          }}
         />
       </Suspense>
     );
@@ -611,43 +615,52 @@ const PostsPage: React.FC = () => {
           <div className="page-main-panel relative">
             {/* СТАТИЧНЫЙ ЗАГОЛОВОК - не скроллится */}
             <div className="posts-static-header">
-              <h1 className="text-2xl font-bold text-gray-900 text-center mb-4">Лента контента</h1>
-              
+              <div className="flex items-center justify-center relative mb-4">
+                <h1 className="text-2xl font-bold text-gray-900 text-center">Лента контента</h1>
+                {/* Кнопка закрытия панели - только в двухоконном режиме */}
+                {isTwoPanelMode && (
+                  <button
+                    onClick={handleClosePanel}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 p-2 rounded-full bg-gray-200/80 hover:bg-gray-300/90 text-gray-600 hover:text-gray-800 transition-all duration-200 backdrop-blur-sm"
+                    title="Закрыть панель постов"
+                  >
+                    <FaTimes className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
               {/* Фильтры по типу контента и кнопка создания */}
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <div className="flex gap-2">
                   <button
                     onClick={() => setContentFilter('all')}
-                    className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                      contentFilter === 'all'
+                    className={`px-4 py-2 rounded-lg font-medium transition-all ${contentFilter === 'all'
                         ? 'bg-blue-600 text-white shadow-md'
                         : 'bg-white/60 text-gray-700 hover:bg-white/80 backdrop-blur-sm'
-                    }`}
+                      }`}
                   >
                     Вся лента
                   </button>
                   <button
                     onClick={() => setContentFilter('post')}
-                    className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                      contentFilter === 'post'
+                    className={`px-4 py-2 rounded-lg font-medium transition-all ${contentFilter === 'post'
                         ? 'bg-blue-600 text-white shadow-md'
                         : 'bg-white/60 text-gray-700 hover:bg-white/80 backdrop-blur-sm'
-                    }`}
+                      }`}
                   >
                     Посты
                   </button>
                   <button
                     onClick={() => setContentFilter('guide')}
-                    className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                      contentFilter === 'guide'
+                    className={`px-4 py-2 rounded-lg font-medium transition-all ${contentFilter === 'guide'
                         ? 'bg-orange-600 text-white shadow-md'
                         : 'bg-white/60 text-gray-700 hover:bg-white/80 backdrop-blur-sm'
-                    }`}
+                      }`}
                   >
                     Путеводители
                   </button>
                 </div>
-                
+
                 {/* Кнопки создания поста и черновиков */}
                 <div className="flex items-center gap-2">
                   {draftsCount > 0 && (
@@ -698,8 +711,8 @@ const PostsPage: React.FC = () => {
                           try {
                             await toggleReaction(postId, emoji);
                             // Обновляем локальный список постов
-                            setPosts(prev => prev.map(p => 
-                              p.id === postId 
+                            setPosts(prev => prev.map(p =>
+                              p.id === postId
                                 ? { ...p, reactions: p.reactions || [] } // Обновление будет через API
                                 : p
                             ));
@@ -887,7 +900,7 @@ const PostsPage: React.FC = () => {
           contentType="post"
           onContentApproved={async (contentId) => {
             console.log('✅ Контент одобрен через onContentApproved, ПРИНУДИТЕЛЬНО обновляем посты...', contentId);
-            
+
             // ПРИНУДИТЕЛЬНО перезагружаем посты СРАЗУ и несколько раз для надежности
             const forceReloadPosts = async (attempt: number = 1) => {
               try {
@@ -896,7 +909,7 @@ const PostsPage: React.FC = () => {
                   content_type: contentFilter === 'all' ? 'all' : contentFilter,
                   status: 'active' // ВСЕГДА показываем активные посты после одобрения
                 };
-                
+
                 console.log(`🔄 Попытка ${attempt}: Принудительная перезагрузка активных постов:`, params);
                 const response = await listPosts(params);
                 if (response.data) {
@@ -908,22 +921,22 @@ const PostsPage: React.FC = () => {
                     status: p.status,
                     author: p.author_name
                   })));
-                  
+
                   // Проверяем, есть ли одобренный пост в списке
-                  const foundPost = response.data.find(p => 
-                    p.id === contentId || 
+                  const foundPost = response.data.find(p =>
+                    p.id === contentId ||
                     p.id?.toString() === contentId?.toString() ||
                     p.id === `post:${contentId}` ||
                     p.id === contentId?.toString()
                   );
-                  
+
                   if (foundPost) {
                     console.log('✅ Одобренный пост найден в списке!', foundPost.id);
                   } else if (attempt < 5) {
                     // Если пост не найден, повторяем попытку
                     console.log(`⚠️ Пост не найден, повторная попытка ${attempt + 1}...`);
                     setTimeout(() => forceReloadPosts(attempt + 1), 1000);
-                } else {
+                  } else {
                     console.warn('⚠️ Пост не найден после 5 попыток');
                   }
                 }
@@ -934,16 +947,16 @@ const PostsPage: React.FC = () => {
                 }
               }
             };
-            
+
             // Первая попытка сразу
             forceReloadPosts(1);
-            
+
             // Дополнительные попытки с задержками
             setTimeout(() => forceReloadPosts(2), 800);
             setTimeout(() => forceReloadPosts(3), 1500);
             setTimeout(() => forceReloadPosts(4), 2500);
             setTimeout(() => forceReloadPosts(5), 4000);
-            
+
             // Обновляем счётчик
             const counts = getPendingContentCounts();
             setModerationCount(counts.post);

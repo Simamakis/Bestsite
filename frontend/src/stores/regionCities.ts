@@ -1,4 +1,3 @@
-// маппинг регионов к их главным городам с координатами и рекомендуемым зумом
 export interface regioncity {
   regionid: string;
   cityname: string;

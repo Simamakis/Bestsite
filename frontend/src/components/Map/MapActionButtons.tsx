@@ -67,7 +67,7 @@ const MapActionButtons: React.FC<MapActionButtonsProps> = ({
       id: 'record-track',
       icon: Navigation,
       label: isRecording ? 'Остановить запись трека' : 'Записать трек',
-      onClick: onRecordTrackClick ?? (() => {}),
+      onClick: onRecordTrackClick ?? (() => { }),
       ariaLabel: 'Записать GPS-трек',
       isActive: isRecording,
     },
@@ -91,13 +91,24 @@ const MapActionButtons: React.FC<MapActionButtonsProps> = ({
     }
   };
 
+  // Расчёт центра области контента постов:
+  // Панель постов: top: 64px (под topbar), bottom: 60px
+  // Центр контента = 64px + (100vh - 64px - 60px) / 2
+  // = 64px + 50vh - 32px - 30px = 50vh + 2px
+  // Но так как transform: translateY(-50%) центрирует элемент,
+  // нам нужен центр области = 64 + (высота области / 2)
   return (
-    <div 
+    <div
       className={`map-action-buttons-container ${isDarkMode ? 'dark' : ''} ${isTwoPanelMode ? 'two-panel-mode' : ''}`}
       role="toolbar"
       aria-label="Действия на карте"
-      style={isTwoPanelMode ? { 
-        right: 'calc(50% + 1.5cm)', // Слева от постов при двухоконном режиме
+      style={isTwoPanelMode ? {
+        position: 'fixed', // Фиксированное позиционирование относительно viewport
+        right: 'calc(50% + 12px)', // Прижимаем к панели постов
+        // Центр области контента: topbar=64px, bottom=60px
+        // top = 64px + (100vh - 64px - 60px) / 2 = 64px + 50vh - 62px = 50vh + 2px
+        top: 'calc(64px + (100vh - 64px - 60px) / 2)',
+        transform: 'translateY(-50%)', // Центрируем по вертикали
         transition: 'right 0.3s ease-in-out'
       } : undefined}
     >

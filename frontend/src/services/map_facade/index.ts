@@ -1,22 +1,9 @@
 import { MapContextFacade } from './MapContextFacade';
-import type {
-  MapConfig,
-  MapMarker,
-  Route,
-  RouteStats,
-  Bounds,
-  MapContext,
-  DateRange,
-  GeoPoint,
-  PersistedRoute,
-  UnifiedMarker,
-  MapFacadeDependencies,
-} from './IMapRenderer';
+import type { MapFacadeDependencies, DateRange, CalendarEvent } from './IMapRenderer';
 
 // Реальные сервисы из проекта (если доступны)
 import { gamificationFacade } from '../gamificationFacade';
 import { offlineContentQueue } from '../offlineContentQueue';
-import { offlineService } from '../offlineService';
 import { activityService } from '../activityService';
 import moderationService from '../moderationService';
 import { analyticsOrchestrator } from '../../analytics/services/analyticsOrchestrator';
@@ -25,30 +12,43 @@ import { storageService } from '../storageService';
 
 const defaultDeps: MapFacadeDependencies = {
   accessControlService: { isPremium: () => true },
-  storageService: {
+  storageService: (storageService as any) ?? {
     getDownloadedRegions: () => [],
-    addToFavorites: () => Promise.resolve(),
+    // These are synchronous according to MapFacadeDependencies
+    addToFavorites: () => { },
     getFavorites: () => [],
-    removeFromFavorites: () => Promise.resolve(),
-    saveRoute: () => Promise.resolve(),
+    removeFromFavorites: () => { },
+    saveRoute: () => { },
     downloadRegion: () => Promise.resolve(),
     deleteRegion: () => Promise.resolve()
   },
-  offlineContentQueue: {
+  offlineContentQueue: (offlineContentQueue as any) ?? {
     saveDraft: () => Promise.resolve(),
     syncPosts: () => Promise.resolve(),
     getDrafts: () => Promise.resolve([]),
     syncAll: () => Promise.resolve()
   },
-  moderationService: { submitPost: () => Promise.resolve() },
-  eventsStore: { getEvents: () => Promise.resolve([]) },
-  gamificationFacade: {
+  moderationService: (moderationService as any) ?? { submitPost: () => Promise.resolve() },
+  eventsStore: {
+    getEvents: async (range: DateRange) => {
+      const res = await ((eventService as any).getEvents?.() ?? []);
+      // best-effort mapping EventData -> CalendarEvent
+      return (res as any[]).map((ev: any) => ({
+        id: ev.id,
+        title: ev.title,
+        location: ev.location && typeof ev.location === 'object' && ev.location.coordinates ? { coordinates: ev.location.coordinates } : undefined,
+        startAt: ev.startAt,
+        ...ev
+      })) as CalendarEvent[];
+    }
+  },
+  gamificationFacade: (gamificationFacade as any) ?? {
     recordAction: () => Promise.resolve(),
     isActionRateLimited: () => false
   },
-  activityService: { recordActivity: () => {} },
-  analyticsOrchestrator: { trackMapInteraction: () => {} },
-  notificationService: { notify: () => {} },
+  activityService: (activityService as any) ?? { recordActivity: () => { } },
+  analyticsOrchestrator: (analyticsOrchestrator as any) ?? { trackMapInteraction: () => { } },
+  notificationService: { notify: () => { } },
   userService: { getCurrentUser: () => ({ id: 'test' }) }
 };
 
@@ -67,11 +67,14 @@ export const mapFacade = (() => {
     }
   };
 })();
-export { MapContextFacade };
-export type { MapConfig, MapMarker, Route, RouteStats, Bounds, MapContext, DateRange, GeoPoint, PersistedRoute, UnifiedMarker, MapFacadeDependencies };
+export { MapContextFacade } from './MapContextFacade';
+export type { MapConfig, MapMarker, Route, RouteStats, Bounds, MapContext, DateRange, GeoPoint, PersistedRoute, UnifiedMarker, MapFacadeDependencies } from './IMapRenderer';
 
 // Ensure exported INTERNAL is the same object attached to the facade instance
-((mapFacade as any).INTERNAL as any) = (mapFacade as any).INTERNAL || {};
-export const INTERNAL = (mapFacade as any).INTERNAL as any;
+((mapFacade as any).INTERNAL) = (mapFacade as any).INTERNAL || {};
+export const INTERNAL = (mapFacade as any).INTERNAL;
+
+// Re-export real service so import is actually used (keeps intent clear)
+export { offlineService } from '../offlineService';
 
 export default mapFacade;

@@ -6,6 +6,7 @@ export const getEventById = async (eventId: string): Promise<EventData | null> =
     const response = await apiClient.get(`/events/${eventId}`);
     return response.data || null;
   } catch (error) {
+    console.error('getEventById failed:', error);
     return null;
   }
 };
@@ -16,6 +17,7 @@ export const getAllEvents = async (): Promise<EventData[]> => {
     const response = await apiClient.get('/events');
     return response.data || [];
   } catch (error) {
+    console.error('getAllEvents failed:', error);
     return [];
   }
 };
@@ -28,23 +30,17 @@ export const updateEvent = async (eventId: string, updates: Partial<EventData & 
     if (updateData.photo_urls && Array.isArray(updateData.photo_urls)) {
       updateData.photo_urls = updateData.photo_urls.join(',');
     }
-    
+
     const response = await apiClient.put(`/events/${eventId}`, updateData);
     return response.data || null;
   } catch (error) {
+    console.error('updateEvent failed:', error);
     throw error;
   }
 };
 
 // Экспортируем функцию getEvents для совместимости
-export const getEvents = async (): Promise<EventData[]> => {
-  try {
-    const response = await apiClient.get('/events');
-    return response.data || [];
-  } catch (error) {
-    return [];
-  }
-};
+export const getEvents = getAllEvents;
 
 // Получение событий на модерации
 export const getPendingEvents = async (): Promise<EventData[]> => {

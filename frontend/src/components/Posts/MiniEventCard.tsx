@@ -3,7 +3,6 @@ import styled from 'styled-components';
 import { Calendar, X, Maximize2, MapPin, Clock, Users } from 'lucide-react';
 import { useFavorites } from '../../contexts/FavoritesContext';
 import { FavoriteEvent } from '../../types/favorites';
-import MapLibreMap from './MapLibreMap';
 
 interface MiniEventCardProps {
   eventId?: string;
@@ -307,52 +306,45 @@ const MiniEventCard: React.FC<MiniEventCardProps> = ({
             </ActionButton>
           </EventActions>
         </EventHeader>
-        
+
         <EventContent>
           <EventInfo>
             <InfoItem>
               <InfoLabel>📅 Дата:</InfoLabel>
               <InfoValue>{formatDate(eventData.date)}</InfoValue>
             </InfoItem>
-            
+
             {eventData.time && (
               <InfoItem>
                 <InfoLabel>🕐 Время:</InfoLabel>
                 <InfoValue>{formatTime(eventData.time)}</InfoValue>
               </InfoItem>
             )}
-            
+
             {eventData.location && (
               <InfoItem>
                 <InfoLabel>📍 Место:</InfoLabel>
                 <InfoValue>{eventData.location}</InfoValue>
               </InfoItem>
             )}
-            
+
             {eventData.participants && (
               <InfoItem>
                 <InfoLabel>👥 Участники:</InfoLabel>
                 <InfoValue>{eventData.participants}</InfoValue>
               </InfoItem>
             )}
-            
+
             {eventData.description && (
               <EventDescription>
                 {eventData.description}
               </EventDescription>
             )}
           </EventInfo>
-          
+
           <EventMap>
-            <MapLibreMap
-              width="100%"
-              height="100%"
-              events={[mapEventData]}
-              interactive={true}
-              showControls={false}
-              showPopup={true}
-              zoom={15}
-            />
+            {/* Статический preview вместо интерактивной карты */}
+            <EventMapPlaceholder lat={eventData.latitude} lon={eventData.longitude} />
           </EventMap>
         </EventContent>
       </EventContainer>
@@ -397,52 +389,45 @@ const MiniEventCard: React.FC<MiniEventCardProps> = ({
                   </ActionButton>
                 </EventActions>
               </EventHeader>
-              
+
               <EventContent>
                 <EventInfo>
                   <InfoItem>
                     <InfoLabel>📅 Дата:</InfoLabel>
                     <InfoValue>{formatDate(eventData.date)}</InfoValue>
                   </InfoItem>
-                  
+
                   {eventData.time && (
                     <InfoItem>
                       <InfoLabel>🕐 Время:</InfoLabel>
                       <InfoValue>{formatTime(eventData.time)}</InfoValue>
                     </InfoItem>
                   )}
-                  
+
                   {eventData.location && (
                     <InfoItem>
                       <InfoLabel>📍 Место:</InfoLabel>
                       <InfoValue>{eventData.location}</InfoValue>
                     </InfoItem>
                   )}
-                  
+
                   {eventData.participants && (
                     <InfoItem>
                       <InfoLabel>👥 Участники:</InfoLabel>
                       <InfoValue>{eventData.participants}</InfoValue>
                     </InfoItem>
                   )}
-                  
+
                   {eventData.description && (
                     <EventDescription>
                       {eventData.description}
                     </EventDescription>
                   )}
                 </EventInfo>
-                
+
                 <EventMap>
-                  <MapLibreMap
-                    width="100%"
-                    height="100%"
-                    events={[mapEventData]}
-                    interactive={true}
-                    showControls={true}
-                    showPopup={true}
-                    zoom={15}
-                  />
+                  {/* Статический preview вместо интерактивной карты */}
+                  <EventMapPlaceholder lat={eventData.latitude} lon={eventData.longitude} />
                 </EventMap>
               </EventContent>
             </EventContainer>
@@ -454,3 +439,27 @@ const MiniEventCard: React.FC<MiniEventCardProps> = ({
 };
 
 export default MiniEventCard;
+
+// Компонент-заменитель для отображения местоположения события
+const EventMapPlaceholder: React.FC<{ lat?: number; lon?: number }> = ({ lat, lon }) => (
+  <div
+    style={{
+      width: '100%',
+      height: '100%',
+      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      color: 'white',
+      fontSize: '12px',
+      textAlign: 'center',
+      padding: '12px',
+      gap: '8px',
+    }}
+  >
+    <div style={{ fontSize: '28px' }}>📍</div>
+    <div>Местоположение события</div>
+    {lat && lon && <small>{lat.toFixed(3)}°, {lon.toFixed(3)}°</small>}
+  </div>
+);

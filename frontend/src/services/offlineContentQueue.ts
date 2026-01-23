@@ -3,9 +3,9 @@
  * Управляет отправкой черновиков на сервер с ретраями и бэкоффом
  */
 
-import { 
-  offlineContentStorage, 
-  AnyOfflineDraft, 
+import {
+  offlineContentStorage,
+  AnyOfflineDraft,
   ContentType,
   OfflinePostDraft,
   OfflineMarkerDraft,
@@ -27,7 +27,7 @@ export interface UploadProgress {
 class OfflineContentQueue {
   private isProcessing = false;
   private currentUpload: UploadProgress | null = null;
-  private listeners: Set<(progress: UploadProgress | null) => void> = new Set();
+  private readonly listeners: Set<(progress: UploadProgress | null) => void> = new Set();
 
   /**
    * Подписаться на обновления прогресса
@@ -97,25 +97,19 @@ class OfflineContentQueue {
   } {
     const now = Date.now();
     const offlineDuration = Math.floor((now - draft.createdAt) / 1000); // в секундах
-    
+
     // Подсчитываем количество действий (правки, фото, точки трека)
     let offlineActions = 0;
-    
+
     // Фото
-    if (draft.images && draft.images.length > 0) {
-      offlineActions += draft.images.length;
-    }
-    
+    offlineActions += draft.images?.length || 0;
+
     // Точки трека
-    if (draft.track && draft.track.geometry && draft.track.geometry.coordinates) {
-      offlineActions += draft.track.geometry.coordinates.length;
-    }
-    
+    offlineActions += draft.track?.geometry?.coordinates?.length || 0;
+
     // Если есть метаданные о правках
-    if (draft.offlineSessionMetadata?.offline_actions) {
-      offlineActions += draft.offlineSessionMetadata.offline_actions;
-    }
-    
+    offlineActions += draft.offlineSessionMetadata?.offline_actions || 0;
+
     return {
       offline_duration: offlineDuration,
       offline_actions: offlineActions,
@@ -124,10 +118,120 @@ class OfflineContentQueue {
   }
 
   /**
+   * Вспомогательные функции для отправки постов и маршрутов
+   */
+  private async uploadImagesForPost(postId: string, images?: File[]): Promise<void> {
+    if (!images?.length) return;
+    const formData = new FormData();
+    images.forEach((file) => formData.append('images', file));
+    await apiClient.post(`/posts/${postId}/images`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+  }
+
+  private async uploadTrackForPost(postId: string, track?: any): Promise<void> {
+    if (!track) return;
+    await apiClient.put(`/posts/${postId}/track`, { track });
+  }
+
+  private async confirmPostAndRemoveDraft(postId: string, draftId: string): Promise<void> {
+    const postCheck = await apiClient.get(`/posts/${postId}`);
+    if (postCheck?.data?.id) {
+      await offlineContentStorage.deleteDraft(draftId);
+    } else {
+      throw new Error(`Пост ${postId} не найден в БД после создания`);
+    }
+  }
+
+  private async finalizePostUpload(draftId: string, offlineMetadata: any, images?: any[], track?: any): Promise<void> {
+    this.trackOfflineSessionEvent('post', offlineMetadata, {
+      hasImages: (images?.length || 0) > 0,
+      hasTrack: !!track,
+      imagesCount: images?.length || 0,
+      trackPointsCount: track?.geometry?.coordinates?.length || 0
+    });
+
+    this.notifyProgress({
+      contentId: draftId,
+      contentType: 'post',
+      stage: 'completed',
+      progress: 100
+    });
+
+    setTimeout(() => {
+      this.notifyProgress(null);
+    }, 2000);
+  }
+
+  private async createOfflinePost(draft: OfflinePostDraft, offlineMetadata: any): Promise<any> {
+    try {
+      return await apiClient.post('/offline-posts', {
+        text: draft.contentData.text,
+        title: (draft.contentData.title || null),
+        regionId: draft.regionId,
+        hasImages: !!(draft.hasImages && (draft.images?.length || 0) > 0),
+        hasTrack: !!(draft.hasTrack && draft.track !== null),
+        offline_duration: offlineMetadata.offline_duration,
+        offline_actions: offlineMetadata.offline_actions,
+        network_status_at_creation: offlineMetadata.network_status_at_creation
+      });
+    } catch (requestError: any) {
+      console.error('❌ Ошибка при запросе создания поста:', {
+        error: requestError,
+        message: requestError?.message,
+        response: requestError?.response,
+        status: requestError?.response?.status,
+        data: requestError?.response?.data
+      });
+      throw requestError;
+    }
+  }
+
+  private async uploadMediaForPost(postId: string, images?: File[], track?: any): Promise<void> {
+    // Загрузка изображений
+    if (images?.length) {
+      this.notifyProgress({
+        contentId: postId,
+        contentType: 'post',
+        stage: 'uploading_images',
+        progress: 30
+      });
+
+      await this.uploadImagesForPost(postId, images);
+
+      this.notifyProgress({
+        contentId: postId,
+        contentType: 'post',
+        stage: 'uploading_images',
+        progress: 70
+      });
+    }
+
+    // Загрузка трека
+    if (track) {
+      this.notifyProgress({
+        contentId: postId,
+        contentType: 'post',
+        stage: 'uploading_track',
+        progress: 80
+      });
+
+      await this.uploadTrackForPost(postId, track);
+
+      this.notifyProgress({
+        contentId: postId,
+        contentType: 'post',
+        stage: 'uploading_track',
+        progress: 90
+      });
+    }
+  }
+
+  /**
    * Отправить черновик поста
    */
   private async uploadPostDraft(draft: OfflinePostDraft): Promise<void> {
-    const { id, contentData, images, track, regionId, hasImages, hasTrack } = draft;
+    const { id, images, track } = draft;
 
     try {
       // Вычисляем метаданные офлайн-сессии
@@ -141,69 +245,16 @@ class OfflineContentQueue {
         progress: 10
       });
 
-      // console.log('📤 Отправка запроса на создание офлайн поста:', {
-      //   text: contentData.text?.substring(0, 50) + '...',
-      //   regionId,
-      //   hasImages,
-      //   hasTrack
-      // });
 
-      let createResponse;
-      try {
-        createResponse = await apiClient.post('/offline-posts', {
-          text: contentData.text,
-          title: contentData.title || null, // Добавляем title, если есть
-          regionId,
-          hasImages: hasImages && (images?.length || 0) > 0,
-          hasTrack: hasTrack && track !== null,
-          // Метаданные офлайн-сессии
-          offline_duration: offlineMetadata.offline_duration,
-          offline_actions: offlineMetadata.offline_actions,
-          network_status_at_creation: offlineMetadata.network_status_at_creation
-        });
-      } catch (requestError: any) {
-        console.error('❌ Ошибка при запросе создания поста:', {
-          error: requestError,
-          message: requestError?.message,
-          response: requestError?.response,
-          status: requestError?.response?.status,
-          data: requestError?.response?.data
-        });
-        throw requestError;
-      }
 
-      // Проверяем структуру ответа
-      if (!createResponse) {
-        throw new Error('Нет ответа от сервера');
-      }
+      const createResponse = await this.createOfflinePost(draft, offlineMetadata);
 
-      // Детальное логирование для отладки
-      // console.log('📥 Полный ответ от сервера:', {
-      //   response: createResponse,
-      //   hasData: !!createResponse?.data,
-      //   data: createResponse?.data,
-      //   status: createResponse?.status,
-      //   statusText: createResponse?.statusText,
-      //   headers: createResponse?.headers
-      // });
-
-      // Axios всегда оборачивает ответ в объект с полем data
-      // Если data отсутствует, это означает проблему с ответом сервера
-      if (createResponse.data === undefined || createResponse.data === null) {
-        // console.error('❌ Ответ сервера без data:', {
-        //   fullResponse: createResponse,
-        //   status: createResponse?.status,
-        //   statusText: createResponse?.statusText,
-        //   headers: createResponse?.headers,
-        //   config: createResponse?.config
-        // });
-        
-        // Если статус успешный, но data отсутствует - это странно
-        if (createResponse.status === 201 || createResponse.status === 200) {
+      // Проверяем структуру ответа и наличие данных
+      if (!createResponse?.data) {
+        if (createResponse?.status === 201 || createResponse?.status === 200) {
           throw new Error('Сервер вернул успешный статус, но без данных. Возможно, проблема с обработкой ответа на сервере.');
-        } else {
-          throw new Error(`Неверный формат ответа от сервера: отсутствует data. Статус: ${createResponse?.status || 'неизвестен'}`);
         }
+        throw new Error(`Неверный формат ответа от сервера: отсутствует data. Статус: ${createResponse?.status || 'неизвестен'}`);
       }
 
       // responseData - это данные из createResponse.data
@@ -211,109 +262,23 @@ class OfflineContentQueue {
 
       // Проверяем наличие ID в ответе
       const postId = responseData.id || responseData.post?.id || responseData.postId;
-      
+
       if (!postId) {
-        // console.error('❌ Полный ответ сервера (для отладки):', JSON.stringify({
-        //   status: createResponse?.status,
-        //   statusText: createResponse?.statusText,
-        //   data: responseData,
-        //   dataKeys: responseData ? Object.keys(responseData) : [],
-        //   fullResponse: createResponse
-        // }, null, 2));
+
         throw new Error('Сервер не вернул ID созданного поста. Проверьте авторизацию и попробуйте снова.');
       }
-      
-      // console.log('✅ Получен ID поста от сервера:', postId);
-      // console.log(`📝 Пост создан в БД с ID: ${postId}. Черновик ${id} будет удален только после полной загрузки всех частей.`);
 
-      // Этап 2: Загрузить изображения (если есть)
-      if (hasImages && images && images.length > 0) {
-        this.notifyProgress({
-          contentId: id,
-          contentType: 'post',
-          stage: 'uploading_images',
-          progress: 30
-        });
 
-        const formData = new FormData();
-        images.forEach((file) => {
-          formData.append('images', file);
-        });
 
-        await apiClient.post(`/posts/${postId}/images`, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data'
-          }
-        });
-
-        this.notifyProgress({
-          contentId: id,
-          contentType: 'post',
-          stage: 'uploading_images',
-          progress: 70
-        });
-      }
-
-      // Этап 3: Загрузить трек (если есть)
-      if (hasTrack && track) {
-        this.notifyProgress({
-          contentId: id,
-          contentType: 'post',
-          stage: 'uploading_track',
-          progress: 80
-        });
-
-        await apiClient.put(`/posts/${postId}/track`, { track });
-
-        this.notifyProgress({
-          contentId: id,
-          contentType: 'post',
-          stage: 'uploading_track',
-          progress: 90
-        });
-      }
+      // Этап 2/3: Загрузить вспомогательные данные (изображения и трек)
+      await this.uploadMediaForPost(postId, images, track);
 
       // ВАЖНО: Удаляем черновик ТОЛЬКО после успешной загрузки ВСЕХ частей
       // Это гарантирует, что если что-то пойдет не так, черновик останется
-      // console.log(`✅ Все части поста ${postId} успешно загружены. Проверяем существование поста перед удалением черновика...`);
-      
-      // Проверяем, что пост действительно существует в БД перед удалением черновика
-      try {
-        const postCheck = await apiClient.get(`/posts/${postId}`);
-        if (postCheck.data && postCheck.data.id) {
-          // console.log(`✅ Пост ${postId} подтвержден в БД. Удаляем черновик ${id}...`);
-          await offlineContentStorage.deleteDraft(id);
-          // console.log(`✅ Черновик ${id} удален из IndexedDB`);
-        } else {
-          // console.error(`❌ Пост ${postId} не найден в БД! НЕ удаляем черновик ${id}`);
-          throw new Error(`Пост ${postId} не найден в БД после создания`);
-        }
-      } catch (checkError: any) {
-        // console.error(`❌ Ошибка проверки поста ${postId}:`, checkError);
-        // console.error(`⚠️ Черновик ${id} НЕ будет удален, так как пост не подтвержден`);
-        throw new Error(`Не удалось подтвердить создание поста: ${checkError.message}`);
-      }
+      // Проверяем и удаляем черновик по результату
+      await this.confirmPostAndRemoveDraft(postId, id);
 
-      // Трекинг события офлайн-сессии в аналитику
-      this.trackOfflineSessionEvent('post', offlineMetadata, {
-        hasImages: hasImages && (images?.length || 0) > 0,
-        hasTrack: hasTrack && track !== null,
-        imagesCount: images?.length || 0,
-        trackPointsCount: track?.geometry?.coordinates?.length || 0
-      });
-
-      this.notifyProgress({
-        contentId: id,
-        contentType: 'post',
-        stage: 'completed',
-        progress: 100
-      });
-
-      console.log(`✅ Пост ${id} успешно отправлен и удалён из черновиков`);
-
-      setTimeout(() => {
-        this.notifyProgress(null);
-      }, 2000);
+      await this.finalizePostUpload(id, offlineMetadata, images, track);
     } catch (error: any) {
       throw error;
     }
@@ -399,13 +364,58 @@ class OfflineContentQueue {
         progress: 100
       });
 
-      // console.log(`✅ Метка ${id} успешно отправлена и удалена из черновиков`);
+
 
       setTimeout(() => {
         this.notifyProgress(null);
       }, 2000);
     } catch (error: any) {
       throw error;
+    }
+  }
+
+  /**
+   * Вспомогательные функции для маршрутов
+   */
+  private async ensureMarkersForPoints(points: Array<any>): Promise<string[]> {
+    const ensuredMarkerIds: string[] = [];
+
+    for (const point of points || []) {
+      if (point?.id?.startsWith?.('pending_')) {
+        try {
+          const markerResponse = await apiClient.post('/markers', {
+            title: point.title || `Точка маршрута`,
+            latitude: point.latitude,
+            longitude: point.longitude,
+            category: 'route',
+            description: point.description
+          });
+          ensuredMarkerIds.push(markerResponse.data.id);
+        } catch (e) {
+          console.warn('Ошибка создания маркера для точки маршрута:', e);
+        }
+      } else if (point?.id) {
+        ensuredMarkerIds.push(point.id);
+      }
+    }
+
+    return ensuredMarkerIds;
+  }
+
+  private async tryAwardXPForRoute(createdId: string | null): Promise<void> {
+    try {
+      const userSnapshot = storageService.getItem('user');
+      if (!createdId || !userSnapshot) return;
+      const user = JSON.parse(userSnapshot);
+      const userId = user?.id;
+      if (!userId) return;
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { gamificationFacade } = require('./gamificationFacade');
+      if (gamificationFacade && typeof gamificationFacade.addXP === 'function') {
+        await gamificationFacade.addXP({ userId, source: 'route_created', amount: 50, contentId: createdId, contentType: 'route' });
+      }
+    } catch (e) {
+      console.debug('[OfflineContentQueue] gamification error:', e);
     }
   }
 
@@ -424,27 +434,7 @@ class OfflineContentQueue {
       });
 
       // Сначала создаём маркеры для точек маршрута (если нужно)
-      const ensuredMarkerIds: string[] = [];
-      for (const point of contentData.points || []) {
-        if (point.id && point.id.startsWith('pending_')) {
-          // Создаём маркер для точки
-          try {
-            const markerResponse = await apiClient.post('/markers', {
-              title: point.title || `Точка маршрута`,
-              latitude: point.latitude,
-              longitude: point.longitude,
-              category: 'route',
-              description: point.description
-            });
-            ensuredMarkerIds.push(markerResponse.data.id);
-          } catch (e) {
-            console.warn('Ошибка создания маркера для точки маршрута:', e);
-            // Продолжаем без этого маркера
-          }
-        } else if (point.id) {
-          ensuredMarkerIds.push(point.id);
-        }
-      }
+      const ensuredMarkerIds = await this.ensureMarkersForPoints(contentData.points || []);
 
       // Вычисляем метаданные офлайн-сессии
       const offlineMetadata = this.calculateOfflineSessionMetadata(draft);
@@ -483,7 +473,7 @@ class OfflineContentQueue {
           try {
             await offlineContentStorage.deleteDraft(id);
           } catch (e) {
-            // swallow
+            console.warn('[OfflineContentQueue] Failed removing draft after duplicate route error:', e);
           }
           this.notifyProgress({
             contentId: id,
@@ -505,29 +495,8 @@ class OfflineContentQueue {
       });
 
       // Попытка начислить XP за создание маршрута (если есть текущий пользователь)
-      try {
-        const createdId = createResponse?.data?.id || null;
-        const userSnapshot = storageService.getItem('user');
-        if (createdId && userSnapshot) {
-          try {
-            const user = JSON.parse(userSnapshot);
-            const userId = user?.id;
-            if (userId) {
-              // Используем фасад геймификации
-              // eslint-disable-next-line @typescript-eslint/no-var-requires
-              const { gamificationFacade } = require('./gamificationFacade');
-              if (gamificationFacade && typeof gamificationFacade.addXP === 'function') {
-                // Рекомендуемый источник: 'route_created', базовое значение 50 XP
-                await gamificationFacade.addXP({ userId, source: 'route_created', amount: 50, contentId: createdId, contentType: 'route' });
-              }
-            }
-          } catch (e) {
-            // ignore parsing/errors
-          }
-        }
-      } catch (e) {
-        // ignore gamification errors
-      }
+      const createdId = createResponse?.data?.id || null;
+      await this.tryAwardXPForRoute(createdId);
 
       // Успешно отправлено - удаляем из IndexedDB
       await offlineContentStorage.deleteDraft(id);
@@ -539,7 +508,7 @@ class OfflineContentQueue {
         progress: 100
       });
 
-      // console.log(`✅ Маршрут ${id} успешно отправлен и удалён из черновиков`);
+
 
       setTimeout(() => {
         this.notifyProgress(null);
@@ -633,7 +602,7 @@ class OfflineContentQueue {
         progress: 100
       });
 
-      // console.log(`✅ Событие ${id} успешно отправлено и удалено из черновиков`);
+
 
       setTimeout(() => {
         this.notifyProgress(null);
@@ -650,22 +619,22 @@ class OfflineContentQueue {
     try {
       switch (draft.contentType) {
         case 'post':
-          await this.uploadPostDraft(draft as OfflinePostDraft);
+          await this.uploadPostDraft(draft);
           break;
         case 'marker':
-          await this.uploadMarkerDraft(draft as OfflineMarkerDraft);
+          await this.uploadMarkerDraft(draft);
           break;
         case 'route':
-          await this.uploadRouteDraft(draft as OfflineRouteDraft);
+          await this.uploadRouteDraft(draft);
           break;
         case 'event':
-          await this.uploadEventDraft(draft as OfflineEventDraft);
+          await this.uploadEventDraft(draft);
           break;
         default:
           throw new Error(`Неизвестный тип контента: ${(draft as any).contentType}`);
       }
     } catch (error: any) {
-      // console.error(`❌ Ошибка отправки ${draft.contentType} ${draft.id}:`, error);
+      console.error(`❌ Ошибка отправки ${draft.contentType} ${draft.id}:`, error);
 
       const errorMessage = error.response?.data?.message || error.message || 'Неизвестная ошибка';
       // Считаем ошибку ретраемовой, если это сетевая ошибка или 5xx от сервера
@@ -693,8 +662,8 @@ class OfflineContentQueue {
         // Если это сетевая ошибка, планируем повтор через задержку
         if (isNetworkError) {
           const delay = this.getRetryDelay(newRetries);
-          // console.log(`⏳ Планируем повтор через ${delay / 1000} секунд для ${draft.contentType} ${draft.id}`);
-          
+
+
           setTimeout(() => {
             this.processQueue();
           }, delay);
@@ -723,7 +692,6 @@ class OfflineContentQueue {
 
     // Проверяем наличие интернета
     if (!navigator.onLine) {
-      // console.log('📴 Нет интернета, пропускаем обработку очереди');
       return;
     }
 
@@ -737,7 +705,6 @@ class OfflineContentQueue {
       );
 
       if (readyDrafts.length === 0) {
-        // console.log('✅ Нет черновиков для отправки');
         return;
       }
 
@@ -755,7 +722,7 @@ class OfflineContentQueue {
         this.processQueue();
       }, 1000);
     } catch (error) {
-      // console.error('Ошибка обработки очереди:', error);
+      console.error('Ошибка обработки очереди:', error);
     } finally {
       this.isProcessing = false;
     }
@@ -826,17 +793,14 @@ class OfflineContentQueue {
 export const offlineContentQueue = new OfflineContentQueue();
 
 // Автоматический запуск при появлении интернета
-if (typeof window !== 'undefined') {
-  window.addEventListener('online', () => {
-    // console.log('🌐 Интернет восстановлен, запускаем обработку очереди');
+if (typeof globalThis !== 'undefined' && (globalThis as any).window) {
+  (globalThis as any).window.addEventListener('online', () => {
     offlineContentQueue.start();
   });
 
   // Запуск при загрузке страницы (если есть черновики)
-  window.addEventListener('load', () => {
-    // setTimeout(() => {
-    //   offlineContentQueue.start();
-    // }, 2000); // Небольшая задержка для инициализации
+  (globalThis as any).window.addEventListener('load', () => {
+    // intentionally not auto-starting to avoid noisy network ops on load
   });
 }
 

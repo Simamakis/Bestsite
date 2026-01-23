@@ -13,8 +13,8 @@
 - 📝 **Текст** объединяется с **картами** и **маршрутами**
 - 🗺️ **Геолокация** становится частью истории
 - ⏰ **События** привязываются к времени и месту
-- 💬 **Чат** позволяет обсуждать контент в реальном времени
-- 📚 **Блоги** трансформируются в **интерактивные книги**
+- 🎮 **Геймификация** мотивирует пользователей через достижения и уровни
+- 🌍 **Сообщество** создает, делится и исследует вместе
 
 ## 🛠️ Технологии
 
@@ -26,7 +26,7 @@
 - **PostgreSQL 13+** - реляционная база данных
 - **JWT** - аутентификация и авторизация
 - **bcrypt** - хеширование паролей
-- **WebSocket** - реальное время для чата
+- **WebSocket** - реальное время для уведомлений
 
 ### Дополнительные библиотеки
 - **pg** - драйвер PostgreSQL для Node.js
@@ -46,8 +46,8 @@
 
 1. **Клонируйте репозиторий:**
    ```bash
-   git clone https://github.com/simamakis/bestsite.git
-   cd best_site/backend
+   git clone https://github.com/simamakis/geoblog.git
+   cd geoblog/backend
    ```
 
 2. **Установите зависимости:**
@@ -58,7 +58,7 @@
 3. **Настройте базу данных:**
    ```bash
    # Создайте базу данных PostgreSQL
-   createdb bestsite
+   createdb geoblog
    
    # Или используйте существующую
    ```
@@ -90,13 +90,13 @@
 backend/
 ├── src/
 │   ├── controllers/        # Контроллеры API
-│   │   ├── userController.js      # Управление пользователями
-│   │   ├── blogController.js      # Управление интерактивными блогами
-│   │   ├── bookController.js      # Управление книгами из блогов
-│   │   ├── activityController.js  # Система активности пользователей
-│   │   ├── chatController.js      # Управление чатом
-│   │   ├── eventController.js     # Управление событиями
-│   │   └── friendsController.js   # Управление друзьями
+│   │   ├── userController.js         # Управление пользователями
+│   │   ├── postController.js         # Управление постами
+│   │   ├── activityController.js     # Система активности пользователей
+│   │   ├── gamificationController.js # Система геймификации и достижений
+│   │   ├── eventController.js        # Управление событиями
+│   │   ├── moderationController.js   # Модерация контента
+│   │   └── friendsController.js      # Управление друзьями
 │   ├── database/          # Конфигурация базы данных
 │   │   ├── config/
 │   │   │   └── database.config.ts # Конфигурация TypeORM
@@ -104,32 +104,33 @@ backend/
 │   │       ├── 1234567890-CreateUsers.ts
 │   │       ├── 1234567891-CreateMarkers.ts
 │   │       ├── 1234567892-CreateRoutes.ts
-│   │       ├── 1234567893-CreateBlogs.ts
-│   │       ├── 1234567894-CreateBooks.ts
-│   │       └── 1234567895-CreateActivities.ts
+│   │       ├── 1234567893-CreatePosts.ts
+│   │       ├── 1234567894-CreateActivities.ts
+│   │       ├── 1234567895-CreateGamification.ts
+│   │       └── 1234567896-CreateModeration.ts
 │   ├── entities/          # Сущности TypeORM
-│   │   ├── User.ts        # Модель пользователя
-│   │   ├── Blog.ts        # Модель интерактивного блога
-│   │   ├── Book.ts        # Модель книги
-│   │   ├── Activity.ts    # Модель активности
-│   │   ├── Marker.ts      # Модель метки
-│   │   ├── Route.ts       # Модель маршрута
-│   │   ├── RouteWaypoint.ts # Модель точки маршрута
-│   │   ├── ChatRoom.ts    # Модель комнаты чата
-│   │   ├── ChatMessage.ts # Модель сообщения чата
-│   │   └── Event.ts       # Модель события
+│   │   ├── User.ts              # Модель пользователя
+│   │   ├── Post.ts              # Модель поста
+│   │   ├── Activity.ts          # Модель активности
+│   │   ├── Marker.ts            # Модель метки
+│   │   ├── Route.ts             # Модель маршрута
+│   │   ├── RouteWaypoint.ts     # Модель точки маршрута
+│   │   ├── Achievement.ts       # Модель достижения
+│   │   ├── UserLevel.ts         # Модель уровня пользователя
+│   │   ├── ModerationLog.ts     # Модель логов модерации
+│   │   └── Event.ts             # Модель события
 │   ├── middleware/        # Middleware
 │   │   ├── auth.js        # Аутентификация JWT
 │   │   ├── validation.js  # Валидация данных
 │   │   └── zoneGuard.js   # Защита зон
-│   ├── routes/           # Маршруты API
-│   │   ├── userRoutes.js  # Маршруты пользователей
-│   │   ├── blogRoutes.js  # Маршруты интерактивных блогов
-│   │   ├── bookRoutes.js  # Маршруты книг
-│   │   ├── activityRoutes.js # Маршруты активности
-│   │   ├── chatRoutes.js  # Маршруты чата
-│   │   ├── eventRoutes.js # Маршруты событий
-│   │   └── friendRoutes.js # Маршруты друзей
+│   ├── routes/              # Маршруты API
+│   │   ├── userRoutes.js        # Маршруты пользователей
+│   │   ├── postRoutes.js        # Маршруты постов
+│   │   ├── activityRoutes.js    # Маршруты активности
+│   │   ├── gamificationRoutes.js # Маршруты геймификации
+│   │   ├── moderationRoutes.js  # Маршруты модерации
+│   │   ├── eventRoutes.js       # Маршруты событий
+│   │   └── friendRoutes.js      # Маршруты друзей
 │   ├── utils/            # Утилиты
 │   │   ├── jwt.js         # JWT утилиты
 │   │   ├── password.js    # Хеширование паролей
@@ -144,7 +145,7 @@ backend/
 ├── logs/                 # Логи приложения
 ├── public/              # Публичные файлы
 │   └── uploads/         # Загруженные файлы
-├── database.config.cjs  # Конфигурация БД (CommonJS)
+# Конфигурация БД (CommonJS)
 ├── ormconfig.json       # Конфигурация TypeORM
 ├── package.json
 └── tsconfig.json
@@ -157,9 +158,9 @@ backend/
 # База данных
 DB_HOST=localhost
 DB_PORT=5432
-DB_USER=bestuser_temp
-DB_PASSWORD=55555
-DB_DATABASE=bestsite
+DB_USER=geoblog_user
+DB_PASSWORD=secure_password
+DB_DATABASE=geoblog
 
 # JWT
 JWT_SECRET=your_jwt_secret_key
@@ -219,25 +220,17 @@ GET    /api/users/profile      # Получение профиля
 PUT    /api/users/profile      # Обновление профиля
 ```
 
-### Интерактивные блоги
+### Интерактивные посты
 ```
-GET    /api/blogs              # Получение всех блогов
-POST   /api/blogs              # Создание интерактивного блога
-GET    /api/blogs/:id          # Получение блога по ID
-PUT    /api/blogs/:id          # Обновление блога
-DELETE /api/blogs/:id          # Удаление блога
-POST   /api/blogs/:id/publish  # Публикация блога
-POST   /api/blogs/:id/draft    # Сохранение как черновик
-```
-
-### Книги из блогов
-```
-GET    /api/books              # Получение всех книг
-POST   /api/books              # Создание книги из блогов
-GET    /api/books/:id          # Получение книги по ID
-PUT    /api/books/:id          # Обновление книги
-DELETE /api/books/:id          # Удаление книги
-POST   /api/books/:id/publish  # Публикация книги
+GET    /api/posts              # Получение всех постов
+POST   /api/posts              # Создание поста
+GET    /api/posts/:id          # Получение поста по ID
+PUT    /api/posts/:id          # Обновление поста
+DELETE /api/posts/:id          # Удаление поста
+POST   /api/posts/:id/publish  # Публикация поста
+POST   /api/posts/:id/draft    # Сохранение как черновик
+GET    /api/posts/:id/comments # Получение комментариев
+POST   /api/posts/:id/comments # Добавление комментария
 ```
 
 ### Система активности
@@ -266,16 +259,22 @@ PUT    /api/routes/:id         # Обновление маршрута
 DELETE /api/routes/:id         # Удаление маршрута
 ```
 
-### Чат
+### Геймификация и достижения
 ```
-GET    /api/chat/hashtag-rooms           # Получение комнат чата
-POST   /api/chat/hashtag-rooms           # Создание комнаты
-GET    /api/chat/hashtag-rooms/:id       # Получение комнаты
-GET    /api/chat/hashtag-rooms/:id/messages # Сообщения комнаты
-POST   /api/chat/hashtag-rooms/:id/messages # Отправка сообщения
-POST   /api/chat/archive/:id             # Архивирование комнаты
-POST   /api/chat/delete/:id              # Удаление комнаты
-POST   /api/chat/restore/:id             # Восстановление комнаты
+GET    /api/gamification/profile         # Профиль геймификации пользователя
+GET    /api/gamification/achievements    # Получение всех достижений
+GET    /api/gamification/leaderboard     # Таблица лидеров
+POST   /api/gamification/daily-check-in  # Ежедневная проверка
+GET    /api/gamification/stats           # Статистика пользователя
+```
+
+### Модерация
+```
+GET    /api/moderation/queue             # Очередь модерации
+POST   /api/moderation/:id/approve       # Одобрить контент
+POST   /api/moderation/:id/reject        # Отклонить контент
+GET    /api/moderation/logs              # Логи модерации
+POST   /api/moderation/ban-user          # Блокировка пользователя
 ```
 
 ### События
@@ -291,15 +290,19 @@ DELETE /api/events/:id         # Удаление события
 
 ### Основные таблицы
 - **users** - пользователи системы
-- **blogs** - интерактивные блоги
-- **books** - книги, созданные из блогов
+- **user_profiles** - профили и настройки пользователей
+- **user_levels** - система уровней и XP
+- **posts** - интерактивные посты
+- **post_comments** - комментарии к постам
 - **activities** - система активности пользователей
+- **activity_feed** - лента активности с контролем приватности
+- **achievements** - достижения и бейджи
+- **user_achievements** - прогресс пользователя в достижениях
 - **markers** - метки на карте
 - **routes** - маршруты
 - **route_waypoints** - точки маршрутов
-- **chat_rooms** - комнаты чата
-- **chat_messages** - сообщения чата
 - **events** - события
+- **moderation_logs** - логи модерации и контроля качества
 - **user_friends** - друзья пользователей
 
 ### Инновационные возможности
@@ -373,10 +376,10 @@ pm2 start ecosystem.config.js
 ### Docker
 ```bash
 # Сборка образа
-docker build -t wayatom-backend .
+docker build -t geoblog-backend .
 
 # Запуск контейнера
-docker run -p 3002:3002 wayatom-backend
+docker run -p 3002:3002 geoblog-backend
 ```
 
 ## 📊 Мониторинг
@@ -395,25 +398,36 @@ GET /api/health
 
 ## 🌟 Уникальные возможности
 
-### Интерактивные блоги
+### Интерактивные посты
 - **Геолокационная привязка** контента
 - **Интеграция с картами** и маршрутами
 - **Временная привязка** событий
 - **Интерактивные элементы** (изображения, ссылки, маркеры)
 - **Система черновиков** и публикации
+- **Редактор постов** с поддержкой медиа
+- **Комментарии** и обсуждения
 
-### Система книг
-- **Трансформация блогов** в книги
-- **Кастомные обложки** с градиентами
-- **Динамические шаблоны** книг
-- **Продвинутый редактор** обложек
-- **Экспорт** в различные форматы
-
-### Система активности
+### Система активности и геймификации
 - **60+ типов активности** пользователей
-- **Цветовая кодировка** действий
+- **Система XP и уровней** с математическими формулами
+- **Достижения и бейджи** за различные действия
+- **Ежедневные цели** и стрик активности
+- **Таблица лидеров** для конкуренции
 - **Статистика** и аналитика
-- **Уведомления** в реальном времени
+- **Лента активности** с контролем приватности
+
+### Система модерации
+- **AI-фильтрация** контента
+- **Панель администратора** для модерации
+- **Логирование** всех действий модерации
+- **Система блокировки** пользователей
+- **Аналитика** нарушений
+
+### Офлайн режим
+- **Полная поддержка** создания контента без интернета
+- **IndexedDB** для хранения данных
+- **Очередь синхронизации** с retry механикой
+- **Автоматическая синхронизация** при восстановлении сети
 
 ## 🤝 Разработка
 
@@ -436,4 +450,4 @@ GET /api/health
 
 ---
 
-**WayAtom Backend — революционная платформа для интерактивных блогов** 🚀📚✨
+**ГеоБлог.рф Backend — революционная платформа для интерактивных блогов** 🚀📚✨

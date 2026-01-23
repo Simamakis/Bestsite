@@ -42,8 +42,8 @@ export default defineConfig({
         changeOrigin: true,
         secure: true,
         rewrite: (path) => path.replace(/^\/ors/, ''),
-        },
       },
+    },
   },
   base: './',
   build: {
@@ -56,7 +56,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           // Выделяем большие библиотеки в отдельные чанки
-          'maplibre': ['maplibre-gl'],
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
           'ui-vendor': ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-select'],
           'framer-motion': ['framer-motion'],

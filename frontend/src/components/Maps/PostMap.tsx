@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { projectManager } from '../../services/projectManager';
 import { getRenderableRouteGeometry } from '../../services/routeGeometryUtil';
-import { loadMapsGL } from '../../services/mapsGLLoader';
 import { getRoutePolyline } from '../../services/routingService';
 import MiniMarkerPopup from '../Map/MiniMarkerPopup';
 import MarkerPopup from '../Map/MarkerPopup';
@@ -66,12 +65,12 @@ export const PostMap: React.FC<PostMapProps> = ({
   const hasCenteredRef = useRef<boolean>(false);
   const clickedMarkerElementRef = useRef<HTMLElement | null>(null); // Для управления анимацией метки
   const lastClickedMarkerDataRef = useRef<any>(null); // Сохраняем данные последнего кликнутого маркера
-  
+
   // Размеры мини-попапа (из CSS)
   const MINI_POPUP_WIDTH = 140;
   const MINI_POPUP_HEIGHT = 200;
   const MINI_POPUP_PADDING = 10; // Отступ от границ карты
-  
+
   // Размеры маркера (из mapsglAdapter.ts)
   const MARKER_HEIGHT = 44; // Высота маркера
   const MARKER_POPUP_GAP = 2; // Отступ между маркером и попапом (2мм ≈ 2px)
@@ -87,12 +86,12 @@ export const PostMap: React.FC<PostMapProps> = ({
     if (route?.route_data?.geometry && Array.isArray(route.route_data.geometry) && route.route_data.geometry.length >= 2) {
       return route.route_data.geometry;
     }
-    
+
     // ПРИОРИТЕТ 2: Используем points из route
     if (route?.points && Array.isArray(route.points) && route.points.length >= 2) {
       return route.points;
     }
-    
+
     // ПРИОРИТЕТ 3: Fallback на getRenderableRouteGeometry
     const fallback = getRenderableRouteGeometry(route);
     if (fallback.length >= 2) {
@@ -147,29 +146,29 @@ export const PostMap: React.FC<PostMapProps> = ({
   // Функция для обновления позиции мини-попапа относительно DOM-элемента метки
   const updateMiniPopupPosition = useCallback(() => {
     if (!miniPopup || !miniPopup.markerElement || !containerRef.current) return;
-    
+
     try {
       const markerElement = miniPopup.markerElement;
       const container = containerRef.current;
-      
+
       // Получаем позицию метки относительно viewport
       const markerRect = markerElement.getBoundingClientRect();
       const containerRect = container.getBoundingClientRect();
-      
+
       // Вычисляем позицию метки относительно контейнера карты
       // Центр метки по горизонтали
       const markerX = markerRect.left - containerRect.left + markerRect.width / 2;
-      
+
       // ВЕРХНЯЯ ТОЧКА КАПЛИ - это верхняя граница элемента (markerRect.top)
       // Метка НЕПОДВИЖНА - всегда используем верхнюю границу напрямую
       const markerTopY = markerRect.top - containerRect.top;
-      
+
       // Попап должен быть строго НАД верхней точкой, не перекрывая её
       // Используем верхнюю точку как базовую позицию
       const markerY = markerTopY;
-      
+
       miniPopupPositionRef.current = { x: markerX, y: markerY };
-      
+
       // Обновляем позицию попапа
       setMiniPopup({
         ...miniPopup,
@@ -182,27 +181,27 @@ export const PostMap: React.FC<PostMapProps> = ({
   // Функция для обновления позиции стандартного попапа относительно DOM-элемента метки
   const updateStandardPopupPosition = useCallback(() => {
     if (!selectedMarkerIdForPopup || !standardPopupMarkerElementRef.current || !containerRef.current) return;
-    
+
     try {
       const markerElement = standardPopupMarkerElementRef.current;
       const container = containerRef.current;
-      
+
       // Получаем позицию метки относительно viewport
       const markerRect = markerElement.getBoundingClientRect();
       const containerRect = container.getBoundingClientRect();
-      
+
       // Вычисляем позицию метки относительно контейнера карты
       // Центр метки по горизонтали
       const markerX = markerRect.left - containerRect.left + markerRect.width / 2;
-      
+
       // ВЕРХНЯЯ ТОЧКА КАПЛИ - это верхняя граница элемента (markerRect.top)
       // Метка НЕПОДВИЖНА - всегда используем верхнюю границу напрямую
       const markerTopY = markerRect.top - containerRect.top;
-      
+
       // Попап должен быть строго НАД верхней точкой, не перекрывая её
       // Используем верхнюю точку как базовую позицию
       const markerY = markerTopY;
-      
+
       standardPopupPositionRef.current = { x: markerX, y: markerY };
     } catch (e) {
     }
@@ -211,32 +210,32 @@ export const PostMap: React.FC<PostMapProps> = ({
   useEffect(() => {
     const handleMarkerClick = (e: CustomEvent) => {
       const { marker, position, element } = e.detail;
-      
+
       // Сохраняем данные маркера для использования в стандартном попапе
       lastClickedMarkerDataRef.current = marker;
-      
+
       // Сохраняем ссылку на элемент метки для управления анимацией
       if (element) {
         clickedMarkerElementRef.current = element;
         // Сохраняем данные маркера в элементе тоже
         (element as any).__lastMarkerData = marker;
-        
+
         // Вычисляем позицию попапа относительно DOM-элемента метки
         try {
           const container = containerRef.current;
           if (container) {
             const markerRect = element.getBoundingClientRect();
             const containerRect = container.getBoundingClientRect();
-            
+
             // Центр метки по горизонтали
             const markerX = markerRect.left - containerRect.left + markerRect.width / 2;
             // ВЕРХНЯЯ ТОЧКА КАПЛИ - это верхняя граница элемента
             // Метка НЕПОДВИЖНА - всегда используем верхнюю границу напрямую
             const markerTopY = markerRect.top - containerRect.top;
             const markerY = markerTopY;
-            
-            setMiniPopup({ 
-              marker, 
+
+            setMiniPopup({
+              marker,
               position: { x: markerX, y: markerY },
               markerElement: element // Сохраняем ссылку на DOM-элемент
             });
@@ -280,13 +279,13 @@ export const PostMap: React.FC<PostMapProps> = ({
       window.removeEventListener('marker-click', handleMarkerClick as EventListener);
     };
   }, []);
-  
+
   // Обновляем позицию попапа при изменении зума/движении карты
   useEffect(() => {
     if (!miniPopup || !miniPopup.markerElement || !mapRef.current) return;
-    
+
     const map = mapRef.current;
-    
+
     // Функция обновления позиции с throttling для производительности
     let rafId: number | null = null;
     const updatePosition = () => {
@@ -296,13 +295,13 @@ export const PostMap: React.FC<PostMapProps> = ({
         rafId = null;
       });
     };
-    
+
     // Подписываемся на события изменения карты
     map.on?.('move', updatePosition);
     map.on?.('zoom', updatePosition);
     map.on?.('moveend', updatePosition);
     map.on?.('zoomend', updatePosition);
-    
+
     // Обновляем позицию при изменении DOM-элемента метки
     const markerElement = miniPopup.markerElement;
     if (markerElement) {
@@ -310,7 +309,7 @@ export const PostMap: React.FC<PostMapProps> = ({
       const observer = new MutationObserver(() => {
         updatePosition();
       });
-      
+
       // Наблюдаем за изменениями атрибутов и стилей
       observer.observe(markerElement, {
         attributes: true,
@@ -318,14 +317,14 @@ export const PostMap: React.FC<PostMapProps> = ({
         childList: false,
         subtree: false
       });
-      
+
       // Также обновляем позицию периодически во время анимации
       const intervalId = setInterval(() => {
         if (miniPopup && miniPopup.markerElement) {
           updatePosition();
         }
       }, 16); // ~60fps
-      
+
       return () => {
         map.off?.('move', updatePosition);
         map.off?.('zoom', updatePosition);
@@ -338,7 +337,7 @@ export const PostMap: React.FC<PostMapProps> = ({
         }
       };
     }
-    
+
     return () => {
       map.off?.('move', updatePosition);
       map.off?.('zoom', updatePosition);
@@ -353,9 +352,9 @@ export const PostMap: React.FC<PostMapProps> = ({
   // Обновляем позицию стандартного попапа при изменении зума/движении карты
   useEffect(() => {
     if (!selectedMarkerIdForPopup || !standardPopupMarkerElementRef.current || !mapRef.current) return;
-    
+
     const map = mapRef.current;
-    
+
     // Функция обновления позиции с throttling для производительности
     let rafId: number | null = null;
     const updatePosition = () => {
@@ -365,13 +364,13 @@ export const PostMap: React.FC<PostMapProps> = ({
         rafId = null;
       });
     };
-    
+
     // Подписываемся на события изменения карты
     map.on?.('move', updatePosition);
     map.on?.('zoom', updatePosition);
     map.on?.('moveend', updatePosition);
     map.on?.('zoomend', updatePosition);
-    
+
     // Обновляем позицию при изменении DOM-элемента метки
     const markerElement = standardPopupMarkerElementRef.current;
     if (markerElement) {
@@ -379,7 +378,7 @@ export const PostMap: React.FC<PostMapProps> = ({
       const observer = new MutationObserver(() => {
         updatePosition();
       });
-      
+
       // Наблюдаем за изменениями атрибутов и стилей
       observer.observe(markerElement, {
         attributes: true,
@@ -387,14 +386,14 @@ export const PostMap: React.FC<PostMapProps> = ({
         childList: false,
         subtree: false
       });
-      
+
       // Также обновляем позицию периодически во время анимации
       const intervalId = setInterval(() => {
         if (selectedMarkerIdForPopup && standardPopupMarkerElementRef.current) {
           updatePosition();
         }
       }, 16); // ~60fps
-      
+
       return () => {
         map.off?.('move', updatePosition);
         map.off?.('zoom', updatePosition);
@@ -407,7 +406,7 @@ export const PostMap: React.FC<PostMapProps> = ({
         }
       };
     }
-    
+
     return () => {
       map.off?.('move', updatePosition);
       map.off?.('zoom', updatePosition);
@@ -421,7 +420,7 @@ export const PostMap: React.FC<PostMapProps> = ({
 
   // УБРАЛИ ВСЮ АВТОМАТИЧЕСКУЮ ПОДСТРОЙКУ КАРТЫ
   // Метка и попап остаются неподвижными, пользователь сам подвинет карту если нужно
-  
+
   // Загружаем полные данные маркера по ID, если их нет в lastClickedMarkerDataRef
   useEffect(() => {
     if (!selectedMarkerIdForPopup) {
@@ -429,16 +428,16 @@ export const PostMap: React.FC<PostMapProps> = ({
       isLoadingMarkerRef.current = false;
       return;
     }
-    
+
     // Если уже есть полные данные в lastClickedMarkerDataRef с photo_urls, используем их
-    if (lastClickedMarkerDataRef.current && 
-        lastClickedMarkerDataRef.current.id === selectedMarkerIdForPopup &&
-        lastClickedMarkerDataRef.current.photo_urls &&
-        lastClickedMarkerDataRef.current.photo_urls.length > 0) {
+    if (lastClickedMarkerDataRef.current &&
+      lastClickedMarkerDataRef.current.id === selectedMarkerIdForPopup &&
+      lastClickedMarkerDataRef.current.photo_urls &&
+      lastClickedMarkerDataRef.current.photo_urls.length > 0) {
       setLoadedMarkerData(lastClickedMarkerDataRef.current);
       return;
     }
-    
+
     // Иначе загружаем полные данные по ID
     if (!isLoadingMarkerRef.current) {
       isLoadingMarkerRef.current = true;
@@ -490,34 +489,33 @@ export const PostMap: React.FC<PostMapProps> = ({
   // Ждём, пока контейнер будет готов (имеет размеры)
   useEffect(() => {
     if (!containerRef.current || initializedRef.current) return;
-    
+
     const initMap = async () => {
       // Ждём, пока контейнер будет готов и будет иметь размеры
       let mapElement = containerRef.current;
       let attempts = 0;
       const maxAttempts = 50; // 5 секунд максимум (50 * 100ms)
-      
+
       while ((!mapElement || mapElement.offsetWidth === 0 || mapElement.offsetHeight === 0) && attempts < maxAttempts) {
         await new Promise(resolve => setTimeout(resolve, 100));
         mapElement = containerRef.current;
         attempts++;
       }
-      
+
       if (!mapElement) {
         return;
       }
-      
+
       if (mapElement.offsetWidth === 0 || mapElement.offsetHeight === 0) {
         return;
       }
-      
+
       if (initializedRef.current) return; // Проверяем еще раз после ожидания
-    initializedRef.current = true;
-      
+      initializedRef.current = true;
+
       try {
-        await loadMapsGL();
         await projectManager.initializeMap(mapElement, {
-          provider: 'mapsgl',
+          provider: 'leaflet',
           center: center || DEFAULT_CENTER,
           zoom,
           markers: [],
@@ -533,7 +531,7 @@ export const PostMap: React.FC<PostMapProps> = ({
         initializedRef.current = false; // Разрешаем повторную попытку
       }
     };
-    
+
     initMap();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Пустой массив зависимостей = инициализация только один раз
@@ -549,7 +547,7 @@ export const PostMap: React.FC<PostMapProps> = ({
   const memoizedAnchors = useMemo(() => {
     return anchors || [];
   }, [
-    Array.isArray(anchors) 
+    Array.isArray(anchors)
       ? anchors.map(a => `${a.id}-${a.lat}-${a.lon}-${a.category || ''}`).join(',')
       : ''
   ]);
@@ -573,106 +571,106 @@ export const PostMap: React.FC<PostMapProps> = ({
   // Добавляем маркеры и маршруты после загрузки карты (ждём готовности карты)
   useEffect(() => {
     if (!initializedRef.current) return;
-    
-      // Пропускаем перерисовку, если данных нет или не изменились
-      const sig = buildSignature();
-      const hasAnyAnchors = (memoizedAnchors || []).some(a => Number.isFinite(a.lat) && Number.isFinite(a.lon));
-      const hasAnyRoute = Array.isArray(renderableGeometry) && renderableGeometry.length >= 2;
-      if (!hasAnyAnchors && !hasAnyRoute) {
-        return;
-      }
-      if (sig === lastSignatureRef.current) {
-        return;
-      }
 
-        // Используем задержку, чтобы убедиться, что карта полностью загружена
-      const timer = setTimeout(async () => {
-        try {
-          // Очищаем карту перед добавлением новых элементов
-          // Non-destructive clear to avoid removing preserved background renderer
-          projectManager.getMapApi().clear();
-          // Очищаем отслеживание добавленных меток
-          addedMarkerIdsRef.current.clear();
-          
-          // Дополнительная задержка после clear, чтобы карта успела полностью очиститься
-          await new Promise(resolve => setTimeout(resolve, 150));
-          
-          // Если есть маршрут с геометрией, добавляем маркеры начала и конца
-          let routeStartMarker: PostMapAnchor | null = null;
-          let routeEndMarker: PostMapAnchor | null = null;
-          
-          // Всегда рисуем маршрут, если есть геометрия
-          // Если это прямая линия и идёт перестроение, renderableGeometry будет использовать исходную
-          // После перестроения renderableGeometry обновится на перестроенную геометрию
-          const shouldDrawRoute = Array.isArray(renderableGeometry) && renderableGeometry.length >= 2;
-          
-          if (shouldDrawRoute) {
-            // Если сохранённая geometry прямая или отсутствует — достроим по дорогам через ORS
-            let geometryForDrawing: LatLng[] = renderableGeometry;
-            try {
-              const savedLen = Array.isArray(route?.route_data?.geometry) ? route!.route_data!.geometry.length : 0;
-              const needsRebuild = (!savedLen || savedLen < 3) || isStraightLine(renderableGeometry);
-              if (needsRebuild) {
-                const endpoints: LatLng[] = [renderableGeometry[0], renderableGeometry[renderableGeometry.length - 1]];
-                const rebuilt = await getRoutePolyline(endpoints, 'driving-car');
-                if (Array.isArray(rebuilt) && rebuilt.length > 2) {
-                  geometryForDrawing = rebuilt as LatLng[];
-                }
+    // Пропускаем перерисовку, если данных нет или не изменились
+    const sig = buildSignature();
+    const hasAnyAnchors = (memoizedAnchors || []).some(a => Number.isFinite(a.lat) && Number.isFinite(a.lon));
+    const hasAnyRoute = Array.isArray(renderableGeometry) && renderableGeometry.length >= 2;
+    if (!hasAnyAnchors && !hasAnyRoute) {
+      return;
+    }
+    if (sig === lastSignatureRef.current) {
+      return;
+    }
+
+    // Используем задержку, чтобы убедиться, что карта полностью загружена
+    const timer = setTimeout(async () => {
+      try {
+        // Очищаем карту перед добавлением новых элементов
+        // Non-destructive clear to avoid removing preserved background renderer
+        projectManager.getMapApi().clear();
+        // Очищаем отслеживание добавленных меток
+        addedMarkerIdsRef.current.clear();
+
+        // Дополнительная задержка после clear, чтобы карта успела полностью очиститься
+        await new Promise(resolve => setTimeout(resolve, 150));
+
+        // Если есть маршрут с геометрией, добавляем маркеры начала и конца
+        let routeStartMarker: PostMapAnchor | null = null;
+        let routeEndMarker: PostMapAnchor | null = null;
+
+        // Всегда рисуем маршрут, если есть геометрия
+        // Если это прямая линия и идёт перестроение, renderableGeometry будет использовать исходную
+        // После перестроения renderableGeometry обновится на перестроенную геометрию
+        const shouldDrawRoute = Array.isArray(renderableGeometry) && renderableGeometry.length >= 2;
+
+        if (shouldDrawRoute) {
+          // Если сохранённая geometry прямая или отсутствует — достроим по дорогам через ORS
+          let geometryForDrawing: LatLng[] = renderableGeometry;
+          try {
+            const savedLen = Array.isArray(route?.route_data?.geometry) ? route!.route_data!.geometry.length : 0;
+            const needsRebuild = (!savedLen || savedLen < 3) || isStraightLine(renderableGeometry);
+            if (needsRebuild) {
+              const endpoints: LatLng[] = [renderableGeometry[0], renderableGeometry[renderableGeometry.length - 1]];
+              const rebuilt = await getRoutePolyline(endpoints, 'driving-car');
+              if (Array.isArray(rebuilt) && rebuilt.length > 2) {
+                geometryForDrawing = rebuilt as LatLng[];
               }
-            } catch {}
-            // ВАЖНО: используем ОДНУ итоговую геометрию для линии и маркеров:
-            // - если сохранённая geometry существует и НЕ прямая — берём её
-            // - иначе берём перестроенную/исходную geometryForDrawing
-            const savedGeom: LatLng[] | undefined = Array.isArray(route?.route_data?.geometry)
-              ? (route!.route_data!.geometry as LatLng[])
-              : undefined;
-            const isSavedStraight = Array.isArray(savedGeom) && (savedGeom.length < 3 || isStraightLine(savedGeom));
-            const finalGeometry: LatLng[] = (savedGeom && !isSavedStraight) ? savedGeom : geometryForDrawing;
+            }
+          } catch { }
+          // ВАЖНО: используем ОДНУ итоговую геометрию для линии и маркеров:
+          // - если сохранённая geometry существует и НЕ прямая — берём её
+          // - иначе берём перестроенную/исходную geometryForDrawing
+          const savedGeom: LatLng[] | undefined = Array.isArray(route?.route_data?.geometry)
+            ? (route!.route_data!.geometry as LatLng[])
+            : undefined;
+          const isSavedStraight = Array.isArray(savedGeom) && (savedGeom.length < 3 || isStraightLine(savedGeom));
+          const finalGeometry: LatLng[] = (savedGeom && !isSavedStraight) ? savedGeom : geometryForDrawing;
 
-            // Сначала рисуем маршрут (он должен оказаться ниже маркеров)
-            const routeForDrawing: any = {
-              id: route?.id,
-              points: finalGeometry, // Fallback для адаптеров
-              color: '#10B981',
-              route_data: { geometry: finalGeometry }
+          // Сначала рисуем маршрут (он должен оказаться ниже маркеров)
+          const routeForDrawing: any = {
+            id: route?.id,
+            points: finalGeometry, // Fallback для адаптеров
+            color: '#10B981',
+            route_data: { geometry: finalGeometry }
+          };
+
+          projectManager.getMapApi().drawRoute(routeForDrawing);
+
+          // Берём маркеры из finalGeometry
+          const geometryForMarkers = finalGeometry;
+
+          // Берём первую и последнюю точку геометрии для маркеров начала и конца
+          const startPoint = geometryForMarkers[0];
+          const endPoint = geometryForMarkers[geometryForMarkers.length - 1];
+
+          if (Array.isArray(startPoint) && startPoint.length >= 2 &&
+            Number.isFinite(startPoint[0]) && Number.isFinite(startPoint[1])) {
+            routeStartMarker = {
+              id: `route-start-${route?.id || 'default'}`,
+              lat: startPoint[0],
+              lon: startPoint[1],
+              title: 'Начало маршрута'
             };
-            
-            projectManager.getMapApi().drawRoute(routeForDrawing);
-            
-            // Берём маркеры из finalGeometry
-            const geometryForMarkers = finalGeometry;
-            
-            // Берём первую и последнюю точку геометрии для маркеров начала и конца
-            const startPoint = geometryForMarkers[0];
-            const endPoint = geometryForMarkers[geometryForMarkers.length - 1];
-            
-            if (Array.isArray(startPoint) && startPoint.length >= 2 && 
-                Number.isFinite(startPoint[0]) && Number.isFinite(startPoint[1])) {
-              routeStartMarker = {
-                id: `route-start-${route?.id || 'default'}`,
-                lat: startPoint[0],
-                lon: startPoint[1],
-                title: 'Начало маршрута'
-              };
-            }
-            
-            if (Array.isArray(endPoint) && endPoint.length >= 2 && 
-                Number.isFinite(endPoint[0]) && Number.isFinite(endPoint[1])) {
-              routeEndMarker = {
-                id: `route-end-${route?.id || 'default'}`,
-                lat: endPoint[0],
-                lon: endPoint[1],
-                title: 'Конец маршрута'
-              };
-            }
-          
+          }
+
+          if (Array.isArray(endPoint) && endPoint.length >= 2 &&
+            Number.isFinite(endPoint[0]) && Number.isFinite(endPoint[1])) {
+            routeEndMarker = {
+              id: `route-end-${route?.id || 'default'}`,
+              lat: endPoint[0],
+              lon: endPoint[1],
+              title: 'Конец маршрута'
+            };
+          }
+
           // Автоматическое центрирование карты для маршрутов (показываем весь маршрут целиком)
           try {
             // Вычисляем границы маршрута из той же геометрии, что используется для отрисовки и маркеров
-            const allCoords: LatLng[] = geometryForMarkers.filter((p: any): p is LatLng => 
+            const allCoords: LatLng[] = geometryForMarkers.filter((p: any): p is LatLng =>
               Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])
             );
-            
+
             if (allCoords.length >= 2) {
               const lats = allCoords.map((c: LatLng) => c[0]);
               const lngs = allCoords.map((c: LatLng) => c[1]);
@@ -680,11 +678,11 @@ export const PostMap: React.FC<PostMapProps> = ({
               const maxLat = Math.max(...lats);
               const minLng = Math.min(...lngs);
               const maxLng = Math.max(...lngs);
-              
+
               // Добавляем отступы для комфортного просмотра (10% от размера)
               const latPadding = (maxLat - minLat) * 0.1;
               const lngPadding = (maxLng - minLng) * 0.1;
-              
+
               // Используем fitBounds для показа всего маршрута
               // fitBounds принимает массив координат [southWest, northEast]
               projectManager.getMapApi().fitBounds({
@@ -695,7 +693,7 @@ export const PostMap: React.FC<PostMapProps> = ({
           } catch (e) {
           }
         }
-        
+
         // Добавляем маркеры только если маршрут нарисован
         if (shouldDrawRoute) {
           // Добавляем маркер начала маршрута с буквой A
@@ -709,7 +707,7 @@ export const PostMap: React.FC<PostMapProps> = ({
               iconSize: [34, 44]
             });
           }
-          
+
           // Добавляем маркер конца маршрута с буквой B
           if (routeEndMarker) {
             projectManager.getMapApi().addMarker({
@@ -722,50 +720,50 @@ export const PostMap: React.FC<PostMapProps> = ({
             });
           }
         }
-        
+
         // anchors as markers (обычные якоря, не начала/конца маршрута)
         (memoizedAnchors || []).forEach(a => {
           // Строгая проверка валидности координат
           const lat = Number(a.lat);
           const lon = Number(a.lon);
-          const isValid = Number.isFinite(lat) && Number.isFinite(lon) && 
-                         lat >= -90 && lat <= 90 && 
-                         lon >= -180 && lon <= 180;
-          
+          const isValid = Number.isFinite(lat) && Number.isFinite(lon) &&
+            lat >= -90 && lat <= 90 &&
+            lon >= -180 && lon <= 180;
+
           if (isValid) {
             // Проверяем, что это не дубликат маркера начала/конца маршрута
             const isRouteMarker = a.id === routeStartMarker?.id || a.id === routeEndMarker?.id;
             if (!isRouteMarker) {
               // Убеждаемся, что id - строка
               const markerId = String(a.id || `marker-${Date.now()}-${Math.random()}`);
-              
+
               // Дополнительная проверка: не добавляем метку, если она уже была добавлена в этом цикле
               if (addedMarkerIdsRef.current.has(markerId)) {
                 return; // Пропускаем дубликат
               }
-              
+
               const markerTitle = a.title || 'Без названия';
               const markerCategory = a.category || 'other';
-              
+
               // Помечаем метку как добавленную
               addedMarkerIdsRef.current.add(markerId);
-              
+
               projectManager.getMapApi().addMarker({
-                id: markerId, 
-                lat: lat, 
-                lon: lon, 
+                id: markerId,
+                lat: lat,
+                lon: lon,
                 title: markerTitle,
                 category: markerCategory, // Передаём категорию для правильной иконки и попапа
                 description: a.description,
                 // Если есть категория, иконка будет взята из категории автоматически
                 // markerIconUrl используется только как fallback, если категории нет
                 iconUrl: markerCategory && markerCategory !== 'other' ? undefined : markerIconUrl,
-                iconSize: [34, 44] 
+                iconSize: [34, 44]
               });
             }
           }
         });
-        
+
         // Центрируем карту с учетом размера попапов при инициализации
         const allPoints: LatLng[] = [];
         if (routeStartMarker) allPoints.push([routeStartMarker.lat, routeStartMarker.lon]);
@@ -781,62 +779,62 @@ export const PostMap: React.FC<PostMapProps> = ({
             allPoints.push(p as LatLng);
           }
         });
-        
-          // Центрируем карту на метки, если нет маршрута
-          if (!shouldDrawRoute && memoizedAnchors.length > 0) {
-            const validAnchors = memoizedAnchors.filter(a => {
-              const lat = Number(a.lat);
-              const lon = Number(a.lon);
-              return Number.isFinite(lat) && Number.isFinite(lon) && 
-                     lat >= -90 && lat <= 90 && 
-                     lon >= -180 && lon <= 180;
-            });
-            
-            if (validAnchors.length > 0) {
-              // Если одна метка - центрируем на ней
-              if (validAnchors.length === 1) {
-                const anchor = validAnchors[0];
-                try {
-                  // mapFacade.setCenter([Number(anchor.lat), Number(anchor.lon)]);
-                  // setZoom может отсутствовать, игнорируем если нет
-                  // if (typeof (mapFacade as any).setZoom === 'function') {
-                  //   (mapFacade as any).setZoom(13);
-                  // }
-                } catch (e) {
-                  // Игнорируем ошибки центрирования
-                }
-              } else {
-                // Если несколько меток - используем fitBounds
-                const lats = validAnchors.map(a => Number(a.lat));
-                const lngs = validAnchors.map(a => Number(a.lon));
-                const minLat = Math.min(...lats);
-                const maxLat = Math.max(...lats);
-                const minLng = Math.min(...lngs);
-                const maxLng = Math.max(...lngs);
-                
-                const latPadding = (maxLat - minLat) * 0.1 || 0.01;
-                const lngPadding = (maxLng - minLng) * 0.1 || 0.01;
-                
-                try {
-                  // fitBounds принимает массив координат [southWest, northEast]
-                  projectManager.getMapApi().fitBounds({
-                    southWest: [minLat - latPadding, minLng - lngPadding],
-                    northEast: [maxLat + latPadding, maxLng + lngPadding]
-                  }, 50);
-                } catch (e) {
-                  // Игнорируем ошибки fitBounds
-                }
+
+        // Центрируем карту на метки, если нет маршрута
+        if (!shouldDrawRoute && memoizedAnchors.length > 0) {
+          const validAnchors = memoizedAnchors.filter(a => {
+            const lat = Number(a.lat);
+            const lon = Number(a.lon);
+            return Number.isFinite(lat) && Number.isFinite(lon) &&
+              lat >= -90 && lat <= 90 &&
+              lon >= -180 && lon <= 180;
+          });
+
+          if (validAnchors.length > 0) {
+            // Если одна метка - центрируем на ней
+            if (validAnchors.length === 1) {
+              const anchor = validAnchors[0];
+              try {
+                // mapFacade.setCenter([Number(anchor.lat), Number(anchor.lon)]);
+                // setZoom может отсутствовать, игнорируем если нет
+                // if (typeof (mapFacade as any).setZoom === 'function') {
+                //   (mapFacade as any).setZoom(13);
+                // }
+              } catch (e) {
+                // Игнорируем ошибки центрирования
+              }
+            } else {
+              // Если несколько меток - используем fitBounds
+              const lats = validAnchors.map(a => Number(a.lat));
+              const lngs = validAnchors.map(a => Number(a.lon));
+              const minLat = Math.min(...lats);
+              const maxLat = Math.max(...lats);
+              const minLng = Math.min(...lngs);
+              const maxLng = Math.max(...lngs);
+
+              const latPadding = (maxLat - minLat) * 0.1 || 0.01;
+              const lngPadding = (maxLng - minLng) * 0.1 || 0.01;
+
+              try {
+                // fitBounds принимает массив координат [southWest, northEast]
+                projectManager.getMapApi().fitBounds({
+                  southWest: [minLat - latPadding, minLng - lngPadding],
+                  northEast: [maxLat + latPadding, maxLng + lngPadding]
+                }, 50);
+              } catch (e) {
+                // Игнорируем ошибки fitBounds
               }
             }
           }
-          
-          // Фиксируем последнюю успешную сигнатуру входных данных
-          lastSignatureRef.current = sig;
+        }
+
+        // Фиксируем последнюю успешную сигнатуру входных данных
+        lastSignatureRef.current = sig;
 
       } catch (e) {
       }
     }, 150); // Увеличиваем задержку до 150ms для надёжности
-    
+
     return () => clearTimeout(timer);
   }, [memoizedAnchors, renderableGeometry, center, markerIconUrl, route?.id, buildSignature]);
 
@@ -844,13 +842,13 @@ export const PostMap: React.FC<PostMapProps> = ({
     <div
       ref={containerRef}
       className={className}
-      style={{ 
-        position: 'relative', 
-        width: '100%', 
-        height: '100%', 
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
         minHeight: '300px', // Минимальная высота для правильной инициализации карты
         overflow: 'visible', // Важно: позволяем попапам выходить за границы карты
-        ...(style || {}) 
+        ...(style || {})
       }}
     >
       {miniPopup && miniPopupPositionRef.current && (
@@ -888,7 +886,7 @@ export const PostMap: React.FC<PostMapProps> = ({
                   popupCloseTimeoutRef.current = null;
                 }
                 const markerId = miniPopup.marker.id;
-                
+
                 // ВАЖНО: Сохраняем ссылку на DOM-элемент метки ДО закрытия мини-попапа
                 // Иначе useEffect очистит clickedMarkerElementRef и мы потеряем ссылку
                 const markerElement = clickedMarkerElementRef.current || miniPopup.markerElement;
@@ -908,7 +906,7 @@ export const PostMap: React.FC<PostMapProps> = ({
                     standardPopupPositionRef.current = { x: markerX, y: markerTopY };
                   }
                 }
-                
+
                 // Закрываем мини-попап перед открытием стандартного
                 setMiniPopup(null);
                 // Небольшая задержка для плавного перехода
@@ -929,7 +927,7 @@ export const PostMap: React.FC<PostMapProps> = ({
         // Ищем маркер среди anchors или используем данные из последнего клика
         let marker = memoizedAnchors.find(a => a.id === selectedMarkerIdForPopup);
         let markerData: MarkerData | null = null;
-        
+
         // ПРИОРИТЕТ 1: Используем загруженные полные данные (с photo_urls)
         if (loadedMarkerData && loadedMarkerData.id === selectedMarkerIdForPopup) {
           markerData = loadedMarkerData;
@@ -978,9 +976,9 @@ export const PostMap: React.FC<PostMapProps> = ({
             shares_count: 0
           };
         }
-        
+
         if (!marker) return null;
-        
+
         // Используем позицию из ref (вычисленную через DOM-элемент метки)
         // Если позиция ещё не вычислена, вычисляем её сейчас
         if (!standardPopupPositionRef.current && standardPopupMarkerElementRef.current && containerRef.current) {
@@ -1005,10 +1003,10 @@ export const PostMap: React.FC<PostMapProps> = ({
                 // Fallback: используем координаты напрямую (метка неподвижна)
                 standardPopupPositionRef.current = { x: point.x, y: point.y };
               }
-            } catch {}
+            } catch { }
           }
         }
-        
+
         // Если позиция всё ещё не вычислена, используем fallback
         if (!standardPopupPositionRef.current) {
           try {
@@ -1018,14 +1016,14 @@ export const PostMap: React.FC<PostMapProps> = ({
               const markerDescentOffset = 20;
               standardPopupPositionRef.current = { x: point.x, y: point.y + markerDescentOffset };
             }
-          } catch {}
+          } catch { }
         }
-        
+
         if (!standardPopupPositionRef.current) return null;
-        
+
         // Проверяем, что markerData определён перед рендерингом попапа
         if (!markerData) return null;
-        
+
         return (
           <div
             key={`popup-${selectedMarkerIdForPopup}`}
@@ -1048,8 +1046,8 @@ export const PostMap: React.FC<PostMapProps> = ({
                 // Уведомляем родительский компонент о закрытии стандартного попапа
                 onStandardPopupClose?.();
               }}
-              onMarkerUpdate={() => {}}
-              onAddToFavorites={() => {}}
+              onMarkerUpdate={() => { }}
+              onAddToFavorites={() => { }}
               isFavorite={false}
               isSelected={false}
             />
